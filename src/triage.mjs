@@ -238,6 +238,7 @@ async function triageOnce({ documents, policy, triage: t, llm, stateDir = null, 
     if (r.calls >= maxDocs) { r.stopped = `limit of this run reached (${maxDocs} documents, triage.schedule.max_docs)`; break; }
     if (state.docs + 1 > t.max_docs_per_day) { r.stopped = `daily limit reached (${t.max_docs_per_day} documents, triage.max_docs_per_day)`; break; }
     if (state.tokens + est > t.max_tokens_per_day) { r.stopped = `daily limit reached (${t.max_tokens_per_day} tokens, triage.max_tokens_per_day)`; break; }
+    audit?.record({ tool: 'triage.sent', args: { run: r.run }, shown: [doc.id], client }); // before the call: sent even if no answer ever comes
     let res;
     try { res = await llm.complete(messages, { max_tokens: MAX_OUT }); } catch (e) {
       r.stopped = e instanceof LlmRefused ? e.message : `stopped: ${e.message}`;

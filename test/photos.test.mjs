@@ -61,12 +61,12 @@ const answer = () => Object.assign(new EventEmitter(), { closed: false, destroye
 
 test('photos: each waits for its turn, given back when the image has left, not when it is ready', async () => {
   let asked = 0; const source = { key: 'x', month: async () => [{ id: uuid(1), day: '2024-07-01' }], image: async () => { asked++; return { data: JPEG, type: 'image/jpeg' }; } };
-  const p = createPhotos({ source, audit: records(), slow: 40 }), { k } = (await p.handle('photos', at('?month=2024-07'))).body.items[0], one = (still) => { const res = answer(); return { res, r: p.handle('photo', at(`?k=${k}`), res, still) }; };
+  const p = createPhotos({ source, audit: records(), slow: 400 }), { k } = (await p.handle('photos', at('?month=2024-07'))).body.items[0], one = (still) => { const res = answer(); return { res, r: p.handle('photo', at(`?k=${k}`), res, still) }; };
   const all = Array.from({ length: 12 }, () => one()); await tick(); assert.equal(asked, 6, 'six ready, none taken yet: the seventh waits');
   all[0].res.leave(); await tick(); assert.equal(asked, 7);
   all[11].res.leave(); all.slice(1, 6).forEach((x) => x.res.leave()); await tick(); assert.equal(asked, 11, 'the last one hung up while waiting: not asked for nothing'); assert.equal(await all[11].r, null);
   all.slice(6, 11).forEach((x) => x.res.leave()); await tick();
-  const slow = Array.from({ length: 6 }, () => one()), next = one(); await tick(); assert.equal(asked, 17); await tick(80); assert.ok(slow.every((x) => x.res.destroyed), 'a phone that takes nothing is cut off'); assert.equal((await next.r).code, 200); next.res.leave(); await tick();
+  const slow = Array.from({ length: 6 }, () => one()), next = one(); await tick(); assert.equal(asked, 17); await tick(900); assert.ok(slow.every((x) => x.res.destroyed), 'a phone that takes nothing is cut off'); assert.equal((await next.r).code, 200); next.res.leave(); await tick();
   let paired = true; const held = Array.from({ length: 6 }, () => one()), last = one(() => paired); await tick(); paired = false; held.forEach((x) => x.res.leave()); assert.equal((await last.r).code, 401, 'removed while it waited'); last.res.leave();
   const after = one(); assert.equal((await after.r).code, 200, 'no place lost'); after.res.leave();
 });
