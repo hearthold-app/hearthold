@@ -13,6 +13,7 @@ import { localTime } from './triage-schedule.mjs';
 import { askable, createAssistant, FakeChat, parseTurns } from './ask.mjs';
 import { boxHealth, demoHealth } from './health.mjs';
 import { DemoAlbum, createPhotos } from './photos.mjs';
+import { demoWhoSaw, whoSaw } from './privacy-view.mjs';
 
 const CODE_MINUTES = 5, TRIES = 5, DAY = 864e5, KEEP_DAYS = 180;
 const COOKIE = '__Secure-hearthold_home';
@@ -108,7 +109,7 @@ export class Devices {
   }
 }
 
-const FILES = { '': ['index.html', 'text/html; charset=utf-8'], 'app.mjs': ['app.mjs', 'text/javascript; charset=utf-8'], 'deposit.mjs': ['deposit.mjs', 'text/javascript; charset=utf-8'], 'sw.mjs': ['sw.mjs', 'text/javascript; charset=utf-8'], 'ask.mjs': ['ask.mjs', 'text/javascript; charset=utf-8'], 'push.mjs': ['push.mjs', 'text/javascript; charset=utf-8'], 'health.mjs': ['health.mjs', 'text/javascript; charset=utf-8'], 'photos.mjs': ['photos.mjs', 'text/javascript; charset=utf-8'], 'papers.mjs': ['papers.mjs', 'text/javascript; charset=utf-8'], 'house.mjs': ['house.mjs', 'text/javascript; charset=utf-8'], 'nunito.woff2': ['nunito.woff2', 'font/woff2'], 'ui.mjs': ['ui.mjs', 'text/javascript; charset=utf-8'],
+const FILES = { '': ['index.html', 'text/html; charset=utf-8'], 'app.mjs': ['app.mjs', 'text/javascript; charset=utf-8'], 'deposit.mjs': ['deposit.mjs', 'text/javascript; charset=utf-8'], 'sw.mjs': ['sw.mjs', 'text/javascript; charset=utf-8'], 'ask.mjs': ['ask.mjs', 'text/javascript; charset=utf-8'], 'push.mjs': ['push.mjs', 'text/javascript; charset=utf-8'], 'health.mjs': ['health.mjs', 'text/javascript; charset=utf-8'], 'photos.mjs': ['photos.mjs', 'text/javascript; charset=utf-8'], 'papers.mjs': ['papers.mjs', 'text/javascript; charset=utf-8'], 'privacy.mjs': ['privacy.mjs', 'text/javascript; charset=utf-8'], 'house.mjs': ['house.mjs', 'text/javascript; charset=utf-8'], 'nunito.woff2': ['nunito.woff2', 'font/woff2'], 'ui.mjs': ['ui.mjs', 'text/javascript; charset=utf-8'],
   'style.css': ['style.css', 'text/css; charset=utf-8'], 'manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'], 'icon-180.png': ['icon-180.png', 'image/png'], 'icon-512.png': ['icon-512.png', 'image/png'] };
 const HEADERS = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY',
   'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'" };
@@ -158,7 +159,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
       deadlines: due && due.map((e) => ({ date: e.date, title: e.source === 'documents (confidential)' ? null : e.title, ...parts(e), link: (!demo && e.link) || undefined, paper: (papers && e.file && e.document_id) || undefined })),
       budget: money && month(money), links: home.links, papers: papers && who.sources.documents ? true : undefined,
       box: who.id !== null ? undefined : demo ? demoHealth() : home.health_file ? boxHealth(home.health_file) : undefined, // the whole household only, never the phone of one member
-      demo: demo || undefined, photos: photos && who.id === null ? (demo || device.photos ? true : 'again') : undefined, // « again »: connected before the photos were announced
+      privacy: who.id === null || undefined, demo: demo || undefined, photos: photos && who.id === null ? (demo || device.photos ? true : 'again') : undefined, // « again »: connected before the photos were announced
       assistant: assistant ? assistant.where : undefined, push: push && device.id ? { key: push.key, at: push.at, on: push.has(device.id) } : undefined, deposit: deposit && device.deposit ? (who.id === null ? 'household' : 'member') : undefined };
   }
 
@@ -170,7 +171,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
     try { for await (const c of req) { size += c.length; if (size > 65536) return send(413, { error: 'too large' }, { Connection: 'close' }); chunks.push(c); } } catch { return; }
     try { const b = JSON.parse(Buffer.concat(chunks).toString('utf8')); turns = parseTurns(b.turns); lang = b.lang === 'en' ? 'en' : 'fr'; } catch { /* refused below */ }
     if (!turns) return send(400, { error: 'a question is expected' });
-    const tools = askable(buildTools({ ...who.sources, englishOnly, policy, audit: audit.forClient(`home:${who.id || 'household'}`) }), home.budget && who.id === null);
+    const tools = askable(buildTools({ ...who.sources, englishOnly, policy, audit: audit.forClient(`ask:${who.id || 'household'}`) }), home.budget && who.id === null);
     const r = await assistant.answer({ device, turns, tools, lang, still });
     if (r.error === 'gone') return send(401, { error: 'not paired' }, { 'Set-Cookie': cookie('', 0) });
     if (r.papers) r.papers = r.papers.map((p) => ({ title: p.title, link: demo ? undefined : p.link }));
@@ -190,6 +191,13 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
       if (x === 'busy') return send(503, { error: 'busy' }, { 'Retry-After': '2' });
       return x === null ? send(404, { error: 'not found' }) : undefined;
     } catch (e) { log(`home: ${e.message}`); return res.headersSent || res.destroyed ? res.destroy() : send(502, { error: 'not available' }); }
+  }
+
+  /** What the AI was shown and which devices are connected: for the whole household only, never the phone of one member. */
+  function privacy(send, who, device) {
+    if (who.id !== null) return send(403, { error: 'for the whole household only' });
+    if (demo) return send(200, { ai: demoWhoSaw(), devices: [{ name: 'Android', used: today(), me: true }, { name: 'iPhone', used: today(), member: 'Camille' }] });
+    try { return send(200, { ai: whoSaw(audit.file), devices: devices.list().map((d) => ({ name: d.name, used: d.last_used, member: d.member || undefined, me: d.id === device.id || undefined })) }); } catch (e) { log(`home: ${e.message}`); return send(502, { error: 'not available' }); }
   }
 
   /** This phone takes notifications, stops, or asks for a test. */
@@ -234,12 +242,13 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
       return send(200, { ok: true }, { 'Set-Cookie': cookie(d.cookie, KEEP_DAYS) });
     }
     const reading = name === 'papers' || name === 'paper' || name === 'paper-thumb' || name === 'paper-file';
-    if (reading || name === 'data' || name === 'photos' || name === 'photo' || name === 'leave' || name === 'deposit' || name === 'ask' || name === 'push') {
+    if (reading || name === 'data' || name === 'privacy' || name === 'photos' || name === 'photo' || name === 'leave' || name === 'deposit' || name === 'ask' || name === 'push') {
       const given = String(req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1);
       if (demo && name === 'ask') return ask(req, send, principals[0], 'demo');
       const picture = async (still) => { const r = await photos.handle(name, url, res, still); return r && !res.destroyed && send(r.code, r.body, r.type ? { 'Content-Type': r.type } : {}); };
       if (demo && photos && name.startsWith('photo')) return picture();
       if (demo && reading) return paper(name, send, principals[0], url.searchParams, req, res);
+      if (demo && name === 'privacy') return privacy(send, principals[0], {});
       if (demo) return name === 'data' ? send(200, await data(principals[0], {})) : send(403, { error: 'not in the demo' }, { Connection: 'close' });
       const d = devices.find(given);
       // The member is looked up every time: once out of the configuration, their devices open nothing.
@@ -248,6 +257,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
       if (name === 'leave') return send(200, { ok: true }, { 'Set-Cookie': cookie('', 0) });
       if (!who) return send(401, { error: 'not paired' }, given ? { 'Set-Cookie': cookie('', 0) } : {});
       if (reading) return paper(name, send, who, url.searchParams, req, res);
+      if (name === 'privacy') return privacy(send, who, d);
       if (name === 'ask') return ask(req, send, who, d.id, () => !!devices.find(given));
       if (name === 'push') return notifications(req, send, d.id);
       if (name.startsWith('photo')) return photos && who.id === null && d.photos ? picture(() => !!devices.find(given)) : send(403, { error: 'no photos on this phone' });

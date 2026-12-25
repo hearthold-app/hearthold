@@ -46,7 +46,7 @@ export async function memberReport(sources, household, id, audit = null) {
   }
   if (sources.photos) r.photos = { immich_users: [...member.photo_owners], note: 'photos are listed in Immich, per user' };
   if (audit) {
-    const mine = audit.tail(10000).filter((e) => e.client === id);
+    const mine = audit.tail(10000).filter((e) => [id, `home:${id}`, `ask:${id}`].includes(e.client));
     r.activity = { calls: mine.length, last: mine.at(-1)?.at ?? null };
   }
   return r;
