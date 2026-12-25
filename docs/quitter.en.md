@@ -2,7 +2,7 @@
 
 [Version française](quitter.md)
 
-For now: **calendars and contacts**. Hearthold does not connect to your account: you download the official export, the box puts it away.
+For now: **calendars, contacts** and **Google photos**. Hearthold does not connect to your account: you download the official export, the box puts it away.
 
 ## 1. Ask for the export
 
@@ -56,6 +56,30 @@ Good to know:
 2. Turn off the synchronisation of the former account on the phones. Otherwise each appointment shows twice.
 3. Make a backup (`sudo box backup`), and keep the export file in a safe place.
 4. Wait a few weeks. Deleting at Google or Apple is your decision: the box never does it.
+
+## Google Photos
+
+`sudo box import photos` brings a Google Photos export into Immich, with albums, dates and places.
+
+1. On [Google Takeout](https://takeout.google.com), deselect all, then select only **Google Photos**. Choose **.zip** and archives of **50 GB**. Download **all** the archives, without extracting them.
+2. Put them in one folder: on the box, or on a USB disk plugged into the box. 100 GB do not go through a phone.
+3. Run, with the path of that folder:
+
+```sh
+sudo box import photos /media/disk/takeout
+```
+
+The box counts the photos, reports an archive missing in the middle of the series, checks the room, then asks. Expect about 1.2 times the size of the photos, plus 5 GB, on top of the export itself if it is on the same disk.
+
+Adding can take hours. If it is cut, **the same command goes on from there**. The backup of the night still runs: the import stops, makes way, then goes on. An update or a restoration is refused until the end.
+
+At the end, the box reads **each file of the export** again and checks by its content that it is in Immich. It names what did not arrive, what was in the bin of Google (left aside) and the photos without a description from Google, whose date may be wrong.
+
+- **In which account?** The one of the household. For the one of a person: in Immich, their account → API keys → new key with all permissions, saved in a file, then `sudo box import photos --key-file key.txt FOLDER`. Delete the key and the file afterwards.
+- **Before deleting anything at Google**, compare with the number of photos Google shows. The box sees the export, not your account, and an export can be incomplete.
+- The program that links the photos to their descriptions is [immich-go](https://github.com/simulot/immich-go) (free software, AGPL-3.0), of a fixed and checked version, downloaded from GitHub at the time of the import. For the account of the household, it receives a temporary key, without the right to delete.
+
+Tried with small invented exports and Immich 4.0.1. **Not tried yet**: a real export, tens of thousands of photos, bursts, a Raspberry Pi. Photos of iCloud are not supported.
 
 ## What was not verified
 

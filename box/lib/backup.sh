@@ -29,9 +29,14 @@ case "${1:-}" in -h|--help|help) ;; *) [ "$(id -u)" = 0 ] || die 'run it as root
 . "$BOX_DIR/state.env"
 DUMPS="$DATA_DIR/.backup"
 
-take_lock() {
+take_lock() { # [turn]: a backup, for which an import of photos makes way
   if [ "${BOX_LOCK_HELD:-}" = 1 ]; then return 0; fi
   exec 9> /run/hearthold-box.lock
+  if [ "${1:-}" = turn ] && importing; then
+    say 'Photos are being imported: they wait for the end of this backup'
+    : > "$TURN"; flock -w 7200 9 || exit 4
+    rm -f -- "$TURN"
+  fi
   if [ "${BOX_LOCK_WAIT:-}" = 1 ]; then flock -w 7200 9 || exit 4   # the timer waits for an installation to finish
   elif ! flock -n 9; then { t 'ERROR: '; say 'another command is working on the box (installation, backup or update)'; } >&2; exit 4; fi
   [ ! -s "$BOX_DIR/.update/phase" ] || die 'an update of the box was interrupted: run « sudo box update » first'
@@ -361,7 +366,7 @@ run() {
   if [ -e "$WAITING" ]; then   # an empty or half restored box must not become the last backup
     say 'a restoration was begun and not finished: no backup until then. Go on: sudo box restore. Or give it up: sudo box backup setup' >&2; exit 3
   fi
-  take_lock; data_there; own_repo
+  take_lock turn; data_there; own_repo
   rm -rf -- "${DUMPS:?}"; mkdir -m 700 "$DUMPS"
   trap 'rm -rf -- "${DUMPS:?}"' EXIT
   say 'Exporting the databases'

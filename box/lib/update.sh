@@ -485,6 +485,7 @@ if [ "$(realpath -- "${BASH_SOURCE[0]}")" != "$(realpath -m -- "$WORK/update.sh"
   [ "$AUTO" = 0 ] || args+=(--auto)
   exec 9> "$LOCK"
   if [ "$AUTO" = 1 ]; then flock -w 7200 9 || { say 'another command is working on the box: another night'; exit 0; }   # the backup may still run
+    if importing; then say 'another command is working on the box: another night'; exit 0; fi   # it had only given its place to the backup
   elif ! flock -n 9; then { t 'ERROR: '; say 'another command is working on the box (installation, backup or update)'; } >&2; exit 4; fi
   if [ -z "$(phase)" ]; then
     install -m 600 "${BASH_SOURCE[0]}" "$WORK/update.sh"

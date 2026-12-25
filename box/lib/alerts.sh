@@ -185,7 +185,7 @@ publish() { # PROBLEMS
 watch() {
   local now key text new="" lines="" was=""
   exec 9> /run/hearthold-box.lock
-  flock -n 9 || { say 'another command is working on the box: nothing checked'; exit 0; }
+  flock -n 9 || importing || { say 'another command is working on the box: nothing checked'; exit 0; }   # an import lasts for hours, and fills the disk
   flock -u 9; exec 9>&-    # an installation must not wait for this
   now=$(problems)
   facts "$now" || say 'the state of the box could not be written' >&2
