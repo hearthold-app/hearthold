@@ -17,16 +17,22 @@ La CI donne aussi un fichier `hearthold-essai-….apk`. Il est signé avec une c
 
 ## Clé de signature
 
-**Elle n'existe pas encore.** Android n'accepte une mise à jour que si elle est signée avec la même clé que la version installée :
+Elle existe depuis le 25 décembre 2026 (RSA 4096). Empreinte SHA-256 de son certificat, publique, pour vérifier que l'application vient bien du projet :
+
+```
+BD:1E:AD:06:A2:B6:28:DA:3A:D9:BB:87:E8:D6:70:48:A7:3A:06:86:39:62:7A:68:7B:A1:F4:98:3B:B2:2B:96
+```
+
+Android n'accepte une mise à jour que si elle est signée avec la même clé que la version installée :
 
 - **perdue**, plus aucune mise à jour : chacun devrait désinstaller l'application, puis relier de nouveau son téléphone ;
 - **volée**, quelqu'un d'autre peut signer une fausse mise à jour.
 
-Elle est donc créée une seule fois, par la personne responsable du projet, sur sa machine. Jamais dans ce dépôt, ni dans la CI, ni dans une conversation : `.gitignore` écarte ces fichiers, et la CI refuse un commit qui en ajoute un.
+Elle a donc été créée une seule fois, par la personne responsable du projet, sur sa machine. Jamais dans ce dépôt, ni dans la CI, ni dans une conversation : `.gitignore` écarte ces fichiers, et la CI refuse un commit qui en ajoute un.
 
-### La créer
+### Comment elle a été créée
 
-Hors du dépôt. Les mots de passe sont demandés, ils ne vont jamais dans la commande. Choisissez-en un long, tiré au hasard par un gestionnaire de mots de passe.
+**À ne pas refaire** : une autre clé couperait tout le monde des mises à jour. Hors du dépôt. Les mots de passe sont demandés, ils ne vont jamais dans la commande. Choisissez-en un long, tiré au hasard par un gestionnaire de mots de passe.
 
 ```sh
 keytool -genkeypair -keystore hearthold-release.p12 -storetype PKCS12 -alias hearthold \
@@ -34,7 +40,7 @@ keytool -genkeypair -keystore hearthold-release.p12 -storetype PKCS12 -alias hea
 keytool -list -v -keystore hearthold-release.p12 -alias hearthold
 ```
 
-La seconde commande affiche l'empreinte SHA-256 du certificat. Elle est publique : notez-la ici, pour que chacun puisse vérifier l'application.
+La seconde commande affiche l'empreinte SHA-256 du certificat. C'est celle écrite plus haut.
 
 ### La garder
 
@@ -51,4 +57,4 @@ La seconde commande affiche l'empreinte SHA-256 du certificat. Elle est publique
 "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs hearthold.apk
 ```
 
-`apksigner` demande le mot de passe. L'empreinte affichée à la fin doit être celle notée plus haut. Avant chaque version, augmentez `versionCode` dans `app/build.gradle.kts` : Android refuse un numéro plus petit.
+`apksigner` demande le mot de passe. L'empreinte affichée à la fin (en minuscules, sans les deux-points) doit être celle écrite plus haut. Avant chaque version, augmentez `versionCode` dans `app/build.gradle.kts` : Android refuse un numéro plus petit.
