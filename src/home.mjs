@@ -172,17 +172,18 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
   }
 
   /** The papers: a list, one of them, its first page, its file. The rules and the limits of the member are applied each time. */
-  async function paper(name, send, who, q) {
+  async function paper(name, send, who, q, req, res) {
     const { documents } = who.sources, seen = audit.forClient(`home:${who.id || 'household'}`), id = /^[1-9]\d{0,9}$/.test(q.get('id') || '') ? Number(q.get('id')) : null;
     if (!papers || !documents) return send(403, { error: 'papers are off' });
     if (name !== 'papers' && !id) return send(400, { error: 'refused' });
     try {
       if (name === 'papers') return send(200, await papers.list(documents, seen, q.get('q') || ''));
-      const x = name === 'paper' ? await papers.one(documents, seen, id) : await papers.file(documents, seen, id, name === 'paper-thumb');
+      if (name === 'paper') { const x = await papers.one(documents, seen, id); return x ? send(200, x) : send(404, { error: 'not found' }); }
+      if (req.method === 'HEAD') return send(405, { error: 'GET only' }, { Allow: 'GET' }); // would fetch the whole file for nothing
+      const x = await papers.file(documents, seen, id, name === 'paper-thumb', res, (type, file) => res.writeHead(200, { ...HEADERS, 'Content-Type': type, 'Content-Disposition': `inline; filename="${file}"`, 'Cross-Origin-Resource-Policy': 'same-origin' }));
       if (x === 'busy') return send(503, { error: 'busy' }, { 'Retry-After': '2' });
-      if (!x) return send(404, { error: 'not found' });
-      return name === 'paper' ? send(200, x) : send(200, x.data, { 'Content-Type': x.mime, 'Content-Disposition': `inline; filename="${x.name}"`, 'Cross-Origin-Resource-Policy': 'same-origin' });
-    } catch (e) { log(`home: ${e.message}`); return send(502, { error: 'not available' }); }
+      return x === null ? send(404, { error: 'not found' }) : undefined;
+    } catch (e) { log(`home: ${e.message}`); return res.headersSent || res.destroyed ? res.destroy() : send(502, { error: 'not available' }); }
   }
 
   /** This phone takes notifications, stops, or asks for a test. */
@@ -230,7 +231,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
     if (reading || name === 'data' || name === 'leave' || name === 'deposit' || name === 'ask' || name === 'push') {
       const given = String(req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1);
       if (demo && name === 'ask') return ask(req, send, principals[0], 'demo');
-      if (demo && reading) return paper(name, send, principals[0], url.searchParams);
+      if (demo && reading) return paper(name, send, principals[0], url.searchParams, req, res);
       if (demo) return name === 'data' ? send(200, await data(principals[0], {})) : send(403, { error: 'not in the demo' }, { Connection: 'close' });
       const d = devices.find(given);
       // The member is looked up every time: once out of the configuration, their devices open nothing.
@@ -238,7 +239,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
       if (d && (!who || name === 'leave')) { devices.remove(d.id); push?.forget(d.id); }
       if (name === 'leave') return send(200, { ok: true }, { 'Set-Cookie': cookie('', 0) });
       if (!who) return send(401, { error: 'not paired' }, given ? { 'Set-Cookie': cookie('', 0) } : {});
-      if (reading) return paper(name, send, who, url.searchParams);
+      if (reading) return paper(name, send, who, url.searchParams, req, res);
       if (name === 'ask') return ask(req, send, who, d.id, () => !!devices.find(given));
       if (name === 'push') return notifications(req, send, d.id);
       if (name === 'deposit') {

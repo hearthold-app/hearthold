@@ -105,19 +105,30 @@ export class Paperless {
     return docs.slice(0, count);
   }
 
+  /** The same papers with their whole text: a list only carries its beginning, which is not enough to judge a paper. */
+  async whole(ids) {
+    if (!ids.length) return [];
+    const m = await this.names(), j = await this.get('/documents/?' + new URLSearchParams({ id__in: ids.join(','), page_size: String(ids.length) }));
+    return (j?.results ?? []).filter((d) => ids.includes(d.id)).map((d) => this.normalize(m, d));
+  }
+
   /** The file itself, as Paperless serves it (the PDF with its text layer when there is one). For `hearthold dossier`, never for the AI. */
-  async download(id, max) { return this.bytes(id, 'download', max); }
-  async thumb(id, max) { return this.bytes(id, 'thumb', max); }
-  async bytes(id, what, max) {
-    const r = await this.fetch(new URL(`${this.api}/documents/${id}/${what}/`), { headers: { Authorization: 'Token ' + this.token }, redirect: 'error' });
-    if (!r.ok) throw new Error(`Paperless HTTP ${r.status} on the file of document ${id}`);
+  async download(id, max) {
+    const r = await this.open(id, 'download');
     const parts = [];
     let size = 0;
     for await (const c of r.body ?? []) {
       if ((size += c.length) > max) throw new Error(`document ${id} is larger than ${max >> 20} MB`);
       parts.push(c);
     }
-    return { data: Buffer.concat(parts), mime: String(r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase() };
+    return { data: Buffer.concat(parts), mime: r.mime };
+  }
+
+  /** `what`: download or thumb. The bytes are left to be read: { body, mime, size }. */
+  async open(id, what, signal) {
+    const r = await this.fetch(new URL(`${this.api}/documents/${id}/${what}/`), { headers: { Authorization: 'Token ' + this.token }, redirect: 'error', signal });
+    if (!r.ok) throw new Error(`Paperless HTTP ${r.status} on the file of document ${id}`);
+    return { body: r.body, mime: String(r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase() };
   }
 
   /** Every document, without its content (for `hearthold member report`, never for the AI). */

@@ -6,7 +6,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ### Ajouté
 
-- Les papiers dans l'écran du foyer (`home.papers`, éteint par défaut) : les derniers, une recherche, la première page et le fichier, sans ouvrir Paperless. Les papiers confidentiels sont seulement comptés, et chaque membre ne voit que les siens.
+- Les papiers dans l'écran du foyer (`home.papers`, éteint par défaut) : les derniers, une recherche, la première page et le fichier, sans ouvrir Paperless. Les papiers confidentiels, et ceux dont aucun texte n'a été lu, sont seulement comptés, et chaque membre ne voit que les siens.
 
 ### Corrigé
 

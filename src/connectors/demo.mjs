@@ -32,6 +32,8 @@ export class DemoDocuments {
 
   async recent(count, { filter } = {}) { return this.docs.filter(filter || (() => true)).sort((a, b) => b.created.localeCompare(a.created)).slice(0, count); }
 
+  async whole(ids) { return this.docs.filter((d) => ids.includes(d.id)); }
+
   async inventory() { return this.docs.map((d) => ({ ...d, content: '' })); }
 
   async withDeadlines() { return this.docs.filter((d) => d.deadline); }
