@@ -118,6 +118,7 @@ class MainActivity : Activity() {
     private inner class Client(val b: Box) : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, r: WebResourceRequest): Boolean {
             if (same(b, r.url) && r.url.path == "/home/app/notifications") { if (r.hasGesture() && r.isForMainFrame) notices(); return true }
+            if (same(b, r.url) && r.url.path == "/home/app/pair") { if (r.hasGesture() && r.isForMainFrame) startActivity(Intent(this@MainActivity, PairActivity::class.java)); return true }
             if (same(b, r.url) && r.url.path.orEmpty().startsWith("/home/")) return false
             // Paperless and the others: in the browser, never here. Only after a tap: a page opens nothing by itself.
             if (r.hasGesture() && (r.url.scheme == "https" || r.url.scheme == "http")) {
