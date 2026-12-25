@@ -9,12 +9,13 @@ import { ZipWriter } from '../../src/zip-write.mjs';
 export const ALL = ['household', 'camille', 'alex'];
 export const TOKENS = { household: 'jeton-du-foyer-'.padEnd(40, 'h'), camille: 'jeton-de-camille-'.padEnd(40, 'c'), alex: 'jeton-d-alex-'.padEnd(40, 'a') };
 export const CALENDAR = { household: 'agenda-du-foyer-'.padEnd(40, 'h'), camille: 'agenda-de-camille-'.padEnd(40, 'c'), alex: 'agenda-d-alex-'.padEnd(40, 'a') };
-export const SECRETS = { paperless: 'cle-de-paperless-000', deposit: 'cle-du-depot-000', immich: 'cle-d-immich-000', album: 'cle-de-l-album-000', view: 'cle-des-photos-000', caldav: 'passe-agenda-000', llm: 'cle-du-modele-000', notify: 'canal-secret-000' };
+export const SECRETS = { paperless: 'cle-de-paperless-000', deposit: 'cle-du-depot-000', immich: 'cle-d-immich-000', album: 'cle-de-l-album-000', moving: 'passe-emmenager-000', view: 'cle-des-photos-000', caldav: 'passe-agenda-000', llm: 'cle-du-modele-000', notify: 'canal-secret-000' };
 
 export const marks = new Map(); // mark → { what, who, where }
 const letters = (n) => String.fromCharCode(97 + Math.floor(n / 26), 97 + (n % 26));
 /** A new mark, eight letters: `who` may see it, in the outputs that `where` accepts (all of them without it). */
-function mark(what, who = [], where = null) { const m = `zqw${letters(marks.size)}kxj`; marks.set(m, { what, who, where: where instanceof RegExp ? (o) => where.test(o) : where }); return m; }
+function mark(what, who = [], where = null) { for (const [m, x] of marks) if (x.what === what) return m; // several runs, the same marks
+  const m = `zqw${letters(marks.size)}kxj`; marks.set(m, { what, who, where: where instanceof RegExp ? (o) => where.test(o) : where }); return m; }
 const never = (value, what) => marks.set(value, { what, who: [], where: null });
 export const byName = (what) => { for (const [m, x] of marks) if (x.what === what) return m; throw new Error(`no mark: ${what}`); };
 
@@ -118,7 +119,24 @@ const entries = Object.keys(calendars).flatMap((cal) => ['PUBLIC', 'PRIVATE', 'C
     `DESCRIPTION:${mark(`description of ${what}`)}`, `LOCATION:${mark(`place of ${what}`)}`, `ATTENDEE;CN=${mark(`guest of ${what}`)}:mailto:a@example.org`, ...(/^[PC]/.test(cls) ? [`CLASS:${cls}`] : []),
     kind === 'VEVENT' ? `DTSTART:${day}T100000Z` : `DUE;VALUE=DATE:${day}`, `END:${kind}`, 'END:VCALENDAR'].join('\r\n') };
 })));
+/** What somebody brings from a former service: its titles are for whom brings it, on that page alone. */
+export const brought = (n) => {
+  const t = mark(`title of an event brought, ${n}`), d = mark(`description of an event brought, ${n}`), c = mark(`a contact brought, ${n}`), name = mark(`the name of a calendar brought, ${n}`, ['household'], /^home moving/);
+  const card = `BEGIN:VCARD\r\nVERSION:3.0\r\nUID:${n}\r\nFN:${c}\r\nEND:VCARD\r\n`, ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', `X-WR-CALNAME:${name}`, 'BEGIN:VEVENT', `UID:brought-${n}`, 'DTSTART:20270105T100000Z', `SUMMARY:${t}`, `DESCRIPTION:${d}`, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+  const zip = new ZipWriter(null); zip.add('a.ics', Buffer.from(ics)); zip.add('b.vcf', Buffer.from(card)); return { zip: zip.end(), name };
+};
+const arrived = new Map(); // place → names of what was brought there
 function caldav(url, req, res, body) {
+  const [, , , place, item] = url.pathname.split('/');
+  if (place?.startsWith('import-')) { // an account of its own, which reads nothing else
+    const there = arrived.get(place), say = (code, x = '', h = {}) => { res.writeHead(code, h); res.end(x); };
+    if (!Buffer.from(String(req.headers.authorization).slice(6), 'base64').toString().endsWith(SECRETS.moving)) return say(403);
+    if (req.method.startsWith('MK')) { arrived.set(place, new Set()); return say(201); }
+    if (!there) return say(404);
+    if (req.method === 'PUT') { there.add(item); return say(201, '', { ETag: '"1"' }); }
+    if (req.method === 'DELETE') { if (item) there.delete(item); else arrived.delete(place); return say(200); }
+    return say(207, [...there].map((i) => `<href>/dav/foyer/${place}/${i}</href><getetag>"1"</getetag>`).join(''));
+  }
   const end = (code, x = '') => { res.writeHead(code, { 'Content-Type': 'application/xml' }); res.end(x && `<multistatus>${x}</multistatus>`); };
   if (req.method === 'PUT') return end(201);
   if (req.method === 'PROPFIND') return end(207, Object.entries(calendars).map(([id, name]) => `<response><href>/dav/foyer/${id}/</href><resourcetype><collection/><calendar/></resourcetype><displayname>${name}</displayname></response>`).join(''));

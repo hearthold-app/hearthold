@@ -30,7 +30,7 @@ const NOT_CALLED = {
 // Every module that sends, prints, writes or logs, and what looks at it.
 const WAYS_OUT = {
   'app.mjs': 'logs', 'ask.mjs': 'AI question, home ask', 'audit.mjs': 'audit log', 'box-wire.mjs': 'not a paper: it sets the applications up', 'cli.mjs': 'the commands', 'connectors/actual.mjs': 'logs', 'connectors/caldav.mjs': 'reads; the reminder',
-  'connectors/immich-album.mjs': 'reads', 'connectors/immich.mjs': 'reads', 'connectors/immich-view.mjs': 'reads', 'papers.mjs': 'home papers, paper, paper-thumb, paper-file', 'photos.mjs': 'home photos, photo', 'home/papers.mjs': 'the phone: home papers', 'home/photos.mjs': 'the phone: home photos', 'home/privacy.mjs': 'the phone: home privacy', 'home/health.mjs': 'the phone: home data', 'connectors/paperless.mjs': 'reads; triage --apply', 'deposit.mjs': 'home deposit', 'dossier.mjs': 'dossier', 'home.mjs': 'home', 'home/app.mjs': 'the phone: home data', 'home/ask.mjs': 'the phone: home ask',
+  'connectors/immich-album.mjs': 'reads', 'connectors/immich.mjs': 'reads', 'connectors/immich-view.mjs': 'reads', 'import.mjs': 'home moving; box import, on the terminal of the box', 'moving.mjs': 'home moving, logs', 'home/moving.mjs': 'the phone: home moving', 'papers.mjs': 'home papers, paper, paper-thumb, paper-file', 'photos.mjs': 'home photos, photo', 'home/papers.mjs': 'the phone: home papers', 'home/photos.mjs': 'the phone: home photos', 'home/privacy.mjs': 'the phone: home privacy', 'home/health.mjs': 'the phone: home data', 'connectors/paperless.mjs': 'reads; triage --apply', 'deposit.mjs': 'home deposit', 'dossier.mjs': 'dossier', 'home.mjs': 'home', 'home/app.mjs': 'the phone: home data', 'home/ask.mjs': 'the phone: home ask',
   'home/deposit.mjs': 'the phone: home deposit', 'home/push.mjs': 'the phone: home push', 'home/sw.mjs': 'the phone: push', 'http.mjs': 'the server', 'init.mjs': 'not a paper: a configuration', 'llm.mjs': 'AI question, AI sorting', 'mcp.mjs': 'the tools', 'members.mjs': 'logs',
   'notify.mjs': 'notify', 'pdf.mjs': 'the dossier in one PDF', 'push.mjs': 'push', 'stdio.mjs': 'upcoming_deadlines by serve --stdio', 'triage-apply.mjs': 'triage --apply, --undo', 'triage-schedule.mjs': 'logs: numbers only', 'triage.mjs': 'triage, AI sorting', 'zip-write.mjs': 'dossier: the file',
 };
@@ -45,6 +45,7 @@ test('leaks: nothing Hearthold can give out is left aside', () => {
   need('tools', modules.flatMap((f) => all(read(f), /name: '([a-z_]+)',\s+title: /g)), seen.tools, 11);
   need('routes', modules.filter((f) => !f.startsWith('home/')).flatMap((f) => all(read(f), /pathname === '([^']+)'/g)), seen.routes, 3);
   need('routes', all(home, /\bname === '([a-z-]+)'/g).map((n) => `/home/${n}`), seen.routes, 7);
+  need('routes', /\^moving\\\/\(([a-z|]+)\)/.exec(home)[1].split('|').map((n) => `/home/moving/${n}`), seen.routes, 3);
   need('commands', all(cli, /\bcmd === '([a-z-]+)'/g), seen.commands, 11);
   need('commands', all(cli, /\baction === '([a-z-]+)'/g), new Set([...seen.commands].map((c) => c.split(' ').at(-1))), 4);
   need('options', all(cli.slice(cli.indexOf('parseArgs('), cli.indexOf('const cmd = ')), /'?([a-z][a-z-]*)'?: \{ type: /g), seen.options, 20);
@@ -85,16 +86,17 @@ test('leaks: the other bugs this test found are caught when put back', { timeout
     ['exit.mjs', 'policy.classify(d)', "policy.classify({ ...d, judged: undefined, content: '' })"], // judged on its title alone
     ['notify.mjs', 'title: named(e, titles, T[lang]), source', 'title: e.title, source'],
     ['tools.mjs', 'return policy.describe();', 'return policy.describe({ names: true });'],
-    ['privacy.mjs', 'raw = text.slice(at, at + MAX_SCAN), read = raw.', 'raw = text.slice(at, at + MAX_SCAN), read = raw && "".'], // words cut by the end of a line
+    ['privacy.mjs', "[raw, words(raw.replace(end, '')), words(raw.replace(end, ' ')), words(spaced(raw))]", '[raw]'], // words cut by the end of a line
     ['privacy.mjs', 'at === 0 || at < text.length', 'at === 0'], // only the first 200,000 characters
     ['privacy.mjs', 'throw e instanceof SyntaxError ? new Error(`${app}: the answer is damaged or is not JSON`) : e', 'throw e'],
     ['connectors/paperless.mjs', 'd && d.type === type ? d.content : null', 'd ? d.content : null'], // filed again between two readings
-    ['privacy.mjs', 'if (doc.judged) return !!doc.judged.file;', 'return true;'], // the screen shows the file of any paper
+    ['privacy.mjs', 'if (!this.classify(doc).show) return false;\n    if (doc.judged) return !!doc.judged.file;', 'return true;'], // the screen shows the file of any paper
     ['connectors/immich-view.mjs', "&& [undefined, 'timeline'].includes(b.visibility?.[i])", ''],
+    ['moving.mjs', 'const { id, subject, state, progress, report } = job;\n    return { id,', 'const { id, subject, state, progress, report } = job;\n    return { name: job.name, id,'],
     ['dossier.mjs', 'now && sees(now) ? now : null', 'now'],
   ]);
   for (const l of ['member report (camille): title of a payslip of Camille', 'notify without titles (nobody): title of an ordinary paper of the household', 'privacy_rules (camille): a hidden category', 'privacy_rules (alex): the name of a private calendar',
     'read_document (household): text of a payslip whose words are cut by a line break', 'AI sorting (household): text of recovery codes with their accents apart', 'dossier: the file (household): the file of a payslip whose words are cut by a hyphen',
     'upcoming_deadlines (alex): title of a bank statement betrayed after 250,000 characters', 'logs of the server (nobody): text of a payslip filed as an invoice, betrayed far into its text',
-    'AI sorting (household): text of a paper filed again as medical', 'home papers (camille): title of a payslip of Camille', 'home paper-file (alex): the file of an identity card', 'home paper-thumb (household): the file of a very long paper', 'home photo (household): image of a locked photo', 'dossier: the file (camille): the file of a paper given to Alex']) assert.ok(leaks.includes(l), `not caught: ${l}`);
+    'AI sorting (household): text of a paper filed again as medical', 'home papers (camille): title of a payslip of Camille', 'home paper-file (alex): the file of an identity card', 'home paper-thumb (household): the file of a very long paper', 'home photo (household): image of a locked photo', 'home moving (household): file name of a paper of Alex', 'dossier: the file (camille): the file of a paper given to Alex']) assert.ok(leaks.includes(l), `not caught: ${l}`);
 });

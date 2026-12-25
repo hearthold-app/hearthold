@@ -57,8 +57,8 @@ export function createMoving({ subjects, stateDir, audit, log = () => {}, now = 
     const earlier = working() ? undefined : brought.all().map(({ id, at, parts, items }) => ({ id, at: new Date(at).toISOString().slice(0, 10), parts, count: items.length }));
     if (!job) return { state: 'empty', earlier };
     if (job.device !== device) return { state: working() ? 'busy' : 'empty', earlier }; // what it holds is for the phone that brought it
-    const { id, subject, name, state, progress, report } = job;
-    return { id, subject, name, state, progress, report, earlier };
+    const { id, subject, state, progress, report } = job;
+    return { id, subject, state, progress, report, earlier };
   };
   const figures = (r) => ({ ...r, parts: r.parts.map((p) => (Array.isArray(p.missing) ? { ...p, missing: p.missing.slice(0, SHOWN), lost: p.missing.length } : p)) });
 

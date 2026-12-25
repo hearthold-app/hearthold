@@ -46,7 +46,7 @@ test('moving in: the file is put away without a question, what did not arrive is
   const r = await radicale(), audit = records(), m = make({ subjects: r.subjects, audit });
   try {
     r.refuse = (b) => (/Sortie 7\r/.test(b) ? 400 : 0);
-    const a = await m.bring(file(ics(30), 'Mes\u202e agendas.ics'), 'tel', 'calendars'); assert.deepEqual([a.code, a.body.state, a.body.name], [202, 'adding', 'Mes agendas.ics']);
+    const a = await m.bring(file(ics(30), 'Mes\u202e agendas.ics'), 'tel', 'calendars'); assert.deepEqual([a.code, a.body.state], [202, 'adding']);
     const d = await done(m); assert.deepEqual([d.report.missing, d.report.parts[0].arrived, d.report.parts[0].lost, d.report.parts[0].missing], [1, 29, 1, [{ title: 'Sortie 7', date: '20260108' }]]); assert.equal(r.count(), 29);
     assert.deepEqual([m.state('autre').body.state, m.state('autre').body.report], ['empty', undefined], 'what it holds is for the phone that brought it');
     assert.deepEqual(audit.l.at(-1).args, { device: 'tel', subject: 'calendars', items: 30, added: 29, missing: 1 }); assert.deepEqual([...r.auth], ['hearthold-import:p']);

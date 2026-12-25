@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { addDays, today } from '../../src/dates.mjs';
-import { ALL, CALENDAR, SECRETS, TOKENS, byName, files, marks, papers, photoId, services } from './family.mjs';
+import { ALL, CALENDAR, SECRETS, TOKENS, brought, byName, files, marks, papers, photoId, services } from './family.mjs';
 
 const NOBODY = 'nobody'; // logs, audit, errors: not even what the reader may see elsewhere
 const BY_HAND = 'by hand'; // --with-private: a person asked for confidential papers, and said yes
@@ -40,12 +40,12 @@ export async function run(src, { commands = true } = {}) {
     const write = (file, notify = {}) => fs.writeFileSync(file, JSON.stringify({ privacy, audit: { file: 'audit.jsonl' }, http: { port }, paperless: { url: s.url }, wallos: { db: f.wallos }, actual: { files: f.actual }, immich: { url: s.url },
       caldav: { url: `${s.url}/dav/foyer/`, username: 'hearthold', write: true, write_calendar: 'Famille' }, llm: { url: `${s.url}/v1`, model: 'm' }, notify: { enabled: true, monthly_recap: true, ...notify },
       triage: { enabled: true, write: true, generic_titles: ['.'], max_docs_per_day: 1000, max_tokens_per_day: 100000000 }, dossiers: { essai: { title: 'Essai', papers: [{ name: 'Tout', title: ['.'], all: true, optional: true }] } },
-      home: { enabled: true, budget: true, papers: true, photos: true, deposit: true, assistant: true, assistant_tokens_per_day: 100000000, notifications: true, notifications_at: '00:00' }, members: [person('camille', 'Camille'), person('alex', 'Alex')],
+      home: { enabled: true, budget: true, papers: true, photos: true, moving: true, deposit: true, assistant: true, assistant_tokens_per_day: 100000000, notifications: true, notifications_at: '00:00' }, members: [person('camille', 'Camille'), person('alex', 'Alex')],
       shared: { paperless_tags: ['Commun'], calendars: ['foyer/famille', 'foyer/prive'], accounts: [account('of everybody')], subscription_payers: ['Foyer'] } }));
     write(config);
     const settings = { HOME: dir, TMPDIR: os.tmpdir(), TEMP: os.tmpdir(), HEARTHOLD_CONFIG: config, HEARTHOLD_TOKEN: TOKENS.household, HEARTHOLD_CALENDAR_TOKEN: CALENDAR.household, HEARTHOLD_NOTIFY_URL: `${s.url}/${SECRETS.notify}` };
     for (const [name, k] of [['PAPERLESS', 'paperless'], ['PAPERLESS_DEPOSIT', 'deposit'], ['PAPERLESS_WRITE', 'paperless']]) settings[`HEARTHOLD_${name}_TOKEN`] = SECRETS[k];
-    for (const [name, k] of [['IMMICH_API_KEY', 'immich'], ['IMMICH_INVENTORY_KEY', 'album'], ['IMMICH_VIEW_KEY', 'view'], ['CALDAV_PASSWORD', 'caldav'], ['LLM_KEY', 'llm']]) settings[`HEARTHOLD_${name}`] = SECRETS[k];
+    for (const [name, k] of [['IMMICH_API_KEY', 'immich'], ['IMMICH_INVENTORY_KEY', 'album'], ['IMMICH_VIEW_KEY', 'view'], ['CALDAV_PASSWORD', 'caldav'], ['CALDAV_IMPORT_PASSWORD', 'moving'], ['LLM_KEY', 'llm']]) settings[`HEARTHOLD_${name}`] = SECRETS[k];
     for (const m of ['camille', 'alex']) { settings[`HEARTHOLD_TOKEN_${m.toUpperCase()}`] = TOKENS[m]; settings[`HEARTHOLD_CALENDAR_TOKEN_${m.toUpperCase()}`] = CALENDAR[m]; }
     settings.HEARTHOLD_BOX_HEALTH = path.join(dir, 'health.json'); // a problem named after what no phone must read
     fs.writeFileSync(settings.HEARTHOLD_BOX_HEALTH, JSON.stringify({ checked: Math.floor(Date.now() / 1000), problems: [`app-${papers[0].file}`, papers[0].file], backup: { set: true, last: 1, where: papers[0].file }, disk: {}, update: {} }));
@@ -84,7 +84,7 @@ export async function run(src, { commands = true } = {}) {
       look('calendar.ics', who, (await route(`/calendar.ics?key=${CALENDAR[who]}`)).text, [own(who), sub(who)]);
     }));
     const { Devices } = await import(pathToFileURL(path.join(src, 'home.mjs'))), devices = new Devices(path.join(dir, 'home-state')), phones = {}; let sent = 0;
-    const post = (p, Cookie, body, type = 'application/json') => route(`/home/${p}`, { method: 'POST', headers: { Origin: at, 'Content-Type': type, 'X-File-Name': byName('file name of a paper of Alex'), ...(Cookie ? { Cookie } : {}) }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+    const post = (p, Cookie, body, type = 'application/json') => route(`/home/${p}`, { method: 'POST', headers: { Origin: at, 'Content-Type': type, 'X-File-Name': byName('file name of a paper of Alex'), ...(Cookie ? { Cookie } : {}) }, body: typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body) });
     for (const who of ALL) {
       const Cookie = phones[who] = (await post('pair', null, { code: devices.newCode(who === 'household' ? null : who, true, true) })).cookie, get = async (p) => (await route(`/home/${p}`, { headers: { Cookie } })).text;
       look('home data', who, await get('data'), [own(who), sub(who), event(who)]);
@@ -102,6 +102,9 @@ export async function run(src, { commands = true } = {}) {
       look('home photos', who, month); look('home photos', who, await get('photos'));
       let all = ''; for (const k of [...shown.map((x) => x.k), ...[1, 2, 3, 4].map((n) => `${photoId(n)}.${(shown[0]?.k ?? '').slice(37) || 'x'.repeat(22)}`)]) for (const size of ['thumbnail', 'preview']) all += await get(`photo?k=${k}&size=${size}`);
       look('home photo', who, all, images); // the last ones: the number of a photo with the seal of another
+      const mine = brought(who), idle = async () => { let t; do { await new Promise((r) => setTimeout(r, 30)); t = await get('moving'); } while (/"state":"(reading|adding|undoing)"/.test(t)); return t; };
+      const first = await post('moving?subject=calendars', Cookie, mine.zip, 'application/octet-stream'); look('home moving', who, first.text, who === 'household' ? ['state'] : ['error']); const told = await idle(); look('home moving', who, told, who === 'household' ? [mine.name, 'done'] : ['error']);
+      const { id } = JSON.parse(told); for (const n of ['resume', 'undo']) look(`home moving/${n}`, who, (await post(`moving/${n}`, Cookie, { id })).text); look('home moving', who, await idle(), who === 'household' ? ['undone'] : ['error']); look('home moving/drop', who, (await post('moving/drop', Cookie, { id })).text);
       // Every tool the assistant may use, a few at a time. What the model received is what left the house.
       const calls = Object.entries(CALLS(who)).flatMap(([name, l]) => l.map(([args]) => [name, args])).filter(([n]) => n !== 'create_reminder');
       for (let i = 0; i < calls.length; i += 5) { const r = await post('ask', Cookie, { turns: [{ role: 'user', content: `CALL ${JSON.stringify(calls.slice(i, i + 5))}` }] }); look('home ask', who, r.text); if (r.code !== 200) empty.push(`home ask (${who}): HTTP ${r.code}`); }
@@ -116,6 +119,7 @@ export async function run(src, { commands = true } = {}) {
         for (const name of tools[who].filter((n) => !/subscriptions|spending|balances/.test(n))) for (const [args] of (CALLS(who)[name] ?? []).slice(0, 1)) look(`${name}, source ${mode}`, name === 'privacy_rules' ? who : NOBODY, await mcp(who, 'tools/call', { name, arguments: args }));
         look(`calendar.ics, source ${mode}`, NOBODY, (await route(`/calendar.ics?key=${CALENDAR[who]}`)).text);
         look(`home ask, source ${mode}`, NOBODY, (await post('ask', phones[who], { turns: [{ role: 'user', content: 'Bonjour' }] })).text);
+        look(`home moving, source ${mode}`, NOBODY, (await post('moving?subject=calendars', phones[who], brought(`${mode} ${who}`).zip, 'application/octet-stream')).text);
         look(`home deposit, source ${mode}`, NOBODY, (await post('deposit', phones[who], '%PDF-1.4', 'application/octet-stream')).text);
         for (const p of ['papers', 'papers?q=commun', `paper?id=${papers[3].id}`, `paper-thumb?id=${papers[3].id}`, `paper-file?id=${papers[3].id}`, 'photos', `photos?month=${today().slice(0, 7)}`]) look(`home ${p.split('?')[0]}, source ${mode}`, NOBODY, (await route(`/home/${p}`, { headers: { Cookie: phones[who] } })).text);
         look(`home data, source ${mode}`, who, (await route('/home/data', { headers: { Cookie: phones[who] } })).text);
