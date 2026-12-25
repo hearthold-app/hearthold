@@ -1,5 +1,6 @@
 // An invented household where every piece of data carries a mark of its own, and services that answer over HTTP as the real ones do,
 // cuts included. A mark says who may see it and where; the test looks for the marks in all that Hearthold gives out.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -203,6 +204,21 @@ export async function files(dir) {
   return { wallos, actual, hidden: [hidden, group] };
 }
 
+/** An export of Google Photos: a photo that Immich gets, one that it does not. Their names are for whom has the export, on the machine. */
+export const exported = () => {
+  const names = ['a photo exported', 'a photo exported that did not arrive'].map((n) => mark(`name of ${n}`, ['household'], /^box import photos/)), zip = new ZipWriter(null);
+  names.forEach((n, i) => zip.add(`Takeout/Google Photos/2025/${n}.jpg`, Buffer.from(`photo ${i}`)));
+  return { zip: zip.end(), names, secrets: [mark('the password of the account of the photos'), mark('the key of the import')], sum: crypto.createHash('sha1').update('photo 0').digest('hex') };
+};
+/** The account of the household in Immich, for the time of an import. */
+function account(url, req, res, body) {
+  const e = exported(), p = url.pathname.slice(4), b = body && JSON.parse(body), say = (x) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(x)); };
+  if (p === '/auth/login') return say({ accessToken: 'session' });
+  if (p === '/api-keys') return say(req.method === 'GET' ? [{ id: 'k', name: 'hearthold-import' }] : { secret: e.secrets[1] });
+  if (p === '/assets/bulk-upload-check') return say({ results: b.assets.map((a) => ({ id: a.id, reason: a.checksum === e.sum ? 'duplicate' : undefined })) });
+  return p === '/search/metadata' ? immich(url, req, res) : say({});
+}
+
 // --- the model, and all of it on one port -----------------------------------------------------------------------------------------
 /** It does what the test asks: « CALL [[tool, arguments], …] » calls these tools, then it answers; a paper to sort gets a title. */
 function model(b, res) {
@@ -223,6 +239,7 @@ export async function services() {
     if (app === SECRETS.notify) return res.end('ok');
     if (app === 'v1') return model(JSON.parse(body), res);
     if (app === 'dav') return caldav(url, req, res, body);
+    if (url.pathname === '/api/auth/login' || req.headers.authorization === 'Bearer session') return account(url, req, res, body);
     return req.headers['x-api-key'] ? immich(url, req, res) : paperless(url, req, res, world);
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));

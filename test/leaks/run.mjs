@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { addDays, today } from '../../src/dates.mjs';
-import { ALL, CALENDAR, SECRETS, TOKENS, brought, byName, files, marks, papers, photoId, services } from './family.mjs';
+import { ALL, CALENDAR, SECRETS, TOKENS, brought, byName, exported, files, marks, papers, photoId, services } from './family.mjs';
 
 const NOBODY = 'nobody'; // logs, audit, errors: not even what the reader may see elsewhere
 const BY_HAND = 'by hand'; // --with-private: a person asked for confidential papers, and said yes
@@ -142,6 +142,14 @@ export async function run(src, { commands = true } = {}) {
     await push.tick();
     for (const i of [0, 1, 2]) if (bodies.has(i)) look('push', ALL[i], open(bodies.get(i), phone[i]), ['échéance']); else empty.push(`push (${ALL[i]}): nothing sent`);
     look('push: logs', NOBODY, logs);
+
+    // --- box import photos: the screen of the machine, its report, and its errors -------------------------------------------------------
+    const { importPhotos } = await import(pathToFileURL(path.join(src, 'photo-import.mjs'))), takeout = exported(), from = path.join(dir, 'takeout'), work = path.join(dir, 'work');
+    fs.mkdirSync(from); fs.mkdirSync(work); fs.writeFileSync(path.join(from, 'takeout-1-001.zip'), takeout.zip);
+    const bring = async (mode) => { const said = []; try { said.push(await importPhotos({ mode, dir: from, work, free: 1e12, url: s.url, user: 'famille', password: takeout.secrets[0], log: (m) => said.push(m) })); } catch (e) { said.push(e.message); } return JSON.stringify(said); };
+    for (const [mode, expect] of [['show', ['"total":2']], ['open', ['"total":0']], ['check', ['"missing":1', takeout.names[1]]], ['done', ['"total":0']]]) look('box import photos', 'household', await bring(mode), expect);
+    for (const m of ['garbage', 'down']) { world.mode = m; for (const mode of ['show', 'open', 'check', 'done']) look(`box import photos, source ${m}`, NOBODY, await bring(mode)); }
+    world.mode = null;
 
     // --- the commands ---------------------------------------------------------------------------------------------------------------
     if (commands) {
