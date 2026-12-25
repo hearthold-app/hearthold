@@ -590,3 +590,8 @@ FR['Adding. It can take hours; if it is cut, the same command goes on from there
 FR['Now checking each file of the export, by its content. This takes a while too.']='Vérification de chaque fichier de l’export, par son contenu. Cela prend aussi du temps.'
 FR['immich-go stopped with an error (%s). Its last words:']='immich-go s’est arrêté sur une erreur (%s). Ses derniers mots :'
 FR['the check could not be finished. What arrived stays: run the same command again']='la vérification n’a pas pu finir. Ce qui est arrivé reste : relancez la même commande'
+FR['Photos are being imported: they wait for the end of this backup']='Un import de photos est en cours : il attend la fin de cette sauvegarde'
+FR['The backup of the box takes its turn. The import goes on after it.']='La sauvegarde de la box prend son tour. L’import reprend après elle.'
+FR['The import goes on.']='L’import reprend.'
+FR['Waiting for another command that is working on the box']='En attente d’une autre commande qui travaille sur la box'
+FR['photos are being imported already']='un import de photos est déjà en cours'

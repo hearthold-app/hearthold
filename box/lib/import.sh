@@ -34,23 +34,46 @@ photos_wire() { # show | open | check | done
 }
 # In a container of its own, with the key of this import and nothing else of the box: neither its passwords nor its configuration.
 bring_photos() {
-  local net rc=0 pid n last="" from=()
+  local net rc=0 pid n from=()
   net=$(docker inspect -f '{{range $name, $x := .NetworkSettings.Networks}}{{println $name}}{{end}}' "$(compose ps -q immich)" | grep -m 1 '_immich$') || die 'Immich is not running: sudo box status'
   while IFS= read -r n; do from+=("/in/${n##*/}"); done < <(find "$SOURCE" -mindepth 1 -maxdepth 1 \( -type f -iname '*.zip' -o -type d -iname 'takeout*' \) ! -name '.*' | sort)
   # Written to a file, read by docker: the key is in no command.
   { printf 'IMMICH_GO_UPLOAD_API_KEY='; cat "$WORK/key"; printf '\n'; } > "$WORK/env"
   docker run --rm --name hearthold-photos --network "$net" --read-only --tmpfs /tmp --cap-drop ALL --cap-add DAC_READ_SEARCH --security-opt no-new-privileges --user 0:0 --env-file "$WORK/env" -e HOME=/work -e TMPDIR=/work \
     -v "$SOURCE:/in:ro" -v "$WORK:/work" --entrypoint /work/immich-go "$(sed -n 's/^IMG_HEARTHOLD=//p' "$BOX_DIR/.env")" upload from-google-photos --server=http://immich:2283 --log-file=/work/immich-go.log --no-ui \
-    --pause-immich-jobs=false --concurrent-tasks=4 --on-errors=continue --include-unmatched "${from[@]}" </dev/null > "$WORK/out" 2>&1 9>&- & pid=$!
-  while kill -0 "$pid" 2>/dev/null; do
-    sleep 5
+    --pause-immich-jobs=false --concurrent-tasks=4 --on-errors=continue --include-unmatched "${from[@]}" </dev/null > "$WORK/out" 2>&1 8>&- 9>&- & pid=$!
+  attend "$pid" stop || { bring_photos; return; }
+  wait "$pid" || rc=$?
+  [ "$rc" = 0 ] || { say 'immich-go stopped with an error (%s). Its last words:' "$rc"; tail -c 1500 "$WORK/out" | tr -cd '[:print:]\n' | tail -n 8; } >&2
+}
+# While PID works: when the backup of the box asks for its turn, it gets the lock, and this command waits for its end.
+# « stop »: the photos stop coming meanwhile (files that move would make the backup incomplete). Then 1: to be started again.
+attend() { # PID [stop]
+  local n last="" again=0
+  while kill -0 "$1" 2>/dev/null; do
+    sleep 3 8>&- 9>&-   # killed meanwhile, this command must not leave its locks to it
+    if [ -e "$TURN" ]; then
+      if [ "${2:-}" = stop ]; then while kill -0 "$1" 2>/dev/null; do docker stop -t 20 hearthold-photos >/dev/null 2>&1 || true; sleep 0.5; done; again=1; fi   # it may be starting only just now
+      printf '\n'; say 'The backup of the box takes its turn. The import goes on after it.'
+      make_way
+      say 'The import goes on.'
+      [ "$again" = 0 ] || return 1
+    fi
+    [ "${2:-}" = stop ] || continue
     n=$(tail -c 4000 "$WORK/out" | tr '\r' '\n' | sed -nE 's/.*Uploaded ([0-9]+).*/\1/p' | tail -n 1) || true
     if [ -n "$n" ] && [ "$n" != "$last" ]; then last=$n; if [ -t 1 ]; then t '\r… %s added' "$n"; else say '… %s added' "$n"; fi; fi
   done
-  wait "$pid" || rc=$?
   [ ! -t 1 ] || [ -z "$last" ] || printf '\n'
-  [ "$rc" = 0 ] || { say 'immich-go stopped with an error (%s). Its last words:' "$rc"; tail -c 1500 "$WORK/out" | tr -cd '[:print:]\n' | tail -n 8; } >&2
 }
+make_way() {
+  local i
+  flock -u 9
+  for ((i = 0; i < 20; i++)); do [ -e "$TURN" ] || break; sleep 0.5; done   # it takes this file away once it has the lock
+  rm -f -- "$TURN"
+  flock 9
+  not_updating
+}
+not_updating() { [ ! -s "$BOX_DIR/.update/phase" ] || die 'an update is under way, or was interrupted. If none is running: sudo box update'; }
 photos_done() {
   trap '' INT TERM HUP
   if [ "$OPEN" = 1 ]; then docker rm -f hearthold-photos >/dev/null 2>&1 || true; photos_wire "done" >/dev/null 2>&1 || say 'the key of this import could not be removed from Immich: the next one removes it' >&2; fi
@@ -74,6 +97,10 @@ photos() {
   fi
   [[ " ${APPS:-} " == *" immich "* ]] || die 'the photos are not installed: sudo box apps add immich'
   case "$(uname -m)" in x86_64) arch=x86_64 sum=$IMMICH_GO_AMD64 ;; aarch64) arch=arm64 sum=$IMMICH_GO_ARM64 ;; *) die 'architecture %s is not supported (amd64 or arm64)' "$(uname -m)" ;; esac
+  exec 8> "$IMPORTING"; flock -n 8 || die 'photos are being imported already'
+  rm -f -- "$TURN"
+  # Left by an import that was cut (power, kill): its container, and its folder with a key in it.
+  docker rm -f hearthold-photos >/dev/null 2>&1 || true; rm -rf -- "$BOX_DIR"/.import.*
   trap photos_done EXIT; trap 'exit 130' INT TERM HUP
   WORK=$(mktemp -d "$BOX_DIR/.import.XXXXXX")
   OPEN=1
@@ -82,8 +109,11 @@ photos() {
   say 'Only adds: nothing is changed nor deleted, in this folder, in Immich or at Google.'
   if [ "$yes" = 0 ]; then
     [ -t 0 ] || die 'nothing was added: to go on without a question, --yes'
+    flock -u 9   # nobody may be there to answer
     t 'Add them to the box? [y/N] '; read -r a || a=""
     case "$a" in [yYoO]*) ;; *) say 'nothing was added'; exit 1 ;; esac
+    flock -n 9 || { say 'Waiting for another command that is working on the box'; flock 9; }
+    not_updating
   fi
   url="https://github.com/simulot/immich-go/releases/download/$IMMICH_GO/immich-go_Linux_$arch.tar.gz"
   curl -fsSL --proto '=https' --retry 3 --connect-timeout 20 --max-time 600 -o "$WORK/tgz" "$url" || die 'download failed: %s' "$url"
@@ -93,7 +123,10 @@ photos() {
   say 'Adding. It can take hours; if it is cut, the same command goes on from there.'
   bring_photos
   say 'Now checking each file of the export, by its content. This takes a while too.'
-  r=$(photos_wire check) || die 'the check could not be finished. What arrived stays: run the same command again'
+  photos_wire check > "$WORK/checked" 8>&- 9>&- & a=$!
+  attend "$a"   # it only reads: it goes on during a backup
+  wait "$a" || die 'the check could not be finished. What arrived stays: run the same command again'
+  r=$(cat "$WORK/checked")
   if [ -s "$WORK/report.txt" ]; then install -m 600 "$WORK/report.txt" "$list"; say 'The whole list: %s' "$list"; fi
   printf '\n'
   [ "${r##* }" = 0 ] || die '%s did not arrive (listed above). Keep them at the former service' "${r##* }"
@@ -116,7 +149,7 @@ fi
   [ "$(stat -Lc %s -- "$f")" -le $((MAX_MB * 1048576)) ] || die '%s is too large (more than %s MB): ask for calendars and contacts only' "$f" "$MAX_MB"
 done
 [ "$PHOTOS" = 1 ] || [[ " ${APPS:-} " == *" radicale "* ]] || die 'the calendars are not installed: sudo box apps add radicale'
-[ ! -s "$BOX_DIR/.update/phase" ] || die 'an update is under way, or was interrupted. If none is running: sudo box update'
+not_updating
 if [ "${BOX_LOCK_HELD:-}" != 1 ]; then exec 9> /run/hearthold-box.lock; flock -n 9 || die 'another command is working on the box (installation, backup or update)'; fi
 
 if [ "$PHOTOS" = 1 ]; then photos "$@"; exit 0; fi

@@ -21,3 +21,10 @@ say()  { t "$@"; printf '\n' 2>/dev/null || true; }
 step() { printf '\n== ' 2>/dev/null || true; say "$@"; }
 warn() { { t 'WARNING: '; say "$@"; } >&2; }
 die()  { { t 'ERROR: '; say "$@"; } >&2; exit 1; }
+
+# An import of photos takes hours (lib/import.sh). It holds the lock of the box, as any other command, and IMPORTING too: that one tells
+# the backup of the night that it may ask for its turn, by the file TURN. Nobody else may.
+IMPORTING=/run/hearthold-box.import
+# shellcheck disable=SC2034  # used by the scripts that source this one
+TURN=/run/hearthold-box.turn
+importing() { [ -e "$IMPORTING" ] && ! flock -n "$IMPORTING" true; }

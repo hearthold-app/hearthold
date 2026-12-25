@@ -71,7 +71,7 @@ sudo box import photos /media/disque/takeout
 
 La box compte les photos, signale une archive manquante au milieu de la série, vérifie la place, puis demande. Comptez environ 1,2 fois la taille des photos, plus 5 Go, en plus de l'export lui-même s'il est sur le même disque.
 
-L'ajout peut durer des heures. S'il est coupé, **la même commande reprend là**. Pendant ce temps, les autres commandes qui modifient la box sont refusées, y compris la sauvegarde de la nuit.
+L'ajout peut durer des heures. S'il est coupé, **la même commande reprend là**. La sauvegarde de la nuit passe quand même : l'import s'arrête, lui laisse la place, puis reprend. Une mise à jour ou une restauration, elles, sont refusées jusqu'à la fin.
 
 À la fin, la box relit **chaque fichier de l'export** et vérifie par son contenu qu'il est dans Immich. Elle donne les noms de ce qui n'est pas arrivé, de ce qui était dans la corbeille de Google (laissé de côté) et des photos sans fiche de Google, dont la date peut être fausse.
 

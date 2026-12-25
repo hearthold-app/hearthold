@@ -71,7 +71,7 @@ sudo box import photos /media/disk/takeout
 
 The box counts the photos, reports an archive missing in the middle of the series, checks the room, then asks. Expect about 1.2 times the size of the photos, plus 5 GB, on top of the export itself if it is on the same disk.
 
-Adding can take hours. If it is cut, **the same command goes on from there**. Meanwhile, the other commands that change the box are refused, the backup of the night included.
+Adding can take hours. If it is cut, **the same command goes on from there**. The backup of the night still runs: the import stops, makes way, then goes on. An update or a restoration is refused until the end.
 
 At the end, the box reads **each file of the export** again and checks by its content that it is in Immich. It names what did not arrive, what was in the bin of Google (left aside) and the photos without a description from Google, whose date may be wrong.
 
