@@ -34,7 +34,7 @@ sudo apt update && sudo apt install -y curl
 curl -fsSL https://raw.githubusercontent.com/hearthold-app/hearthold/main/box/get.sh -o get.sh && sudo bash get.sh
 ```
 
-C'est une préversion : gardez vos données ailleurs aussi. Prérequis et explications : [docs/box.md](docs/box.md).
+C'est une préversion : gardez vos données ailleurs aussi. Prérequis et explications : [docs/box.md](docs/box.md). Reprendre vos agendas et contacts de Google ou d'Apple : [docs/quitter.md](docs/quitter.md).
 
 ## Pourquoi pas juste brancher Paperless sur une IA ?
 

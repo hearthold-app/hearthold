@@ -34,7 +34,7 @@ sudo apt update && sudo apt install -y curl
 curl -fsSL https://raw.githubusercontent.com/hearthold-app/hearthold/main/box/get.sh -o get.sh && sudo bash get.sh
 ```
 
-This is a preview: keep your data somewhere else too. Requirements and details: [docs/box.en.md](docs/box.en.md).
+This is a preview: keep your data somewhere else too. Requirements and details: [docs/box.en.md](docs/box.en.md). Bring your calendars and contacts from Google or Apple: [docs/quitter.en.md](docs/quitter.en.md).
 
 ## Why not just plug Paperless into an AI?
 

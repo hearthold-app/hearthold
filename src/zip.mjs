@@ -11,14 +11,22 @@ export function zipEntries(buf) {
 /** Uncompressed content of one entry, or null if it is not in the archive. */
 export function zipRead(buf, name, max = MAX_ENTRY) {
   const e = centralDirectory(buf).find((x) => x.name === name);
-  if (!e) return null;
-  if (buf.readUInt32LE(e.offset) !== 0x04034b50) throw new Error('zip: bad local header');
+  return e ? read(buf, e, max) : null;
+}
+
+/** Entries of an archive that may be hostile: { name, size, read(max) }. A name is a label, never a path to write to. */
+export function zipOpen(buf) {
+  return centralDirectory(buf).filter((e) => !e.name.endsWith('/')).map((e) => ({ name: e.name, size: e.size, read: (max) => read(buf, e, max) }));
+}
+
+function read(buf, e, max) {
+  if (e.offset + 30 > buf.length || buf.readUInt32LE(e.offset) !== 0x04034b50) throw new Error('zip: bad local header');
   const start = e.offset + 30 + buf.readUInt16LE(e.offset + 26) + buf.readUInt16LE(e.offset + 28);
   const data = buf.subarray(start, start + e.compressed);
   if (data.length !== e.compressed) throw new Error('zip: truncated entry');
-  if (e.size > max) throw new Error(`zip: ${name} is too large`);
-  if (e.method === 0) return data;
-  if (e.method === 8) return zlib.inflateRawSync(data, { maxOutputLength: Math.max(e.size, 1) });
+  if (e.size > max) throw new Error(`zip: ${e.name} is too large`);
+  if (e.method === 0) { if (data.length !== e.size) throw new Error('zip: bad size'); return data; }
+  if (e.method === 8) return zlib.inflateRawSync(data, { maxOutputLength: Math.max(e.size, 1) }); // never more than what it said
   throw new Error(`zip: compression method ${e.method} not supported`);
 }
 
