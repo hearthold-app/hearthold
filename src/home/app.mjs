@@ -22,12 +22,13 @@ const T = fr ? {
 };
 const { askBar, askView, forget, title: askTitle } = await import('./ask.mjs');
 const { pushSection } = await import('./push.mjs');
+const { papersView, paperView, forget: forgetPapers, title: papersTitle } = await import('./papers.mjs');
 const { depositSection, dropShared } = await import('./deposit.mjs'); // after the language is known
 const main = document.getElementById('main'), nav = document.getElementById('nav');
 const post = (name, body = {}) => fetch(name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const button = (className, onclick, ...kids) => { const b = el('button', { type: 'button', className }, ...kids); b.addEventListener('click', onclick); return b; };
 const web = (href) => /^https?:\/\//.test(href || '');
-const open = (href, className, ...kids) => (web(href) ? el('a', { href, className, target: '_blank', rel: 'noopener noreferrer' }, ...kids) : el('div', { className }, ...kids));
+const open = (href, className, ...kids) => (/^#\/paper/.test(href || '') ? el('a', { href, className }, ...kids) : web(href) ? el('a', { href, className, target: '_blank', rel: 'noopener noreferrer' }, ...kids) : el('div', { className }, ...kids));
 const section = (title, ...kids) => el('section', {}, title ? text('h2', '', title) : null, ...kids);
 const empty = (t) => el('p', { className: 'empty' }, t);
 let data = null, sheet = null;
@@ -42,8 +43,8 @@ const isLate = (e) => e.days < 0;
 const cost = (e) => (e.amount > 0 && e.currency ? money(e.amount, e.currency, 2) : '');
 function dueRow(e) {
   const when = el('span', { className: 'date' }, text('b', '', String(+e.date.slice(8, 10))), text('span', '', day(e.date, { month: 'short' }).replace('.', '')));
-  return el('li', { className: isLate(e) ? 'late' : e.days <= 7 ? 'soon' : '' }, open(e.link, 'row', when, el('span', { className: 'what' }, text('span', 'name', e.name), e.why ? text('span', 'why', e.why) : null),
-    cost(e) ? text('span', 'cost', cost(e)) : e.title === null ? icon('lock') : web(e.link) ? icon('go') : null));
+  return el('li', { className: isLate(e) ? 'late' : e.days <= 7 ? 'soon' : '' }, open(e.paper ? `#/paper/${e.paper}` : e.link, 'row', when, el('span', { className: 'what' }, text('span', 'name', e.name), e.why ? text('span', 'why', e.why) : null),
+    cost(e) ? text('span', 'cost', cost(e)) : e.title === null ? icon('lock') : e.paper || web(e.link) ? icon('go') : null));
 }
 const eventRow = (e, k) => el('li', { className: e.busy ? 'busy' : '' }, el('div', { className: 'row' }, text('span', 'time', e.time && e.date === k ? e.time : T.all), text('span', 'name', e.busy ? T.busy : e.title)));
 const taskRow = (t, today) => el('li', { className: t.overdue ? 'late' : '' }, el('div', { className: 'row' }, text('span', 'dot', ''), text('span', 'name', t.busy ? T.busy : t.title), t.overdue ? text('span', 'tag', T.late) : t.due ? text('span', 'cost', t.due.slice(0, 10) === today ? T.today : day(t.due, { day: 'numeric', month: 'short' })) : null));
@@ -78,6 +79,8 @@ const SCREENS = {
     return out;
   },
   ask: (d) => (d.assistant ? askView(d) : []),
+  papers: (d) => papersView(d, load),
+  paper: (d) => paperView(d, /^#\/paper\/(\d{1,10})$/.exec(location.hash)?.[1] || 0, load),
   week(d) {
     if (!d.events) return [empty(d.events === null ? T.down : T.nothing)];
     const map = days(d);
@@ -103,7 +106,7 @@ const SCREENS = {
         b.as_of && b.as_of < d.today ? text('p', 'why', `${T.asof} ${day(b.as_of, { day: 'numeric', month: 'long' })}`) : null));
       if (b.over.length) out.push(section(T.over, list(b.over.map((c) => el('li', { className: 'late' }, el('div', { className: 'row' }, text('span', 'name', c.name), text('span', 'cost', `+${money(c.by, b.currency)}`)))))));
     }
-    if (d.links.length) out.push(section(T.links, el('div', { className: 'apps' }, ...d.links.map((l) => open(l.url, 'app', el('span', { className: 'tile' }, icon(linkIcon(l.name))), text('span', '', l.name))))));
+    if (d.links.length) out.push(section(T.links, el('div', { className: 'apps' }, ...d.links.map((l) => open(d.papers && linkIcon(l.name) === 'paper' ? '#/papers' : l.url, 'app', el('span', { className: 'tile' }, icon(linkIcon(l.name))), text('span', '', l.name))))));
     if (d.demo) return [...out, empty(T.demo)];
     if (d.push) out.push(pushSection(d.push, load));
     let armed = false;
@@ -119,15 +122,15 @@ function days(d) {
 const linkIcon = (n) => [[/papier|paper|document/i, 'paper'], [/photo|image/i, 'photo'], [/budget|compte|bank|banque/i, 'wallet'], [/abonn|subscr/i, 'repeat'], [/coffre|vault|passe|pass/i, 'key'], [/agenda|calend/i, 'calendar']].find(([r]) => r.test(n))?.[1] || 'link';
 
 // ---------------------------------------------------------------- the frame
-const tab = () => (Object.hasOwn(SCREENS, location.hash.slice(2)) && location.hash[1] === '/' ? location.hash.slice(2) : 'home');
+const tab = () => { const t = /^#\/([a-z]+)(\/\d+)?$/.exec(location.hash)?.[1]; return t && Object.hasOwn(SCREENS, t) ? t : 'home'; };
 const ICON = { home: 'home', week: 'calendar', due: 'due', more: 'more' };
 function draw(moved) {
   if (!data) return;
-  const t = tab() === 'ask' && !data.assistant ? 'home' : tab(), d = data, late = dues(d).filter(isLate).length;
+  const t = (tab() === 'ask' && !data.assistant) || (/^paper/.test(tab()) && !data.papers) ? 'home' : tab(), d = data, late = dues(d).filter(isLate).length;
   const paint = () => {
     main.className = `on-${t}`;
-    main.replaceChildren(el('header', {}, text('p', 'eyebrow', t === 'home' ? capital(day(d.today, { weekday: 'long' })) : 'Hearthold'), text('h1', '', t === 'home' ? day(d.today, { day: 'numeric', month: 'long' }) : T.tabs[t] || askTitle)), ...SCREENS[t](d).filter(Boolean));
-    const tabs = Object.keys(ICON).map((k) => { const a = el('a', { href: `#/${k}`, className: 'tab' }, el('span', { className: 'pill' }, icon(ICON[k]), k === 'due' && late ? text('i', 'badge', String(late)) : null), text('span', '', T.tabs[k])); if (k === t) a.setAttribute('aria-current', 'page'); return a; });
+    main.replaceChildren(el('header', {}, text('p', 'eyebrow', t === 'home' ? capital(day(d.today, { weekday: 'long' })) : 'Hearthold'), text('h1', '', t === 'home' ? day(d.today, { day: 'numeric', month: 'long' }) : T.tabs[t] || (t === 'ask' ? askTitle : papersTitle))), ...SCREENS[t](d).filter(Boolean));
+    const tabs = Object.keys(ICON).map((k) => { const a = el('a', { href: `#/${k}`, className: 'tab' }, el('span', { className: 'pill' }, icon(ICON[k]), k === 'due' && late ? text('i', 'badge', String(late)) : null), text('span', '', T.tabs[k])); if (k === t || (k === 'more' && /^paper/.test(t))) a.setAttribute('aria-current', 'page'); return a; });
     if (d.deposit) { const add = button('add', () => sheet.showModal(), icon('add')); add.setAttribute('aria-label', T.add); tabs.splice(2, 0, add); }
     nav.replaceChildren(...tabs); nav.hidden = false; nav.setAttribute('aria-label', T.nav);
   };
@@ -146,7 +149,7 @@ function deposit(d) {
   document.body.append(sheet);
 }
 /** A page without tabs: the connection, or a box out of reach. */
-function alone(...kids) { data = null; forget(); sheet?.close(); nav.hidden = true; main.className = 'alone'; main.replaceChildren(el('img', { src: 'icon-180.png', alt: '', width: 72, height: 72 }), ...kids.filter(Boolean)); }
+function alone(...kids) { data = null; forget(); forgetPapers(); sheet?.close(); nav.hidden = true; main.className = 'alone'; main.replaceChildren(el('img', { src: 'icon-180.png', alt: '', width: 72, height: 72 }), ...kids.filter(Boolean)); }
 const offline = () => alone(text('h1', '', T.away), text('p', 'soft', T.offline), button('primary', load, T.retry));
 function pair(message) {
   // After the #, the code of the link reaches no server and no log; it is used only when the button is pressed.

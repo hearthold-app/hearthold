@@ -94,9 +94,22 @@ export class Paperless {
     return d && this.normalize(m, d);
   }
 
+  /** The papers added last, for the screen of the household. `filter` as in search. */
+  async recent(count, { filter } = {}) {
+    const m = await this.names(), docs = [];
+    let j = await this.get('/documents/?' + new URLSearchParams({ ordering: '-added', page_size: String(filter ? 100 : count), truncate_content: 'true' }));
+    for (let page = 1; j; page++) {
+      docs.push(...j.results.map((d) => this.normalize(m, d)).filter(filter || (() => true)));
+      j = docs.length < count && filter && page < 10 && j.next ? await this.get(j.next) : null;
+    }
+    return docs.slice(0, count);
+  }
+
   /** The file itself, as Paperless serves it (the PDF with its text layer when there is one). For `hearthold dossier`, never for the AI. */
-  async download(id, max) {
-    const r = await this.fetch(new URL(`${this.api}/documents/${id}/download/`), { headers: { Authorization: 'Token ' + this.token }, redirect: 'error' });
+  async download(id, max) { return this.bytes(id, 'download', max); }
+  async thumb(id, max) { return this.bytes(id, 'thumb', max); }
+  async bytes(id, what, max) {
+    const r = await this.fetch(new URL(`${this.api}/documents/${id}/${what}/`), { headers: { Authorization: 'Token ' + this.token }, redirect: 'error' });
     if (!r.ok) throw new Error(`Paperless HTTP ${r.status} on the file of document ${id}`);
     const parts = [];
     let size = 0;

@@ -141,3 +141,12 @@ textarea{flex:1;min-width:0;max-height:10rem;padding:.7rem .5rem .7rem 1rem;bord
 /* The keyboard is open: the room goes to the conversation. */
 @media (max-width:55.99rem){body:has(textarea:focus) nav{display:none}body:has(textarea:focus) .composer{bottom:calc(.6rem + env(safe-area-inset-bottom))}}
 a.primary,a.quiet{display:grid;place-items:center;text-decoration:none}
+.search{display:flex;align-items:center;gap:.7rem;padding:0 1.1rem;border-radius:1.75rem;background:var(--card);color:var(--soft)}.search:focus-within{outline:3px solid var(--main);outline-offset:2px}
+.search input{flex:1;padding:0;text-align:left;text-transform:none;letter-spacing:normal;font-size:1rem;min-width:0;min-height:3.5rem;border:0;outline:0;background:none;color:var(--ink);font-family:inherit;appearance:none}
+.mini,.page{display:grid;place-items:center;overflow:hidden;background:var(--page);color:var(--soft)}.mini{flex:none;width:2.6rem;height:3.4rem;border-radius:.45rem}.mini img,.page img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
+.paper .what,.row .what{min-width:0}
+.back{display:inline-flex;align-items:center;gap:.3rem;min-height:2.75rem;padding-right:.8rem;color:var(--main);font-weight:600}
+.page{max-width:20rem;margin:.4rem auto 0;aspect-ratio:210/297;border-radius:.8rem;background:var(--card);box-shadow:0 .6rem 2rem rgb(0 0 0/.12)}
+.title{margin:1.4rem .25rem .8rem;font-size:1.4rem;line-height:1.2;overflow-wrap:anywhere}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:.6rem 1.2rem;margin:0 0 1.2rem;padding:1.1rem;border-radius:var(--r);background:var(--card)}.facts dt{color:var(--soft)}.facts dd{margin:0;font-weight:550;overflow-wrap:anywhere}
+.wide{display:grid;place-items:center;text-align:center}

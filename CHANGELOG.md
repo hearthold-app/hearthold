@@ -4,6 +4,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ## [Unreleased]
 
+### Ajouté
+
+- Les papiers dans l'écran du foyer (`home.papers`, éteint par défaut) : les derniers, une recherche, la première page et le fichier, sans ouvrir Paperless. Les papiers confidentiels sont seulement comptés, et chaque membre ne voit que les siens.
+
+### Corrigé
+
+- Application Hearthold : activer de nouveau les notifications n'efface plus une alerte de la box pas encore lue.
+
 ## [0.13.0-alpha.1] - 2026-12-25
 
 **La maison dans la poche : un nouvel écran, une IA que vous choisissez, et des messages sur le téléphone.** C'est une version d'essai : gardez une autre copie de ce qui compte.

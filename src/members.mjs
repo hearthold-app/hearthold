@@ -113,6 +113,7 @@ export function scopeSources(sources, cfg, memberId, { log = () => {} } = {}) {
       async search(q) { return d.search(q, { filter: see('document') }); }, // scope applied before the « any word » fallback
       async document(id) { const x = await d.document(id); return x && see('document')(x) ? x : null; }, // indistinguishable from « not found »
       async withDeadlines() { return (await d.withDeadlines()).filter(see('document')); },
+      async recent(count) { return d.recent(count, { filter: see('document') }); }, // no download here: the file goes through the check above
     };
   }
   if (sources.subscriptions) {

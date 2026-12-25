@@ -7,6 +7,7 @@ import path from 'node:path';
 import { buildTools, collectDeadlines } from './tools.mjs';
 import { addDays, today } from './dates.mjs';
 import { createDeposit } from './deposit.mjs';
+import { createPapers } from './papers.mjs';
 import { createPush, HORIZON, parseSubscription } from './push.mjs';
 import { localTime } from './triage-schedule.mjs';
 import { askable, createAssistant, FakeChat, parseTurns } from './ask.mjs';
@@ -19,10 +20,10 @@ const same = (a, b) => typeof a === 'string' && typeof b === 'string' && a.lengt
 
 export function parseHome(raw = {}) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('home: an object is expected');
-  const h = { enabled: false, state_dir: 'home-state', public_url: null, links: [], budget: false, deposit: false, assistant: false, assistant_tokens_per_day: 150000, notifications: false, notifications_at: '08:00', timezone: 'Europe/Paris', ...raw };
-  for (const k of Object.keys(h)) if (!['enabled', 'state_dir', 'public_url', 'links', 'budget', 'deposit', 'assistant', 'assistant_tokens_per_day', 'notifications', 'notifications_at', 'timezone'].includes(k)) throw new Error(`home: unknown setting "${k}"`);
+  const h = { enabled: false, state_dir: 'home-state', public_url: null, links: [], budget: false, deposit: false, assistant: false, assistant_tokens_per_day: 150000, notifications: false, papers: false, notifications_at: '08:00', timezone: 'Europe/Paris', ...raw };
+  for (const k of Object.keys(h)) if (!['enabled', 'state_dir', 'public_url', 'links', 'budget', 'deposit', 'assistant', 'assistant_tokens_per_day', 'notifications', 'papers', 'notifications_at', 'timezone'].includes(k)) throw new Error(`home: unknown setting "${k}"`);
   if (typeof h.enabled !== 'boolean') throw new Error('home.enabled: true or false');
-  for (const k of ['budget', 'deposit', 'assistant', 'notifications']) if (typeof h[k] !== 'boolean') throw new Error(`home.${k}: true or false`);
+  for (const k of ['budget', 'deposit', 'assistant', 'notifications', 'papers']) if (typeof h[k] !== 'boolean') throw new Error(`home.${k}: true or false`);
   if (!(Number.isInteger(h.assistant_tokens_per_day) && h.assistant_tokens_per_day >= 10000 && h.assistant_tokens_per_day <= 100000000)) throw new Error('home.assistant_tokens_per_day: integer in 10000..100000000');
   if (typeof h.notifications_at !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(h.notifications_at)) throw new Error('home.notifications_at: a time such as "08:00"');
   try { localTime(new Date(0), h.timezone); } catch { throw new Error('home.timezone: unknown time zone'); }
@@ -105,7 +106,7 @@ export class Devices {
   }
 }
 
-const FILES = { '': ['index.html', 'text/html; charset=utf-8'], 'app.mjs': ['app.mjs', 'text/javascript; charset=utf-8'], 'deposit.mjs': ['deposit.mjs', 'text/javascript; charset=utf-8'], 'sw.mjs': ['sw.mjs', 'text/javascript; charset=utf-8'], 'ask.mjs': ['ask.mjs', 'text/javascript; charset=utf-8'], 'push.mjs': ['push.mjs', 'text/javascript; charset=utf-8'], 'ui.mjs': ['ui.mjs', 'text/javascript; charset=utf-8'],
+const FILES = { '': ['index.html', 'text/html; charset=utf-8'], 'app.mjs': ['app.mjs', 'text/javascript; charset=utf-8'], 'deposit.mjs': ['deposit.mjs', 'text/javascript; charset=utf-8'], 'sw.mjs': ['sw.mjs', 'text/javascript; charset=utf-8'], 'ask.mjs': ['ask.mjs', 'text/javascript; charset=utf-8'], 'push.mjs': ['push.mjs', 'text/javascript; charset=utf-8'], 'papers.mjs': ['papers.mjs', 'text/javascript; charset=utf-8'], 'ui.mjs': ['ui.mjs', 'text/javascript; charset=utf-8'],
   'style.css': ['style.css', 'text/css; charset=utf-8'], 'manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'], 'icon-180.png': ['icon-180.png', 'image/png'], 'icon-512.png': ['icon-512.png', 'image/png'] };
 const HEADERS = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY',
   'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'" };
@@ -136,6 +137,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
     const m = files['manifest.webmanifest'];
     m.body = JSON.stringify({ ...JSON.parse(m.body), share_target: { action: '/home/share', method: 'POST', enctype: 'multipart/form-data', params: { files: [{ name: 'files', accept: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/tiff'] }] } } });
   }
+  const papers = (home.papers || demo) && principals[0].sources.documents?.recent ? createPapers({ policy, raw: principals[0].sources.documents }) : null;
   const cookie = (value, days) => `${COOKIE}=${value}; Path=/home/; Max-Age=${days * 86400}; Secure; HttpOnly; SameSite=Strict`;
 
   async function data(who, device) {
@@ -150,8 +152,8 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
       spending ? part(() => spending.run({ months: 1 })) : undefined]);
     if (due) seen.record({ tool: 'home_deadlines', args: {}, shown: due.filter((e) => e.document_id).map((e) => e.document_id) });
     return { today: today(), events: week && week.events, tasks: week && week.tasks,
-      deadlines: due && due.map((e) => ({ date: e.date, title: e.source === 'documents (confidential)' ? null : e.title, ...parts(e), link: (!demo && e.link) || undefined })),
-      budget: money && month(money), links: home.links, demo: demo || undefined, assistant: assistant ? assistant.where : undefined, push: push && device.id ? { key: push.key, at: push.at, on: push.has(device.id) } : undefined, deposit: deposit && device.deposit ? (who.id === null ? 'household' : 'member') : undefined };
+      deadlines: due && due.map((e) => ({ date: e.date, title: e.source === 'documents (confidential)' ? null : e.title, ...parts(e), link: (!demo && e.link) || undefined, paper: (papers && e.source !== 'documents (confidential)' && e.document_id) || undefined })),
+      budget: money && month(money), links: home.links, papers: papers && who.sources.documents ? true : undefined, demo: demo || undefined, assistant: assistant ? assistant.where : undefined, push: push && device.id ? { key: push.key, at: push.at, on: push.has(device.id) } : undefined, deposit: deposit && device.deposit ? (who.id === null ? 'household' : 'member') : undefined };
   }
 
   /** One question. The conversation lives in the page: the box keeps nothing of it, only the audit log of what the tools gave. */
@@ -167,6 +169,20 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
     if (r.error === 'gone') return send(401, { error: 'not paired' }, { 'Set-Cookie': cookie('', 0) });
     if (r.papers) r.papers = r.papers.map((p) => ({ title: p.title, link: demo ? undefined : p.link }));
     return send(r.error ? { limit: 429, busy: 409 }[r.error] || 502 : 200, r);
+  }
+
+  /** The papers: a list, one of them, its first page, its file. The rules and the limits of the member are applied each time. */
+  async function paper(name, send, who, q) {
+    const { documents } = who.sources, seen = audit.forClient(`home:${who.id || 'household'}`), id = /^[1-9]\d{0,9}$/.test(q.get('id') || '') ? Number(q.get('id')) : null;
+    if (!papers || !documents) return send(403, { error: 'papers are off' });
+    if (name !== 'papers' && !id) return send(400, { error: 'refused' });
+    try {
+      if (name === 'papers') return send(200, await papers.list(documents, seen, q.get('q') || ''));
+      const x = name === 'paper' ? await papers.one(documents, seen, id) : await papers.file(documents, seen, id, name === 'paper-thumb');
+      if (x === 'busy') return send(503, { error: 'busy' }, { 'Retry-After': '2' });
+      if (!x) return send(404, { error: 'not found' });
+      return name === 'paper' ? send(200, x) : send(200, x.data, { 'Content-Type': x.mime, 'Content-Disposition': `inline; filename="${x.name}"`, 'Cross-Origin-Resource-Policy': 'same-origin' });
+    } catch (e) { log(`home: ${e.message}`); return send(502, { error: 'not available' }); }
   }
 
   /** This phone takes notifications, stops, or asks for a test. */
@@ -210,9 +226,11 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
       audit.record({ tool: 'home_pair', args: { device: d.id } });
       return send(200, { ok: true }, { 'Set-Cookie': cookie(d.cookie, KEEP_DAYS) });
     }
-    if (name === 'data' || name === 'leave' || name === 'deposit' || name === 'ask' || name === 'push') {
+    const reading = name === 'papers' || name === 'paper' || name === 'paper-thumb' || name === 'paper-file';
+    if (reading || name === 'data' || name === 'leave' || name === 'deposit' || name === 'ask' || name === 'push') {
       const given = String(req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1);
       if (demo && name === 'ask') return ask(req, send, principals[0], 'demo');
+      if (demo && reading) return paper(name, send, principals[0], url.searchParams);
       if (demo) return name === 'data' ? send(200, await data(principals[0], {})) : send(403, { error: 'not in the demo' }, { Connection: 'close' });
       const d = devices.find(given);
       // The member is looked up every time: once out of the configuration, their devices open nothing.
@@ -220,6 +238,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
       if (d && (!who || name === 'leave')) { devices.remove(d.id); push?.forget(d.id); }
       if (name === 'leave') return send(200, { ok: true }, { 'Set-Cookie': cookie('', 0) });
       if (!who) return send(401, { error: 'not paired' }, given ? { 'Set-Cookie': cookie('', 0) } : {});
+      if (reading) return paper(name, send, who, url.searchParams);
       if (name === 'ask') return ask(req, send, who, d.id, () => !!devices.find(given));
       if (name === 'push') return notifications(req, send, d.id);
       if (name === 'deposit') {
