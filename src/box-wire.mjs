@@ -4,6 +4,7 @@
 import { claudeDesktopExtension } from './claude-desktop.mjs';
 import { calendarProfile } from './apple.mjs';
 import { importCommand } from './import.mjs';
+import { importPhotos } from './photo-import.mjs';
 import fs from 'node:fs';
 import dns from 'node:dns/promises';
 import { qrTerminal } from './qr.mjs';
@@ -438,6 +439,12 @@ export async function boxWire(app, { env = process.env, fetchImpl = fetch, log =
     }
     case 'moving':
       return setMoving({ configFile: env.BOX_CONFIG, on: env.BOX_MOVING === 'on' });
+    case 'photos': { // the folder of the export in /in (read-only), a folder to work in at /work
+      const key = env.BOX_IMMICH_KEY_FILE ? readSecret(env.BOX_IMMICH_KEY_FILE, 'Immich key') : null;
+      const r = await importPhotos({ mode: env.BOX_PHOTOS, dir: '/in', work: '/work', free: env.BOX_FREE ? Number(env.BOX_FREE) : null, url: env.BOX_IMMICH_URL || 'http://immich:2283',
+        user: env.BOX_IMMICH_USER, password: key ? null : readSecret(env.BOX_IMMICH_PASSWORD_FILE, 'Immich password'), key, fetchImpl, log });
+      return process.stdout.write(`${r.fresh} ${r.missing}\n`);
+    }
     case 'deposit':
       return setDeposit({ configFile: env.BOX_CONFIG, on: env.BOX_DEPOSIT === 'on', log });
     case 'ai': {

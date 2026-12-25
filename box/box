@@ -57,6 +57,7 @@ box setup [OPTIONS]            relance l'installation : réparer, nouvelle adres
 box remote                     accès depuis l'extérieur (Tailscale) : relier la box à votre compte, ou voir ce qu'il reste à faire
 sudo box ai [on | off]         l'IA qui répond aux questions posées depuis un téléphone : aucune au départ, à vous de la choisir
 sudo box import FILE…          ajoute les agendas et contacts d'un export de Google ou d'Apple (.zip, .ics, .vcf) ; montre d'abord, ne supprime rien (import on | off : la même chose depuis un téléphone du foyer)
+sudo box import photos FOLDER  ajoute à Immich un export de Google Photos (takeout-….zip), depuis cette machine ou un disque USB ; vérifie chaque fichier (--key-file FILE : dans le compte d'une personne)
 box invite ADDRESS             permet à quelqu'un d'ouvrir un compte dans Vaultwarden (mots de passe)
 box backup [setup | list]      sauvegarde chiffrée sur un autre disque ou un stockage distant (box backup --help)
 box restore                    remet une sauvegarde ; ce que la box contient maintenant est mis de côté
@@ -81,6 +82,7 @@ box setup [OPTIONS]            run the installer again: repair, new address of t
 box remote                     access from outside (Tailscale): connect the box to your account, or see what is left to do
 sudo box ai [on | off]         the AI that answers the questions asked from a phone: none at first, yours to choose
 sudo box import FILE…          adds the calendars and contacts of an export of Google or Apple (.zip, .ics, .vcf); shows first, deletes nothing (import on | off: the same from a phone of the household)
+sudo box import photos FOLDER  adds a Google Photos export (takeout-….zip) to Immich, from this machine or a USB disk; checks each file (--key-file FILE: in the account of one person)
 box invite ADDRESS             let someone open an account in Vaultwarden (passwords)
 box backup [setup | list]      encrypted backup on another disk or remote storage (box backup --help)
 box restore                    put a backup back; what the box holds now is set aside
