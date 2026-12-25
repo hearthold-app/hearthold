@@ -28,6 +28,16 @@ Plusieurs fichiers à la fois : `sudo box import agendas.zip contacts.vcf`.
 
 La commande **montre d'abord** ce qu'elle a trouvé, par agenda, avec les dates et ce qu'elle laisse de côté. Elle demande, ajoute, puis **recompte sur la box** et nomme ce qui n'est pas arrivé.
 
+**Depuis un téléphone ou un ordinateur du foyer**, sans copier de fichier sur la box : `sudo box import on`, puis, dans l'écran du foyer, onglet Maison → **Emménager**. La page dit quoi demander et où, envoie le fichier, montre ce qu'il contient, ajoute, puis dit ce qui n'est pas arrivé. Quand c'est fini : `sudo box import off`.
+
+- Éteint par défaut. Seuls les appareils reliés pour tout le foyer le voient, pas ceux d'un membre.
+- 60 Mo au plus, un seul emménagement à la fois. Le fichier reste en mémoire le temps de l'ajout (30 minutes au plus sans rien faire), jamais sur le disque.
+- Vous pouvez fermer la page pendant l'ajout. C'est lent : à l'essai, 500 événements ont pris un peu plus d'une minute. Si la box redémarre, donnez le même fichier : elle continue où elle en était.
+- La box utilise un compte d'agenda à part, qui n'écrit que dans les agendas et contacts apportés ainsi, jamais dans les vôtres.
+- Sur une box ouverte à Internet (`--public`), c'est refusé : utilisez la commande.
+
+Dans les deux cas :
+
 - Chaque agenda arrive dans un agenda à part, du même nom, et les contacts dans un carnet « Contacts ». Vos agendas déjà sur la box ne sont pas touchés.
 - **Relancer ne crée pas de doublon** : ce qui est déjà là est laissé tel quel, même si vous l'avez modifié depuis.
 - Rien de ce que vous aviez n'est supprimé, ni sur la box ni chez Google ou Apple. Le fichier n'est envoyé nulle part hors de la box.

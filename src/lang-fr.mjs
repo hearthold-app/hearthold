@@ -118,6 +118,8 @@ export const FR = {
   'unknown member: %s': 'membre inconnu : %s',
   'whose phone? --member %s, or --household to show everything': 'le téléphone de qui ? --member %s, ou --household pour tout montrer',
   ' It will also see the photos.': ' Il verra aussi les photos.',
+  ' It may ADD calendars and contacts (Moving in).': ' Il pourra AJOUTER des agendas et des contacts (Emménager).',
+  'the calendars (caldav) are not in hearthold.json': 'les agendas (caldav) ne sont pas dans hearthold.json',
   'This phone will see: what %s may see.': 'Ce téléphone verra : ce que %s peut voir.',
   'This phone will see: the papers and calendars of the WHOLE household, within the privacy rules.': 'Ce téléphone verra : les papiers et les agendas de TOUT le foyer, dans les limites des règles de confidentialité.',
   ' It may ADD papers to Paperless.': ' Il pourra AJOUTER des papiers dans Paperless.',

@@ -29,7 +29,7 @@ test('dry run: every file of the box, images pinned by digest, no secret outside
   assert.match(env, /^PAPERLESS_OCR_LANGUAGE=fra\+eng$/m);
   assert.match(env, /^PAPERLESS_ALLOWED_HOSTS=192\.168\.1\.10,paperless,localhost$/m);
   const secrets = fs.readdirSync(path.join(dir, 'secrets'));
-  assert.deepEqual(secrets.sort(), ['actual_password', 'hearthold_token', 'immich_api_key', 'immich_db_password', 'immich_password', 'immich_view_key', 'llm_key', 'paperless_admin_password', 'paperless_chat_ro', 'paperless_db_password', 'paperless_deposit', 'paperless_secret_key', 'radicale_family_password', 'radicale_hearthold_password', 'vaultwarden_admin_token']);
+  assert.deepEqual(secrets.sort(), ['actual_password', 'hearthold_token', 'immich_api_key', 'immich_db_password', 'immich_password', 'immich_view_key', 'llm_key', 'paperless_admin_password', 'paperless_chat_ro', 'paperless_db_password', 'paperless_deposit', 'paperless_secret_key', 'radicale_family_password', 'radicale_hearthold_password', 'radicale_import_password', 'vaultwarden_admin_token']);
   assert.match(env, /^COMPOSE_PROFILES=paperless,radicale,actual,wallos,vaultwarden,immich$/m);
   const values = secrets.map((s) => read(`secrets/${s}`)).filter(Boolean);
   assert.ok(values.every((v) => v.length >= 24), 'long random secrets');
@@ -60,7 +60,8 @@ test('dry run: every file of the box, images pinned by digest, no secret outside
   assert.match(caddy, /https:\/\/192\.168\.1\.10:8448 \{[^}]*reverse_proxy immich:2283/);
   assert.deepEqual(extra.immich, { url: 'http://immich:2283', public_url: 'https://192.168.1.10:8448' });
   const users = read('radicale/users');
-  assert.match(users, /^famille:\S{20,}\nhearthold:\S{40,}\n$/, 'household account and read-only account');
+  assert.match(users, /^famille:\S{20,}\nhearthold:\S{40,}\nhearthold-import:\S{40,}\n$/, 'household account and read-only account');
+  assert.match(read('radicale/rights'), /^\[import\]\nuser: hearthold-import\ncollection: \[\^\/\]\+\/import-\[a-z0-9\]\+\npermissions: rw\n\[import-nothing-else\]\nuser: hearthold-import\ncollection: \.\*\npermissions:\n/m, 'what a phone brings, and nothing else');
   assert.match(read('radicale/rights'), /^\[hearthold\]\nuser: hearthold\ncollection: \.\*\npermissions: Rr$/m, 'Hearthold only reads');
   const home = read('home/index.html');
   assert.match(home, /guest-sheet.html\?lang=fr/); assert.match(read('home/guest-sheet.html'), /Content-Security-Policy/);

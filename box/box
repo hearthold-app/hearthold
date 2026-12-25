@@ -56,7 +56,7 @@ box apps [add | remove APP…]   applications installées ; en ajouter, ou en ar
 box setup [OPTIONS]            relance l'installation : réparer, nouvelle adresse de la machine, ou --domain, --local… (box setup --help)
 box remote                     accès depuis l'extérieur (Tailscale) : relier la box à votre compte, ou voir ce qu'il reste à faire
 sudo box ai [on | off]         l'IA qui répond aux questions posées depuis un téléphone : aucune au départ, à vous de la choisir
-sudo box import FILE…          ajoute les agendas et contacts d'un export de Google ou d'Apple (.zip, .ics, .vcf) ; montre d'abord, ne supprime rien
+sudo box import FILE…          ajoute les agendas et contacts d'un export de Google ou d'Apple (.zip, .ics, .vcf) ; montre d'abord, ne supprime rien (import on | off : la même chose depuis un téléphone du foyer)
 box invite ADDRESS             permet à quelqu'un d'ouvrir un compte dans Vaultwarden (mots de passe)
 box backup [setup | list]      sauvegarde chiffrée sur un autre disque ou un stockage distant (box backup --help)
 box restore                    remet une sauvegarde ; ce que la box contient maintenant est mis de côté
@@ -80,7 +80,7 @@ box apps [add | remove APP…]   applications installed; add some, or stop some 
 box setup [OPTIONS]            run the installer again: repair, new address of the machine, or --domain, --local… (box setup --help)
 box remote                     access from outside (Tailscale): connect the box to your account, or see what is left to do
 sudo box ai [on | off]         the AI that answers the questions asked from a phone: none at first, yours to choose
-sudo box import FILE…          adds the calendars and contacts of an export of Google or Apple (.zip, .ics, .vcf); shows first, deletes nothing
+sudo box import FILE…          adds the calendars and contacts of an export of Google or Apple (.zip, .ics, .vcf); shows first, deletes nothing (import on | off: the same from a phone of the household)
 box invite ADDRESS             let someone open an account in Vaultwarden (passwords)
 box backup [setup | list]      encrypted backup on another disk or remote storage (box backup --help)
 box restore                    put a backup back; what the box holds now is set aside

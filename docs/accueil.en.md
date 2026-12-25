@@ -103,6 +103,10 @@ The key, if any, goes in `HEARTHOLD_LLM_KEY`. The model must be able to call too
 - A device that is removed receives nothing more.
 - `hearthold home alert` sends the text on its standard input to the phones of the household (never to those of a member): a script can report a fault that way. These messages come on top of the daily one. If Hearthold itself is stopped, nothing goes out this way.
 
+## Moving in: bringing calendars and contacts
+
+`"moving": true` adds "Moving in" to the House tab of phones connected for the whole household. Off by default. On the box: `sudo box import on` ([quitter.en.md](quitter.en.md)). Without the box, it takes a CalDAV account of its own, `caldav.import_username` (`hearthold-import` by default), with its password in `HEARTHOLD_CALDAV_IMPORT_PASSWORD` (or `_FILE`): it must be able to write only in the `import-…` collections of the household. The AI is never given this account.
+
 ## What is protected
 
 - Same [privacy rules](confidentialite.en.md) as for the AI, same separation between [members](membres.en.md).

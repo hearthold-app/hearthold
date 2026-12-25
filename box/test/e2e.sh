@@ -451,6 +451,20 @@ grep -q 'disabled or was changed' "$OUT.err" || fail "a disabled workflow is not
 printf 'from documents.models import Workflow\nfrom django.contrib.auth.models import User\nWorkflow.objects.filter(name__contains="added from a phone").delete()\nUser.objects.filter(username="depot").delete()\n' | paperless_py >/dev/null 2>&1
 [ -n "$(deposit_code)" ] || fail "not repaired after a restoration without the account: $(cat "$OUT.err")"
 [ "$DEP" != "$(cat "$BOX/secrets/paperless_deposit")" ] || fail "the token of the deleted account was kept"
+
+# Moving in from that phone: refused until asked for, then calendars arrive, once, by an account that cannot touch the rest.
+moving() { curl -s "${CA[@]}" -b "$JAR" -H "Origin: https://$IP:8444" "$@"; }
+printf 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nX-WR-CALNAME:E2E\r\nBEGIN:VEVENT\r\nUID:e2e-moving\r\nDTSTART:20260105T100000Z\r\nSUMMARY:Moving\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' > "$OUT.ics"
+bring() { moving -H 'Content-Type: application/octet-stream' -H 'X-File-Name: e2e.ics' --data-binary "@$OUT.ics" "$HOME_URL/moving?subject=calendars"; }
+bring | grep -q 'not on this phone' || fail "moving in is open before anyone asked"
+box import on > "$OUT" 2>&1 || fail "box import on: $(cat "$OUT")"
+r=$(bring); ID=$(sed -n 's/.*"id":"\([^"]*\)".*/\1/p' <<< "$r"); [ -n "$ID" ] || fail "moving in: $r"
+moving -H 'Content-Type: application/json' -d "{\"id\":\"$ID\"}" "$HOME_URL/moving/add" > /dev/null
+for _ in $(seq 30); do r=$(moving "$HOME_URL/moving"); case "$r" in *'"state":"done"'*) break ;; esac; sleep 1; done
+case "$r" in *'"state":"done"'*'"missing":0'*) ;; *) fail "moving in, the end: $r" ;; esac
+bring | grep -q '"fresh":0' || fail "moving in: the same file would arrive twice"
+box import off > "$OUT" 2>&1 || fail "box import off: $(cat "$OUT")"
+bring | grep -q 'not on this phone' || fail "moving in is still open after « off »"
 box devices </dev/null | awk '{print $1}' | while read -r d; do box devices remove "$d" </dev/null >/dev/null || true; done
 rm -f "$JAR" "$OUT.home" "$OUT.pdf" "$OUT.err"
 ok "papers added from a phone: seen by Hearthold, unreadable with the token that adds them, one workflow, a disabled one noticed"

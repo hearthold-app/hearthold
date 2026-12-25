@@ -143,8 +143,8 @@ export function readExport(buf, name, limits = LIMITS) {
 const places = (x) => [...x.calendars.map((c) => ({ path: `import-${sha(c.name).slice(0, 16)}`, name: c.name, kind: 'calendar', items: c.items })), { path: 'import-contacts', name: 'Contacts', kind: 'contacts', items: x.contacts }];
 
 const xml = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-function radicale({ url, user, password, fetchImpl }) {
-  const home = `${url.replace(/\/+$/, '')}/${encodeURIComponent(user)}/`, headers = { Authorization: 'Basic ' + Buffer.from(`${user}:${password}`).toString('base64') };
+function radicale({ url, user, password, fetchImpl, home = `${url.replace(/\/+$/, '')}/${encodeURIComponent(user)}/` }) {
+  const headers = { Authorization: 'Basic ' + Buffer.from(`${user}:${password}`).toString('base64') };
   const ask = async (method, where, body = undefined, type = 'text/plain', more = {}) => {
     try { return await fetchImpl(home + where, { method, body, redirect: 'error', signal: AbortSignal.timeout(60000), headers: { ...headers, 'Content-Type': type, ...more } }); }
     catch { throw new Error(tr('Radicale does not answer. What arrived stays: the same command goes on from there')); }
@@ -186,11 +186,11 @@ function radicale({ url, user, password, fetchImpl }) {
   };
 }
 
-/** For a command or a screen: figures only, no words. Errors: ImportError (the file), or Error already in words (Radicale). */
-export async function importExport({ buf, name, go, url, user, password, fetchImpl = fetch, limits, progress }) {
+/** `home`: the folder of the household, when `user` is not the one it is named after. For a command or a screen: figures only, no words. Errors: ImportError (the file), or Error already in words (Radicale). */
+export async function importExport({ buf, name, go, url, home, user, password, fetchImpl = fetch, limits, progress }) {
   const x = readExport(buf, name, limits), parts = places(x);
   if (!parts.some((p) => p.items.length)) return { total: 0, fresh: 0, missing: 0, parts: [], notes: x.notes };
-  return { ...(await runImport({ parts, target: radicale({ url, user, password, fetchImpl }), go, progress })), notes: x.notes };
+  return { ...(await runImport({ parts, target: radicale({ url, home, user, password, fetchImpl }), go, progress })), notes: x.notes };
 }
 
 const NOTES = {

@@ -240,7 +240,7 @@ async function main(argv) {
     const link = cfg.home.public_url ? `${cfg.home.public_url}/home/#${code}` : null;
     if (values.json) return console.log(JSON.stringify({ code, link }));
     console.log((values.member ? tr('This phone will see: what %s may see.', members.find((m) => m.id === values.member).name)
-      : tr('This phone will see: the papers and calendars of the WHOLE household, within the privacy rules.')) + (photos ? tr(' It will also see the photos.') : '') + (values.deposit ? tr(' It may ADD papers to Paperless.') : ''));
+      : tr('This phone will see: the papers and calendars of the WHOLE household, within the privacy rules.')) + (photos ? tr(' It will also see the photos.') : '') + (values.deposit ? tr(' It may ADD papers to Paperless.') : '') + (!values.member && cfg.home.moving ? tr(' It may ADD calendars and contacts (Moving in).') : ''));
     if (link && process.stdout.isTTY) process.stdout.write('\n' + qrTerminal(link));
     console.log('\n' + (link ? tr('Scan the code, or open %s and type: %s', `${cfg.home.public_url}/home/`, code) : tr('Open /home/ at the HTTPS address of Hearthold and type: %s', code)) + '\n' + tr('It works once, for 5 minutes.'));
     return;
@@ -273,7 +273,7 @@ async function main(argv) {
     if (!t) { log(`member ${p.id}: no ${ENV_PREFIX}TOKEN${envSuffix(p.id)}, not served over HTTP`); continue; }
     members.push({ id: p.id, server: p.server, sources: p.sources, token: t, calendarToken: secret('CALENDAR_TOKEN' + envSuffix(p.id)) || null });
   }
-  const home = cfg.home.enabled ? createHome({ home: cfg.home, principals, policy: cfg.policy, audit, log, demo, album: cfg.home.photos && !demo && cfg.immich?.view_key ? new ImmichView(cfg.immich) : null, englishOnly: demo ? false : cfg.immich?.english_only ?? true, llm: cfg.home.assistant && !demo ? new Llm(cfg.llm) : null, llmUrl: cfg.llm?.url, llmAtHome: cfg.llm?.at_home === true, depositTo: cfg.home.deposit && !demo ? { url: cfg.paperless.url, token: secret('PAPERLESS_DEPOSIT_TOKEN') } : null }) : null;
+  const home = cfg.home.enabled ? createHome({ home: cfg.home, principals, policy: cfg.policy, audit, log, demo, moveTo: cfg.home.moving && cfg.caldav?.import_password ? { calendars: { home: cfg.caldav.url.replace(/\/*$/, '/'), user: cfg.caldav.import_username, password: cfg.caldav.import_password } } : null, album: cfg.home.photos && !demo && cfg.immich?.view_key ? new ImmichView(cfg.immich) : null, englishOnly: demo ? false : cfg.immich?.english_only ?? true, llm: cfg.home.assistant && !demo ? new Llm(cfg.llm) : null, llmUrl: cfg.llm?.url, llmAtHome: cfg.llm?.at_home === true, depositTo: cfg.home.deposit && !demo ? { url: cfg.paperless.url, token: secret('PAPERLESS_DEPOSIT_TOKEN') } : null }) : null;
   const srv = createHttpServer({ server, token, calendarToken, sources, members, home, cfg, log });
   if (home?.push) { home.push.start(); log(`notifications to the phones every day at ${cfg.home.notifications_at} (${cfg.home.timezone})`); }
   srv.listen(cfg.http.port, cfg.http.host, () => {

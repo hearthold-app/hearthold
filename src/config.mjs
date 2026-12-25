@@ -134,6 +134,9 @@ export function loadConfig({ file, demo = false, env = process.env } = {}) {
       if (c.calendars != null && !(Array.isArray(c.calendars) && c.calendars.every((x) => typeof x === 'string'))) throw new Error('caldav.calendars: list of calendar names');
       c.timezone ??= 'Europe/Paris';
       try { new Intl.DateTimeFormat('en', { timeZone: c.timezone }); } catch { throw new Error('caldav.timezone: unknown time zone'); }
+      c.import_username ??= 'hearthold-import'; // only for « Moving in »: may write in the calendars it brings, and nowhere else
+      if (typeof c.import_username !== 'string' || c.import_username === c.username) throw new Error('caldav.import_username: an account of its own');
+      c.import_password = secret('CALDAV_IMPORT_PASSWORD', env) || null;
       if (c.write != null && typeof c.write !== 'boolean') throw new Error('caldav.write: true or false');
       c.write_limit_per_day ??= 10;
       if (!(Number.isInteger(c.write_limit_per_day) && c.write_limit_per_day >= 1 && c.write_limit_per_day <= 100)) throw new Error('caldav.write_limit_per_day: integer in 1..100');
@@ -152,6 +155,7 @@ export function loadConfig({ file, demo = false, env = process.env } = {}) {
       cfg.immich.english_only ??= true;
       if (typeof cfg.immich.english_only !== 'boolean') throw new Error('immich.english_only: true or false');
     }
+    if (cfg.home.enabled && cfg.home.moving && !cfg.caldav?.import_password) throw new Error(`home.moving needs caldav and ${ENV_PREFIX}CALDAV_IMPORT_PASSWORD: the password of an account that can only write in what it brings`);
     if (!cfg.paperless && !cfg.wallos && !cfg.actual && !cfg.caldav && !cfg.immich) throw new Error('nothing to serve: configure paperless, wallos, actual, caldav and/or immich, or use --demo');
   }
   if (cfg.audit.file) cfg.audit.file = path.resolve(base, cfg.audit.file);

@@ -28,6 +28,16 @@ Several files at once: `sudo box import calendars.zip contacts.vcf`.
 
 The command **shows first** what it found, for each calendar, with the dates and what it leaves aside. It asks, adds, then **counts again on the box** and names what did not arrive.
 
+**From a phone or a computer of the household**, without copying a file to the box: `sudo box import on`, then, on the screen of the household, House tab → **Moving in**. The page says what to ask for and where, sends the file, shows what it holds, adds it, then says what did not arrive. When you are done: `sudo box import off`.
+
+- Off by default. Only devices connected for the whole household see it, not those of a member.
+- 60 MB at most, one at a time. The file stays in memory while it is added (30 minutes at most when nothing happens), never on the disk.
+- You can close the page while it adds. It is slow: in our trial, 500 events took a little over a minute. If the box restarts, give the same file: it goes on from there.
+- The box uses a calendar account of its own, which writes only in the calendars and contacts brought this way, never in yours.
+- On a box open to the Internet (`--public`), this is refused: use the command.
+
+In both cases:
+
 - Each calendar arrives in a calendar of its own, with the same name, and contacts in an address book « Contacts ». Your calendars already on the box are not touched.
 - **Running it again makes no duplicate**: what is already there is left as it is, even if you changed it since.
 - Nothing you had is deleted, on the box or at Google or Apple. The file is not sent anywhere outside the box.

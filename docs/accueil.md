@@ -104,6 +104,10 @@ Le code affiché sert **une seule fois, pendant 5 minutes** ; cinq essais ratés
 
 **Un téléphone relié avant d'avoir configuré des membres continue de voir tout le foyer.** `home devices` l'affiche (« TOUT LE FOYER », ou « THE WHOLE HOUSEHOLD » en anglais) : retirez-le, puis reliez-le avec `--member`.
 
+## Emménager : apporter ses agendas et ses contacts
+
+`"moving": true` ajoute « Emménager » dans l'onglet Maison des téléphones reliés pour tout le foyer. Éteint par défaut. Sur la box : `sudo box import on` ([quitter.md](quitter.md)). Sans la box, il faut un compte CalDAV à part, `caldav.import_username` (`hearthold-import` par défaut), et son mot de passe dans `HEARTHOLD_CALDAV_IMPORT_PASSWORD` (ou `_FILE`) : il ne doit pouvoir écrire que dans les collections `import-…` du foyer. L'IA ne reçoit jamais ce compte.
+
 ## Ce qui est protégé
 
 - Mêmes règles de confidentialité que pour l'IA (docs/confidentialite.md), même cloisonnement par membre (docs/membres.md). Un membre retiré de la configuration perd ses téléphones au redémarrage de Hearthold.

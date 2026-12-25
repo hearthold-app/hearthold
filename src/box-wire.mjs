@@ -345,6 +345,17 @@ export function setDeposit({ configFile, on, log = () => {} }) {
   return { changed: true };
 }
 
+/** « box import on »: bring calendars and contacts from a phone (or not any more), in a configuration already there. */
+export function setMoving({ configFile, on }) {
+  const cfg = JSON.parse(fs.readFileSync(configFile, 'utf8'));
+  if (on && !cfg.home?.enabled) throw new Error(tr('the screen of the household (home) is off in hearthold.json'));
+  if (on && !cfg.caldav) throw new Error(tr('the calendars (caldav) are not in hearthold.json'));
+  if (!!cfg.home?.moving === on) return { changed: false };
+  cfg.home.moving = on;
+  fs.writeFileSync(configFile + '.tmp', JSON.stringify(cfg, null, 2) + '\n', { mode: 0o644 }); fs.renameSync(configFile + '.tmp', configFile);
+  return { changed: true };
+}
+
 /** « box ai »: what is accepted as a model. The key is never part of the address. */
 export function checkAi({ url, model, atHome = false, key = '' }) {
   let u; try { u = new URL(url); } catch { throw new Error(tr('an address like https://api.example.com/v1 is expected')); }
@@ -425,6 +436,8 @@ export async function boxWire(app, { env = process.env, fetchImpl = fetch, log =
       const r = await importCommand({ buf: fs.readFileSync(0), name: env.BOX_IMPORT_NAME || 'import', go: env.BOX_IMPORT === 'go', url: env.BOX_RADICALE_URL || 'http://radicale:5232', user: env.BOX_RADICALE_USER, password: readSecret(env.BOX_RADICALE_PASSWORD_FILE, 'Radicale password'), fetchImpl, log });
       return process.stdout.write(`${r.fresh} ${r.missing}\n`);
     }
+    case 'moving':
+      return setMoving({ configFile: env.BOX_CONFIG, on: env.BOX_MOVING === 'on' });
     case 'deposit':
       return setDeposit({ configFile: env.BOX_CONFIG, on: env.BOX_DEPOSIT === 'on', log });
     case 'ai': {

@@ -423,6 +423,7 @@ secrets() {
   gen_secret hearthold_token
   gen_secret radicale_family_password 18
   gen_secret radicale_hearthold_password
+  gen_secret radicale_import_password
   gen_secret actual_password 18
   gen_secret vaultwarden_admin_token
   if enabled adguard; then gen_secret adguard_password 18; fi
@@ -431,7 +432,7 @@ secrets() {
   local f
   for f in paperless_chat_ro paperless_deposit immich_api_key immich_view_key llm_key; do [ -e "$INSTALL_DIR/secrets/$f" ] || : > "$INSTALL_DIR/secrets/$f"; done  # filled by the wiring
   chmod 600 "$INSTALL_DIR/secrets/"*
-  owned_by_hearthold "$INSTALL_DIR/secrets/hearthold_token" "$INSTALL_DIR/secrets/paperless_chat_ro" "$INSTALL_DIR/secrets/paperless_deposit" "$INSTALL_DIR/secrets/radicale_hearthold_password" "$INSTALL_DIR/secrets/immich_api_key" "$INSTALL_DIR/secrets/immich_view_key" "$INSTALL_DIR/secrets/llm_key"
+  owned_by_hearthold "$INSTALL_DIR/secrets/hearthold_token" "$INSTALL_DIR/secrets/paperless_chat_ro" "$INSTALL_DIR/secrets/paperless_deposit" "$INSTALL_DIR/secrets/radicale_hearthold_password" "$INSTALL_DIR/secrets/radicale_import_password" "$INSTALL_DIR/secrets/immich_api_key" "$INSTALL_DIR/secrets/immich_view_key" "$INSTALL_DIR/secrets/llm_key"
   say 'in %s/secrets (mode 600); « sudo box secrets show APP » shows a password' "$INSTALL_DIR"
 }
 
@@ -667,6 +668,15 @@ EOF
 user: hearthold
 collection: .*
 permissions: Rr
+# « Moving in » from a phone: what it brings, in calendars and contacts of their own, and nothing else.
+[import]
+user: hearthold-import
+collection: [^/]+/import-[a-z0-9]+
+permissions: rw
+[import-nothing-else]
+user: hearthold-import
+collection: .*
+permissions:
 [root]
 user: .+
 collection:
@@ -683,7 +693,8 @@ EOF
   # Passwords: for Radicale alone, and created that way (umask gives way to rights inherited from the folder, default ACL).
   install -m 600 /dev/null "$INSTALL_DIR/radicale/users"
   { printf '%s:%s\n' "$CAL_USER" "$(cat "$INSTALL_DIR/secrets/radicale_family_password")"
-    printf 'hearthold:%s\n' "$(cat "$INSTALL_DIR/secrets/radicale_hearthold_password")"; } > "$INSTALL_DIR/radicale/users"
+    printf 'hearthold:%s\n' "$(cat "$INSTALL_DIR/secrets/radicale_hearthold_password")"
+    printf 'hearthold-import:%s\n' "$(cat "$INSTALL_DIR/secrets/radicale_import_password")"; } > "$INSTALL_DIR/radicale/users"
   chmod 644 "$INSTALL_DIR/radicale/config" "$INSTALL_DIR/radicale/rights"
   [ "$DRY" = 1 ] || chown "$RADICALE_UID:$RADICALE_UID" "$INSTALL_DIR/radicale/users"
   chmod 755 "$INSTALL_DIR/radicale"
@@ -928,10 +939,12 @@ wire() {
     # Kept as it is; only the blocks of applications installed since are added, and the addresses of the box follow it.
     compose run --rm --no-deps -T -e BOX_MESSAGES="$MSG_LANG" --user 0:0 -v "$INSTALL_DIR/hearthold:/out" -e BOX_CONFIG=/out/config/hearthold.json -e BOX_EXTRA=/out/extra.json \
       -e BOX_WRITTEN=/out/written.json hearthold box-wire config
-    # Opened to the Internet now: adding papers from a phone stops, until « box devices add --deposit » is asked for again.
+    # Opened to the Internet now: adding papers from a phone stops, until « box devices add --deposit » is asked for again. So does moving in.
     if [ "$PUBLIC" = 1 ] && [ "$WAS_PUBLIC" != 1 ]; then
       compose run --rm --no-deps -T -e BOX_MESSAGES="$MSG_LANG" --user "$(stat -c %u:%g "$INSTALL_DIR/hearthold/config")" -v "$INSTALL_DIR/hearthold:/out" \
         -e BOX_CONFIG=/out/config/hearthold.json -e BOX_DEPOSIT=off hearthold box-wire deposit
+      compose run --rm --no-deps -T -e BOX_MESSAGES="$MSG_LANG" --user "$(stat -c %u:%g "$INSTALL_DIR/hearthold/config")" -v "$INSTALL_DIR/hearthold:/out" \
+        -e BOX_CONFIG=/out/config/hearthold.json -e BOX_MOVING=off hearthold box-wire moving
     fi
   else
     local ro="$INSTALL_DIR/secrets/.chat_ro_for_init"
