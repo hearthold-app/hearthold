@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app">Hearthold</string>
+    <string name="share_to">Send to Hearthold</string>
+    <string name="pair_again">Connect again</string>
+    <string name="pair_title">Connect this phone</string>
+    <string name="pair_how">On the box, type: sudo box devices add\nThen scan the code it shows. It works once, for 5 minutes.</string>
+    <string name="scan">Scan the code</string>
+    <string name="or_type">Or paste the whole address shown under the code:</string>
+    <string name="connect">Connect</string>
+    <string name="connecting">Connecting…</string>
+    <string name="retry">Try again</string>
+    <string name="cancel">Cancel</string>
+    <string name="send">Send</string>
+    <string name="close">Close</string>
+    <string name="no_camera">The camera is refused: allow it in the settings of the phone, or paste the address.</string>
+    <string name="bad_link">This is not a code of Hearthold.</string>
+    <string name="no_fingerprint">This address does not hold the fingerprint of the box: update the box, or copy the whole address.</string>
+    <string name="unreachable">The box does not answer. Is this phone on the home Wi-Fi?</string>
+    <string name="not_the_box">REFUSED: what answers at this address is not the box of the code. The code was not sent to it.</string>
+    <string name="code_refused">Code refused: it works once, for 5 minutes. Ask the box for a new one.</string>
+    <string name="page_refused">Connection refused: the certificate is not the one of your box. If the box was installed again, connect this phone again (long press on the icon of the application).</string>
+    <string name="share_ask">Send to Paperless?</string>
+    <string name="share_unpaired">This phone is not connected to a box yet: open Hearthold first.</string>
+    <string name="share_denied">This phone may not add papers. On the box: sudo box devices add --deposit</string>
+    <string name="sending">sending…</string>
+    <string name="sent">sent</string>
+    <string name="too_big">too large (30 MB at most)</string>
+    <string name="type_refused">type refused</string>
+    <string name="too_many">too many files, wait</string>
+    <string name="failed">failed</string>
+</resources>

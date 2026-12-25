@@ -23,7 +23,7 @@ import { Gotenberg, checkRecipient } from './pdf.mjs';
 import { planDossier, writeDossier, writeDossierPdf, formatDossier, reasonText, privatePapers, addPrivate } from './dossier.mjs';
 import { applyRun, undoRun, formatApply } from './triage-apply.mjs';
 import { Paperless } from './connectors/paperless.mjs';
-import { Devices, createHome } from './home.mjs';
+import { Devices, createHome, pairLink } from './home.mjs';
 import { createPush } from './push.mjs';
 import { runInit } from './init.mjs';
 import { boxWire } from './box-wire.mjs';
@@ -237,11 +237,12 @@ async function main(argv) {
     if (values.deposit && !cfg.home.deposit) throw new Error('--deposit: set home.deposit to true first (see docs/accueil.en.md)');
     const photos = !values.member && cfg.home.photos && !!cfg.immich?.view_key;
     const code = devices.newCode(values.member || null, !!values.deposit, photos);
-    const link = cfg.home.public_url ? `${cfg.home.public_url}/home/#${code}` : null;
+    const authority = process.env.HEARTHOLD_BOX_AUTHORITY, link = cfg.home.public_url ? pairLink(cfg.home.public_url, code, authority) : null;
     if (values.json) return console.log(JSON.stringify({ code, link }));
     console.log((values.member ? tr('This phone will see: what %s may see.', members.find((m) => m.id === values.member).name)
       : tr('This phone will see: the papers and calendars of the WHOLE household, within the privacy rules.')) + (photos ? tr(' It will also see the photos.') : '') + (values.deposit ? tr(' It may ADD papers to Paperless.') : '') + (!values.member && cfg.home.moving ? tr(' It may ADD calendars and contacts (Moving in).') : ''));
     if (link && process.stdout.isTTY) process.stdout.write('\n' + qrTerminal(link));
+    if (link && authority) console.log('\n' + tr('In the Hearthold application, without scanning: %s', link));
     console.log('\n' + (link ? tr('Scan the code, or open %s and type: %s', `${cfg.home.public_url}/home/`, code) : tr('Open /home/ at the HTTPS address of Hearthold and type: %s', code)) + '\n' + tr('It works once, for 5 minutes.'));
     return;
   }

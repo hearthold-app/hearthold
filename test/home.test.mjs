@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
+import tls from 'node:tls';
 import { loadConfig } from '../src/config.mjs';
 import { buildApp } from '../src/app.mjs';
 import { createHttpServer } from '../src/http.mjs';
 import { Policy } from '../src/privacy.mjs';
 import { today } from '../src/dates.mjs';
-import { createHome, Devices, parseHome } from '../src/home.mjs';
+import { createHome, Devices, pairLink, parseHome } from '../src/home.mjs';
 
 const TOKEN = 'x'.repeat(40);
 let srv, base, dir, devices, app;
@@ -42,6 +44,13 @@ test('home: the page is open, holds no data and allows nothing foreign', async (
   const app = fs.readFileSync(new URL('../src/home/app.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(app, /innerHTML|insertAdjacentHTML|document\.write|localStorage/);
   assert.doesNotMatch(fs.readFileSync(new URL('../src/home/sw.mjs', import.meta.url), 'utf8').match(/SHELL = \[.*\]/)[0], /data/);
+});
+
+test('home: the link holds the fingerprint of the authority, for the Hearthold application', () => {
+  const pem = tls.rootCertificates[0], der = Buffer.from(pem.replace(/-----.*?-----|\s/g, ''), 'base64');
+  assert.equal(pairLink('https://192.168.1.20:8444', 'ABCDE-23456', pem), `https://192.168.1.20:8444/home/#ABCDE-23456.${crypto.createHash('sha256').update(der).digest('base64url')}`);
+  assert.equal(pairLink('https://box.example.org', 'ABCDE-23456'), 'https://box.example.org/home/#ABCDE-23456');
+  assert.throws(() => pairLink('https://box', 'ABCDE-23456', 'not a certificate'));
 });
 
 test('home: the code works once, by POST from the page only', async () => {

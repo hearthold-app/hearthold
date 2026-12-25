@@ -543,6 +543,7 @@ devices() {
       [ "$deposit" = 0 ] || prepare_deposit "$internet"
       # Said before the code, which only lasts 5 minutes.
       if [ -f "$BOX_DIR/home/hearthold-box-root.crt" ]; then t 'The certificate of the box must be on the phone first. If it is not: box pair, or %s\n\n' "$URL_HOME" >&2; fi
+      if [ -f "$BOX_DIR/home/hearthold-box-root.crt" ]; then cmd=("${cmd[0]}" -e "HEARTHOLD_BOX_AUTHORITY=$(cat "$BOX_DIR/home/hearthold-box-root.crt")" "${cmd[@]:1}"); fi   # public: for the Hearthold application
       compose "${cmd[@]}" pair --config /config/hearthold.json "${args[@]}" ;;
     *) say 'box devices [add [--member ID | --household] [--deposit] | remove ID]' >&2; exit 2 ;;
   esac

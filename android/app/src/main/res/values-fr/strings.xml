@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app">Hearthold</string>
+    <string name="share_to">Envoyer à Hearthold</string>
+    <string name="pair_again">Relier de nouveau</string>
+    <string name="pair_title">Relier ce téléphone</string>
+    <string name="pair_how">Sur la box, tapez : sudo box devices add\nPuis scannez le code affiché. Il ne sert qu’une fois, pendant 5 minutes.</string>
+    <string name="scan">Scanner le code</string>
+    <string name="or_type">Ou collez l’adresse entière affichée sous le code :</string>
+    <string name="connect">Relier</string>
+    <string name="connecting">Connexion…</string>
+    <string name="retry">Réessayer</string>
+    <string name="cancel">Annuler</string>
+    <string name="send">Envoyer</string>
+    <string name="close">Fermer</string>
+    <string name="no_camera">L’appareil photo est refusé : autorisez-le dans les paramètres du téléphone, ou collez l’adresse.</string>
+    <string name="bad_link">Ce n’est pas un code de Hearthold.</string>
+    <string name="no_fingerprint">Cette adresse ne contient pas l’empreinte de la box : mettez la box à jour, ou copiez l’adresse entière.</string>
+    <string name="unreachable">La box ne répond pas. Ce téléphone est-il sur le Wi-Fi de la maison ?</string>
+    <string name="not_the_box">REFUSÉ : ce qui répond à cette adresse n’est pas la box du code. Le code ne lui a pas été envoyé.</string>
+    <string name="code_refused">Code refusé : il ne sert qu’une fois, pendant 5 minutes. Demandez-en un nouveau à la box.</string>
+    <string name="page_refused">Connexion refusée : le certificat n’est pas celui de votre box. Si la box a été réinstallée, reliez de nouveau ce téléphone (appui long sur l’icône de l’application).</string>
+    <string name="share_ask">Envoyer à Paperless ?</string>
+    <string name="share_unpaired">Ce téléphone n’est pas encore relié à une box : ouvrez d’abord Hearthold.</string>
+    <string name="share_denied">Ce téléphone ne peut pas ajouter de papiers. Sur la box : sudo box devices add --deposit</string>
+    <string name="sending">envoi…</string>
+    <string name="sent">envoyé</string>
+    <string name="too_big">trop gros (30 Mo au plus)</string>
+    <string name="type_refused">type refusé</string>
+    <string name="too_many">trop d’envois, attendez</string>
+    <string name="failed">échec</string>
+</resources>

@@ -39,6 +39,13 @@ export function parseHome(raw = {}) {
   return h;
 }
 
+/** The address in the QR code. After the code, for the Hearthold application: the SHA-256 of the authority of the box (PEM), which it then
+ *  accepts alone, without any certificate to install. The page ignores it. */
+export function pairLink(publicUrl, code, authority) {
+  const print = authority ? '.' + crypto.createHash('sha256').update(new crypto.X509Certificate(authority).raw).digest('base64url') : '';
+  return `${publicUrl}/home/#${code}${print}`;
+}
+
 /** Codes and devices, one file each: removing a device (another process) can never be undone by a write of the server. */
 export class Devices {
   constructor(dir) { this.dir = path.join(dir, 'devices'); this.pairing = path.join(dir, 'pairing.json'); }

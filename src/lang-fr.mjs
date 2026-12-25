@@ -123,6 +123,7 @@ export const FR = {
   'This phone will see: what %s may see.': 'Ce téléphone verra : ce que %s peut voir.',
   'This phone will see: the papers and calendars of the WHOLE household, within the privacy rules.': 'Ce téléphone verra : les papiers et les agendas de TOUT le foyer, dans les limites des règles de confidentialité.',
   ' It may ADD papers to Paperless.': ' Il pourra AJOUTER des papiers dans Paperless.',
+  'In the Hearthold application, without scanning: %s': 'Dans l’application Hearthold, sans scanner : %s',
   'Scan the code, or open %s and type: %s': 'Scannez le code, ou ouvrez %s et tapez : %s',
   'Open /home/ at the HTTPS address of Hearthold and type: %s': 'Ouvrez /home/ à l’adresse HTTPS de Hearthold et tapez : %s',
   'It works once, for 5 minutes.': 'Il marche une seule fois, pendant 5 minutes.',
