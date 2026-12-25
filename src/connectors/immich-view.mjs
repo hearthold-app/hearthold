@@ -1,5 +1,7 @@
 // Photos of Immich for the screen of the household, read-only. A key of its own (asset.read, asset.view): the one of the AI still cannot
 // open an image. Never the place, the people nor the name of the file: they stop here. Reduced images only, never the original.
+import { readJson } from '../privacy.mjs';
+
 export class ImmichView {
   constructor({ url, view_key }, fetchImpl = fetch, wait = 10_000) { this.wait = wait; this.api = url + '/api'; this.key = view_key; this.fetch = fetchImpl; }
 
@@ -12,13 +14,13 @@ export class ImmichView {
 
   /** The months that hold photos, latest first. Neither the archive, the bin nor the locked folder. */
   async months() {
-    return (await (await this.call('/timeline/buckets?visibility=timeline')).json())
+    return (await readJson(await this.call('/timeline/buckets?visibility=timeline'), 'Immich'))
       .map((b) => ({ month: String(b.timeBucket).slice(0, 7), count: Number(b.count) || 0 })).filter((b) => /^\d{4}-\d{2}$/.test(b.month) && b.count > 0).sort((a, b) => b.month.localeCompare(a.month));
   }
 
   /** One month, latest first. The day is the one of the place where the photo was taken. */
   async month(month) {
-    const b = await (await this.call(`/timeline/bucket?visibility=timeline&timeBucket=${month}-01`)).json(), at = (i) => {
+    const b = await readJson(await this.call(`/timeline/bucket?visibility=timeline&timeBucket=${month}-01`), 'Immich'), at = (i) => {
       const s = String(b.fileCreatedAt?.[i] || ''), t = Date.parse(/Z|[+-]\d\d:\d\d$/.test(s) ? s : s + 'Z');
       return Number.isNaN(t) ? null : new Date(t + (Number(b.localOffsetHours?.[i]) || 0) * 3600e3).toISOString();
     };

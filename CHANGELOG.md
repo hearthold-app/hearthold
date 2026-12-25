@@ -13,6 +13,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 ### Corrigé
 
 - Application Hearthold : activer de nouveau les notifications n'efface plus une alerte de la box pas encore lue.
+- **Confidentialité.** Un test appelle maintenant tout ce que Hearthold peut donner, sur un foyer inventé, et bloque une version si un mot privé en sort. Il a trouvé ceci, corrigé ici :
+  - Un papier confidentiel mal classé n'était pas reconnu quand ce qui le trahit était coupé par une fin de ligne (« bulletin / de paie ») ou par un tiret, écrit avec les caractères collés de certains PDF, ou placé après 200 000 caractères. Son titre et son texte pouvaient alors aller à l'IA. Même chose pour des codes de récupération.
+  - Les notifications au format `json` envoyaient les titres même avec `notify.titles: false`.
+  - L'outil `privacy_rules` donnait à l'IA et aux membres le nom des catégories masquées et des agendas privés : il n'en donne plus que le nombre. `hearthold check` les nomme toujours.
+  - `hearthold member report` et `member remove` jugeaient un papier sur son titre seul. La liste du tri montrait le titre d'une pièce d'identité sans avoir lu son texte.
+  - Un papier reclassé, ou donné à quelqu'un d'autre, pendant que le tri ou un dossier était en cours pouvait encore partir. Le tri proposait à l'IA le nom des expéditeurs de papiers confidentiels mal classés.
+  - Une réponse abîmée de Paperless, d'Immich ou du modèle laissait quelques mots de son contenu dans le journal.
+- Les échéances ne gardent plus le texte de tous les papiers en mémoire : chacun est jugé, puis oublié.
 
 ## [0.13.1-alpha.1] - 2026-12-25
 
