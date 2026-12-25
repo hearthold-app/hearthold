@@ -62,13 +62,14 @@ export class Paperless {
   }
 
   /**
-   * Full-text search. `filter` (a household member's scope) is applied BEFORE choosing whether to fall back to
+   * Full-text search. The whole text is asked for, never `truncate_content`: a paper is judged on it, and « payslip » may come late.
+   * `filter` (a household member's scope) is applied BEFORE choosing whether to fall back to
    * « any word », and the total then counts only what passes it: the answer never depends on what the filter hides.
    */
   async search(query, { filter } = {}) {
     const m = await this.names();
     const run = async (q) => {
-      const params = new URLSearchParams({ query: q, page_size: filter ? '100' : '30', truncate_content: 'true' });
+      const params = new URLSearchParams({ query: q, page_size: filter ? '100' : '30' });
       let j = await this.get('/documents/?' + params);
       if (!filter) return { total: j.count, documents: j.results.map((d) => this.normalize(m, d)) };
       const docs = []; // the papers of the others may come first: look further, up to 1000 results
@@ -97,19 +98,12 @@ export class Paperless {
   /** The papers added last, for the screen of the household. `filter` as in search. */
   async recent(count, { filter } = {}) {
     const m = await this.names(), docs = [];
-    let j = await this.get('/documents/?' + new URLSearchParams({ ordering: '-added', page_size: String(filter ? 100 : count), truncate_content: 'true' }));
+    let j = await this.get('/documents/?' + new URLSearchParams({ ordering: '-added', page_size: String(filter ? 100 : count) }));
     for (let page = 1; j; page++) {
       docs.push(...j.results.map((d) => this.normalize(m, d)).filter(filter || (() => true)));
       j = docs.length < count && filter && page < 10 && j.next ? await this.get(j.next) : null;
     }
     return docs.slice(0, count);
-  }
-
-  /** The same papers with their whole text: a list only carries its beginning, which is not enough to judge a paper. */
-  async whole(ids) {
-    if (!ids.length) return [];
-    const m = await this.names(), j = await this.get('/documents/?' + new URLSearchParams({ id__in: ids.join(','), page_size: String(ids.length) }));
-    return (j?.results ?? []).filter((d) => ids.includes(d.id)).map((d) => this.normalize(m, d));
   }
 
   /** The file itself, as Paperless serves it (the PDF with its text layer when there is one). For `hearthold dossier`, never for the AI. */
@@ -182,7 +176,7 @@ export class Paperless {
     const m = await this.names();
     if (!m.deadline) return [];
     // The box puts the field, empty, on every new document: ask only for those filled in (a Paperless too old for this query ignores it).
-    const docs = await this.all('/documents/?' + new URLSearchParams({ custom_fields__id__all: String(m.deadline), custom_field_query: JSON.stringify([m.deadline, 'isnull', false]), page_size: '100', truncate_content: 'true' }));
+    const docs = await this.all('/documents/?' + new URLSearchParams({ custom_fields__id__all: String(m.deadline), custom_field_query: JSON.stringify([m.deadline, 'isnull', false]), page_size: '100' }));
     return docs.map((d) => this.normalize(m, d)).filter((d) => d.deadline);
   }
 }

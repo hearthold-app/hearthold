@@ -152,7 +152,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
       spending ? part(() => spending.run({ months: 1 })) : undefined]);
     if (due) seen.record({ tool: 'home_deadlines', args: {}, shown: due.filter((e) => e.document_id).map((e) => e.document_id) });
     return { today: today(), events: week && week.events, tasks: week && week.tasks,
-      deadlines: due && due.map((e) => ({ date: e.date, title: e.source === 'documents (confidential)' ? null : e.title, ...parts(e), link: (!demo && e.link) || undefined, paper: (papers && e.source !== 'documents (confidential)' && e.document_id) || undefined })),
+      deadlines: due && due.map((e) => ({ date: e.date, title: e.source === 'documents (confidential)' ? null : e.title, ...parts(e), link: (!demo && e.link) || undefined, paper: (papers && e.file && e.document_id) || undefined })),
       budget: money && month(money), links: home.links, papers: papers && who.sources.documents ? true : undefined, demo: demo || undefined, assistant: assistant ? assistant.where : undefined, push: push && device.id ? { key: push.key, at: push.at, on: push.has(device.id) } : undefined, deposit: deposit && device.deposit ? (who.id === null ? 'household' : 'member') : undefined };
   }
 

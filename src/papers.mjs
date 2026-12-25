@@ -1,5 +1,6 @@
 // The papers on the screen of the household: found, seen and opened without another application (docs/accueil.md).
-// Same rules as for the AI, and stricter on one point: a paper without any text cannot be judged, and its picture would be given away.
+// Same rules as for the AI, and stricter on one point: a paper whose text was not read, or not to its end,
+// cannot be judged, and its picture would be given away.
 // What is confidential is counted, never named nor given here. It opens in Paperless, with its password.
 import { clean } from './privacy.mjs';
 
@@ -27,15 +28,13 @@ function gate(max, waiting) {
 export function createPapers({ policy, raw, limits = {} }) {
   const L = { ...LIMITS, ...limits }, files = gate(L.files, 0), thumbs = gate(L.thumbs, L.waiting);
   const brief = (d) => ({ id: d.id, title: d.title, type: d.type, from: d.correspondent, date: d.created, deadline: d.deadline, label: d.deadline_label });
-  const visible = (d) => policy.classify(d).show && (/\S/.test(d.content || '') || policy.trusted.has(d.type));
+  const visible = (d) => policy.showsFile(d);
   /** The paper as this person may see it, read again each time: a type changed in Paperless counts at once. */
   const allowed = async (documents, id) => { const d = await documents.document(id); return d && visible(d) ? d : null; };
   return {
     async list(documents, audit, text) {
       const q = clean(text, 200), found = q ? (await documents.search(q)).documents : await documents.recent(LIST);
-      // Judged on the whole text, never on the beginning a list gives; a paper that does not come back is not shown.
-      const whole = new Map((await documents.whole(found.filter((d) => policy.classify(d).show).map((d) => d.id))).map((d) => [d.id, d]));
-      const shown = found.map((d) => whole.get(d.id)).filter((d) => d && visible(d)), ids = new Set(shown.map((d) => d.id));
+      const shown = found.filter(visible), ids = new Set(shown.map((d) => d.id));
       audit.record({ tool: 'home_papers', args: q ? { query: q } : {}, shown: [...ids], withheld: found.filter((d) => !ids.has(d.id)).map((d) => d.id) });
       return { papers: shown.map(brief), hidden: q ? 0 : found.length - shown.length }; // counted for a search, it would answer « is there a paper about this illness? »
     },

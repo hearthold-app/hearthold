@@ -143,6 +143,16 @@ export class Policy {
     return base;
   }
 
+  /**
+   * May the file itself be shown? The AI only gets a text, already judged; a file also gives what was never read. So: a text long enough
+   * to say what the paper is (a badly read identity card leaves a few signs), and judged to its end. A trusted type is the household's word.
+   */
+  showsFile(doc) {
+    if (!this.classify(doc).show) return false;
+    const text = String(doc.content || '');
+    return this.trusted.has(doc.type ?? null) || (text.length <= MAX_SCAN && (text.slice(0, 5000).match(/\p{L}/gu)?.length ?? 0) >= 20);
+  }
+
   /** Does a text look like a payslip, a bank statement, a medical paper…? (accents and case ignored) */
   isSensitive(text) {
     const t = foldName(String(text ?? '').slice(0, MAX_SCAN));
