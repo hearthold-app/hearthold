@@ -1,8 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="brand">#1F6F5C</color>
+    <color name="brand">#1D5A53</color>
+    <color name="page">#EEF3F1</color> <!-- the one of the page (src/home/style.css): it goes on under the system bars -->
+    <color name="icon">#1D5A53</color>
+    <bool name="light">true</bool>
     <style name="App" parent="@android:style/Theme.DeviceDefault.DayNight">
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
+        <item name="android:colorAccent">@color/brand</item>
+        <item name="android:windowBackground">@color/page</item>
+        <item name="android:statusBarColor">@color/page</item>
+        <item name="android:navigationBarColor">@color/page</item>
+        <item name="android:windowLightStatusBar">@bool/light</item>
+        <item name="android:windowLightNavigationBar">@bool/light</item>
     </style>
 </resources>
