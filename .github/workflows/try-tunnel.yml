@@ -1,0 +1,38 @@
+name: Tunnel trial (not to be used)
+on: { push: { branches: [try/tunnel] } }
+permissions: { contents: read }
+concurrency: { group: try-tunnel, cancel-in-progress: true }
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: tools
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          sudo apt-get -qq update; sudo apt-get -qq install -y wireguard-tools >/dev/null
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.0' 'build-tools;37.0.0' emulator platform-tools 'system-images;android-35;google_apis;x86_64' >/dev/null
+          curl -fsSL "https://go.dev/dl/$(sed -n 's/^go /go/p' tunnel/go.mod).linux-amd64.tar.gz" | sudo tar -xz -C /opt
+      - name: the tunnel, for Android
+        run: |
+          export PATH="/opt/go/bin:$HOME/go/bin:$PATH" ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK}"
+          cd tunnel; go get golang.org/x/mobile/bind@latest; go install golang.org/x/mobile/cmd/gomobile golang.org/x/mobile/cmd/gobind
+          mkdir -p ../app/app/libs ../out; gomobile bind -target=android/arm64,android/amd64 -androidapi 29 -javapkg org.hearthold -trimpath -ldflags='-s -w' -o ../app/app/libs/tunnel.aar .
+          unzip -l ../app/app/libs/tunnel.aar | grep '\.so'
+          unzip -oq ../app/app/libs/tunnel.aar 'jni/arm64-v8a/*' -d ../out; f=$(ls ../out/jni/arm64-v8a/*.so); readelf -lW "$f" | grep LOAD | awk '{print "alignment", $NF}' | sort -u; echo "compressed: $(gzip -9c "$f" | wc -c)"
+      - name: the applications
+        working-directory: app
+        run: JAVA_HOME="$JAVA_HOME_21_X64" sh ./gradlew --no-daemon --console=plain -q assembleDebug && ls -l app/build/outputs/apk/debug/*.apk
+      - name: the phone
+        run: |
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          echo no | avdmanager create avd -n phone -k 'system-images;android-35;google_apis;x86_64' >/dev/null
+          (emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emulator.log 2>&1 &)
+          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; sleep 20
+          bash try-emulator.sh
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: page, path: out/page.png, retention-days: 7 }

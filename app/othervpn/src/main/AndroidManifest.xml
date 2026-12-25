@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Stands for a blocker of advertisements: another application, which holds the only VPN of the phone. -->
+    <application android:label="Other VPN" android:allowBackup="false">
+        <activity android:name=".Main" android:exported="true"/>
+        <service android:name=".Holder" android:permission="android.permission.BIND_VPN_SERVICE" android:exported="false"><intent-filter><action android:name="android.net.VpnService"/></intent-filter></service>
+    </application>
+</manifest>
