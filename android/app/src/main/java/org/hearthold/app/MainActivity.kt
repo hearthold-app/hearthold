@@ -3,7 +3,9 @@ package org.hearthold.app
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -42,10 +44,14 @@ class MainActivity : Activity() {
         setContentView(frame)
     }
 
+    /** The WebView writes its cookies late: closed before that, the phone would have lost its right on the box. */
+    override fun onPause() { CookieManager.getInstance().flush(); super.onPause() }
+
     override fun onStart() {
         super.onStart()
         val now = Box.load(this)
         if (now == null) { startActivity(Intent(this, PairActivity::class.java)); finish(); return }
+        Notices.again(this)
         if (web == null || intent.getBooleanExtra(PAIRED, false)) { intent.removeExtra(PAIRED); show(now) }
     }
 
@@ -90,11 +96,18 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTICES)
             return
         }
+        if (!Notices.on(this)) { ask(R.string.notices_on, Notices::start); return }
+        AlertDialog.Builder(this).setTitle(R.string.notices).setMessage(R.string.notices_on)
+            .setPositiveButton(R.string.notices_keep) { _, _ -> ask(R.string.notices_on, Notices::start) }   // said again to the box, which may have forgotten
+            .setNegativeButton(R.string.notices_stop) { _, _ -> ask(R.string.notices_off, Notices::end) }.show()
+    }
+
+    private fun ask(done: Int, what: (Context, Box) -> Boolean) {
         val b = box ?: return
         val app = applicationContext
         worker.execute {
-            val done = try { Notices.start(app, b) } catch (_: Exception) { false }
-            runOnUiThread { if (b === box) { tell(if (done) R.string.notices_on else R.string.notices_failed); web?.reload() } }
+            val ok = try { what(app, b) } catch (_: Exception) { false }
+            runOnUiThread { if (b === box) { tell(if (ok) done else R.string.notices_failed); web?.reload() } }
         }
     }
 
@@ -138,6 +151,8 @@ class MainActivity : Activity() {
                 }
             }
         }
+
+        override fun onPageFinished(view: WebView, url: String) = CookieManager.getInstance().flush()
 
         override fun onReceivedError(view: WebView, r: WebResourceRequest, e: WebResourceError) {
             if (r.isForMainFrame && e.errorCode != ERROR_FAILED_SSL_HANDSHAKE) message(view, R.string.unreachable)

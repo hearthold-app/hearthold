@@ -33,4 +33,7 @@
     <string name="notices_on">La box vous préviendra des échéances, une fois par jour au plus.</string>
     <string name="notices_failed">La box n’a pas accepté : réessayez à la maison.</string>
     <string name="notices_refused">Les notifications sont refusées : autorisez-les dans les paramètres du téléphone.</string>
+    <string name="notices_keep">Garder</string>
+    <string name="notices_stop">Couper</string>
+    <string name="notices_off">Les notifications sont coupées.</string>
 </resources>
