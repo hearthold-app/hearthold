@@ -29,4 +29,8 @@
     <string name="type_refused">type refused</string>
     <string name="too_many">too many files, wait</string>
     <string name="failed">failed</string>
+    <string name="notices">Daily message</string>
+    <string name="notices_on">The box will tell you about deadlines, once a day at most.</string>
+    <string name="notices_failed">The box did not accept: try again at home.</string>
+    <string name="notices_refused">Notifications are refused: allow them in the settings of the phone.</string>
 </resources>

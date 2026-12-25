@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.net.http.SslError
+import android.os.Build
 import android.os.Bundle
 import android.view.ViewGroup
 import android.webkit.CookieManager
@@ -21,6 +22,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.Toast
 import java.io.ByteArrayInputStream
 import java.util.concurrent.Executors
 
@@ -63,6 +65,7 @@ class MainActivity : Activity() {
             allowContentAccess = false
             setGeolocationEnabled(false)
             setSupportMultipleWindows(false)
+            userAgentString += " HeartholdApp/${packageManager.getPackageInfo(packageName, 0).versionName}"   // the page offers what only the application does
         }
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, false)
         view.webViewClient = Client(b)
@@ -81,10 +84,27 @@ class MainActivity : Activity() {
         frame.addView(messageView(text, R.string.retry) { box?.let(::show) })
     }
 
+    /** After a tap in the page. The permission first, then the box. */
+    private fun notices() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTICES)
+            return
+        }
+        val b = box ?: return
+        val app = applicationContext
+        worker.execute {
+            val done = try { Notices.start(app, b) } catch (_: Exception) { false }
+            runOnUiThread { if (b === box) { tell(if (done) R.string.notices_on else R.string.notices_failed); web?.reload() } }
+        }
+    }
+
+    private fun tell(what: Int) = Toast.makeText(this, what, Toast.LENGTH_LONG).show()
+
     private fun same(b: Box, u: Uri) = "${u.scheme}://${u.encodedAuthority}" == b.origin
 
     private inner class Client(val b: Box) : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, r: WebResourceRequest): Boolean {
+            if (same(b, r.url) && r.url.path == "/home/app/notifications") { if (r.hasGesture() && r.isForMainFrame) notices(); return true }
             if (same(b, r.url) && r.url.path.orEmpty().startsWith("/home/")) return false
             // Paperless and the others: in the browser, never here. Only after a tap: a page opens nothing by itself.
             if (r.hasGesture() && (r.url.scheme == "https" || r.url.scheme == "http")) {
@@ -145,6 +165,7 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(asked: Int, names: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(asked, names, results)
+        if (asked == NOTICES && results.isNotEmpty()) { if (results[0] == PackageManager.PERMISSION_GRANTED) notices() else tell(R.string.notices_refused) }
         if (asked != CAMERA) return
         val r = camera ?: return
         camera = null
@@ -171,5 +192,6 @@ class MainActivity : Activity() {
         const val PAIRED = "paired"
         private const val FILES = 1
         private const val CAMERA = 2
+        private const val NOTICES = 3
     }
 }

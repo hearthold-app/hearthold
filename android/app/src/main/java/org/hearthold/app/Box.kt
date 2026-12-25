@@ -16,6 +16,20 @@ class Box private constructor(val origin: String, rootDer: ByteArray?) {
 
     fun cookie(): String? = CookieManager.getInstance().getCookie(home)
 
+    /** /home/[name] with the right of this phone: code, body. The cookie leaves only once the box is recognised. */
+    fun post(name: String, what: JSONObject): Pair<Int, String> = tls.open("/home/$name").run {
+        requestMethod = "POST"
+        doOutput = true
+        setRequestProperty("Content-Type", "application/json")
+        setRequestProperty("Origin", origin)
+        setRequestProperty("Cookie", cookie().orEmpty())
+        try {
+            outputStream.use { it.write(what.toString().toByteArray()) }
+            val code = responseCode
+            code to if (code == 200) inputStream.bufferedReader().readText() else ""
+        } finally { disconnect() }
+    }
+
     companion object {
         private fun store(c: Context) = c.getSharedPreferences("box", Context.MODE_PRIVATE)
 
@@ -49,6 +63,7 @@ class Box private constructor(val origin: String, rootDer: ByteArray?) {
                 cookies.forEach { setCookie(box.home, it) }
                 flush()
             }
+            Notices.stop(c)   // another connection: to be asked for again
             store(c).edit().clear().putString("origin", box.origin).putString("root", root?.let { Base64.encodeToString(it, Base64.NO_WRAP) }).commit()
             return box
         }
