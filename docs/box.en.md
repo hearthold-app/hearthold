@@ -209,6 +209,9 @@ It tells you if an application no longer works, if the disk is almost full or mi
 the backup is more than two days old, if the address of the machine has changed, or if an update failed. **One message** per
 problem, only if it lasts, then another when all is well again. `sudo box check` runs the check at once.
 
+On the phones connected for the whole household, the House tab says the same in plain words ("My box"): backup, updates, free
+space, applications, and what to do when the box is sure of it. A box without a backup "needs a look".
+
 Messages name applications and folders of the box, never a paper, a person or an amount. If the whole machine stops, it can no
 longer tell you: another machine would have to watch it.
 

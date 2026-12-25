@@ -101,6 +101,21 @@ test('box ai: typed on a terminal, the key is not shown, and « at home » is on
   x.end();
 });
 
+test('box check: the facts for the screen of the household, without a path nor an address', { skip }, () => {
+  const x = make(), file = path.join(x.B, 'hearthold/health/health.json'), facts = () => JSON.parse(fs.readFileSync(file, 'utf8')), put = (f, s) => fs.writeFileSync(path.join(x.B, f), s);
+  let r = x.run('alerts.sh', 'check'), f = facts(); assert.equal(r.code, 0); assert.match(r.said, /nothing is backed up yet/); assert.match(x.read('home/status.json'), /"problems":\[\],"backup":false/);
+  assert.deepEqual([f.problems, f.backup, f.update], [[], { set: false, waiting: false, unplugged: false, last: null }, { auto: false, offline: false, last: null }]);
+  assert.ok(f.disk.total_mb > 0 && f.disk.free_mb >= 0 && Date.now() / 1000 - f.checked < 60); assert.equal(fs.statSync(file).mode & 0o777, 0o644); assert.equal(fs.statSync(path.dirname(file)).mode & 0o777, 0o755);
+  put('backup.env', `BACKUP_REPO=${x.T}/usb\nBACKUP_LOCAL=1\n`); put('backup.last', '1700000000\n'); put('backup.waiting', ''); x.flag('down'); fs.rmSync(path.join(x.T, 'my data/.hearthold-box'));
+  x.run('alerts.sh', 'watch'); f = facts();
+  assert.deepEqual(f.problems, ['data', 'app-wallos', 'backup']); assert.deepEqual(f.disk, { total_mb: null, free_mb: null }); assert.deepEqual(f.backup, { set: true, waiting: true, unplugged: true, last: 1700000000 });
+  assert.ok(!fs.readFileSync(file, 'utf8').includes('/'), 'no path');
+  fs.mkdirSync(path.join(x.T, 'usb')); fs.writeFileSync(path.join(x.T, 'usb/config'), ''); fs.writeFileSync(path.join(x.T, 'my data/.hearthold-box'), ''); x.flag('down', false); put('backup.last', String(Math.floor(Date.now() / 1000))); r = x.run('alerts.sh', 'check');
+  assert.equal(facts().backup.unplugged, false); assert.match(r.said, /All is well\./); assert.match(x.read('home/status.json'), /"backup":true/);
+  put('backup.last', '"}bad'); x.run('alerts.sh', 'check'); assert.equal(facts().backup.last, null, 'always valid JSON');
+  fs.rmSync(x.T, { recursive: true, force: true });
+});
+
 test('box alerts on --phones: told once, tried again when nobody could be told, and together with ntfy', { skip }, () => {
   const x = make(), told = () => (x.read('/told') || '').split('\n').filter(Boolean), ntfy = () => (x.read('/ntfy') || '').split('\n').filter(Boolean).length;
   x.flag('nobody'); let r = x.run('alerts.sh', 'on', '--phones');

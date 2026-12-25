@@ -429,9 +429,9 @@ secrets() {
   gen_secret immich_db_password
   gen_secret immich_password 18
   local f
-  for f in paperless_chat_ro paperless_deposit immich_api_key llm_key; do [ -e "$INSTALL_DIR/secrets/$f" ] || : > "$INSTALL_DIR/secrets/$f"; done  # filled by the wiring
+  for f in paperless_chat_ro paperless_deposit immich_api_key immich_view_key llm_key; do [ -e "$INSTALL_DIR/secrets/$f" ] || : > "$INSTALL_DIR/secrets/$f"; done  # filled by the wiring
   chmod 600 "$INSTALL_DIR/secrets/"*
-  owned_by_hearthold "$INSTALL_DIR/secrets/hearthold_token" "$INSTALL_DIR/secrets/paperless_chat_ro" "$INSTALL_DIR/secrets/paperless_deposit" "$INSTALL_DIR/secrets/radicale_hearthold_password" "$INSTALL_DIR/secrets/immich_api_key" "$INSTALL_DIR/secrets/llm_key"
+  owned_by_hearthold "$INSTALL_DIR/secrets/hearthold_token" "$INSTALL_DIR/secrets/paperless_chat_ro" "$INSTALL_DIR/secrets/paperless_deposit" "$INSTALL_DIR/secrets/radicale_hearthold_password" "$INSTALL_DIR/secrets/immich_api_key" "$INSTALL_DIR/secrets/immich_view_key" "$INSTALL_DIR/secrets/llm_key"
   say 'in %s/secrets (mode 600); « sudo box secrets show APP » shows a password' "$INSTALL_DIR"
 }
 
@@ -463,7 +463,7 @@ render() {
   step 'Files'
   if [ "$DRY" = 0 ] && [ -f "$INSTALL_DIR/.env" ]; then PENDING=1; fi
   root_only
-  mkdir -p "$INSTALL_DIR/caddy" "$INSTALL_DIR/home" "$INSTALL_DIR/lib" "$INSTALL_DIR/hearthold/config" "$INSTALL_DIR/radicale"
+  mkdir -p "$INSTALL_DIR/caddy" "$INSTALL_DIR/home" "$INSTALL_DIR/lib" "$INSTALL_DIR/hearthold/config" "$INSTALL_DIR/hearthold/health" "$INSTALL_DIR/radicale"
   # Without the ports of applications left out (or of all of them, with a domain): something else may use them.
   local port unused=(-e "") used; used=" $(box_ports) "
   for port in $(printf '%s\n' "$APP_TABLE" | awk '{print $2}'); do
@@ -585,7 +585,7 @@ EOF
   render_extra > "$INSTALL_DIR/hearthold/extra.json"
   render_radicale
   chmod 644 "$INSTALL_DIR/compose.yaml" "$INSTALL_DIR/versions.lock" "$INSTALL_DIR/.env" "$INSTALL_DIR/state.env" "$INSTALL_DIR/caddy/Caddyfile" "$INSTALL_DIR/hearthold/extra.json" "$INSTALL_DIR/lib/"*
-  chmod 755 "$INSTALL_DIR" "$INSTALL_DIR/caddy" "$INSTALL_DIR/home" "$INSTALL_DIR/lib" "$INSTALL_DIR/hearthold" "$INSTALL_DIR/hearthold/config"
+  chmod 755 "$INSTALL_DIR" "$INSTALL_DIR/caddy" "$INSTALL_DIR/home" "$INSTALL_DIR/lib" "$INSTALL_DIR/hearthold" "$INSTALL_DIR/hearthold/config" "$INSTALL_DIR/hearthold/health"
   say 'in %s' "$INSTALL_DIR"
 }
 
@@ -640,7 +640,7 @@ render_extra() {
   # Only once the wiring got a key: Hearthold does not start with an Immich block and no key.
   if enabled immich && { [ "$DRY" = 1 ] || [ -s "$INSTALL_DIR/secrets/immich_api_key" ]; }; then printf ',\n  "immich": { "url": "http://immich:2283", "public_url": "%s" }' "$URL_IMMICH"; fi
   printf ',\n  "pdf": { "url": "http://paperless-gotenberg:3000" }'
-  printf ',\n  "home": { "enabled": true, "state_dir": "/data/home", "public_url": "%s", "links": [%s], "notifications": true, "timezone": "%s" }' "${URL_HEARTHOLD%/mcp}" "$(home_links)" "$TZ_NAME"
+  printf ',\n  "home": { "enabled": true, "state_dir": "/data/home", "public_url": "%s", "links": [%s], "notifications": true, %s"timezone": "%s" }' "${URL_HEARTHOLD%/mcp}" "$(home_links)" "$(enabled immich && printf '"photos": true, ')" "$TZ_NAME"
   printf '\n}\n'
 }
 
@@ -702,7 +702,7 @@ render_home() {
   # Filled in from status.json, written every 15 minutes by lib/alerts.sh; not on a box open to the Internet.
   [ "$PUBLIC" = 1 ] || state=$(
     printf '<div id="state" role="status" hidden'
-    printf ' data-%s="%s"' ok "$(t 'All is well')" bad "$(t 'Something needs your attention')" now "$(t 'checked just now')" \
+    printf ' data-%s="%s"' ok "$(t 'All is well')" bare "$(t 'Everything works, but nothing is backed up yet')" bad "$(t 'Something needs your attention')" now "$(t 'checked just now')" \
       min "$(t 'checked # min ago')" hours "$(t 'The box has not checked itself for # hours')" days "$(t 'The box has not checked itself for # days')"
     printf '></div>\n'
     cat <<'EOF'
@@ -710,8 +710,8 @@ render_home() {
 fetch('status.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((s) => {
   if (!s) return;
   const box = document.getElementById('state'), say = (key, n) => box.dataset[key].replace('#', n), minutes = Math.max(0, Math.round((Date.now() / 1000 - s.checked) / 60));
-  const old = minutes > 60, bad = old || s.problems.length > 0, title = document.createElement('b');
-  title.textContent = old ? (minutes < 2880 ? say('hours', Math.round(minutes / 60)) : say('days', Math.round(minutes / 1440))) : say(bad ? 'bad' : 'ok');
+  const old = minutes > 60, bare = s.backup === false && !s.problems.length, bad = old || bare || s.problems.length > 0, title = document.createElement('b');
+  title.textContent = old ? (minutes < 2880 ? say('hours', Math.round(minutes / 60)) : say('days', Math.round(minutes / 1440))) : say(bare ? 'bare' : bad ? 'bad' : 'ok');
   box.append(title);
   if (!old) box.append(' (' + (minutes < 1 ? say('now') : say('min', minutes)) + ')');
   if (s.problems.length) {
@@ -1012,12 +1012,14 @@ summary() {
   if enabled tailscale; then say 'From outside: sudo box remote'; fi
 }
 
-# Immich: the household account (its first account is the administrator) and, for Hearthold, a key that can only read.
-wire_immich() {
-  local key="$INSTALL_DIR/secrets/immich_api_key" answer have=0
+# Immich: the household account (its first account is the administrator) and, for Hearthold, two keys that can only read: the one of
+# the AI, which cannot open an image, and the one of the phones of the household.
+wire_immich() { wire_immich_key immich immich_api_key; wire_immich_key immich-view immich_view_key; }
+wire_immich_key() { # STEP SECRET
+  local key="$INSTALL_DIR/secrets/$2" answer have=0
   [ -s "$key" ] && have=1
   answer=$(compose run --rm --no-deps -T -e BOX_MESSAGES="$MSG_LANG" --user 0:0 -e BOX_IMMICH_USER="$CAL_USER" -e BOX_IMMICH_HAVE_KEY="$have" -e BOX_IMMICH_PASSWORD_FILE=/run/box/pw \
-    -v "$INSTALL_DIR/secrets/immich_password:/run/box/pw:ro" hearthold box-wire immich) || die 'could not prepare Immich'
+    -v "$INSTALL_DIR/secrets/immich_password:/run/box/pw:ro" hearthold box-wire "$1") || die 'could not prepare Immich'
   if [ -n "$answer" ]; then printf '%s\n' "$answer" | sed -n 's/^HEARTHOLD_BOX_IMMICH_KEY //p' | tr -d '\n' > "$key"; fi
   chmod 600 "$key"; owned_by_hearthold "$key"
 }

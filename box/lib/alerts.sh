@@ -147,16 +147,38 @@ turn_off() {
   say 'Alerts are off. The home page of the box still tells what is wrong.'
 }
 
+# The same for the screen of the household, facts only: Hearthold reads them, and its page makes the sentences. No path, no address.
+number() { local n; n=$(cat "$1" 2>/dev/null) || true; case "$n" in ''|*[!0-9]*) echo null ;; *) echo "$n" ;; esac; }
+facts() { # PROBLEMS
+  local key keys="" total=null free=null set=false waiting=false gone=false auto=false when="" rc="" out="$BOX_DIR/hearthold/health/health.json"
+  while IFS='|' read -r key _; do
+    key=$(printf '%s' "$key" | tr -cd 'a-z0-9_-'); [ -z "$key" ] || keys="$keys${keys:+,}\"$key\""
+  done <<< "$1"
+  if timeout 20 test -e "$DATA_DIR/.hearthold-box"; then read -r total free < <(timeout 20 df -Pm "$DATA_DIR" 2>/dev/null | awk 'NR == 2 {print $2, $4}') || { total=null; free=null; }; fi
+  [ ! -s "$BOX_DIR/backup.env" ] || set=true
+  # Sure only for a disk of the machine: its folder of backups is not there. In a subshell: the file may hold a password.
+  # shellcheck disable=SC1091
+  if [ "$set" = true ] && ( . "$BOX_DIR/backup.env"; [ "${BACKUP_LOCAL:-}" = 1 ] && ! timeout 20 test -f "${BACKUP_REPO:-}/config" ) 2>/dev/null; then gone=true; fi
+  [ ! -e "$BOX_DIR/backup.waiting" ] || waiting=true
+  if [ -f /etc/systemd/system/hearthold-box-update.timer ]; then auto=true; read -r when rc 2>/dev/null < "$BOX_DIR/.update/auto.last" || true; fi
+  case "$when" in ''|*[!0-9]*) when=null ;; esac
+  if [ "$rc" = 75 ] && [ ! -s "$BOX_DIR/.update/phase" ]; then rc=true; else rc=false; fi    # a week without reaching the Internet
+  mkdir -p "$BOX_DIR/hearthold/health" && chmod 755 "$BOX_DIR/hearthold/health" &&
+    printf '{"checked":%s,"problems":[%s],"backup":{"set":%s,"waiting":%s,"unplugged":%s,"last":%s},"update":{"auto":%s,"offline":%s,"last":%s},"disk":{"total_mb":%s,"free_mb":%s}}\n' \
+      "$(date +%s)" "$keys" "$set" "$waiting" "$gone" "$(number "$BOX_DIR/backup.last")" "$auto" "$rc" "$when" "$total" "$free" > "$out.new" && chmod 644 "$out.new" && mv -- "$out.new" "$out"
+}
+
 # What the home page of the box shows. Never on a box open to the Internet: it would tell anyone what is broken.
 publish() { # PROBLEMS
-  local text json="" out="$BOX_DIR/home/status.json"
+  local text json="" kept=true out="$BOX_DIR/home/status.json"
+  [ -s "$BOX_DIR/backup.env" ] || kept=false
   if [ "$(setting BOX_PUBLIC)" != 0 ]; then rm -f -- "$out"; return 0; fi
   while IFS='|' read -r _ text; do
     [ -n "$text" ] || continue
     text=$(printf '%s' "$text" | sed -e 's/[\\"]/\\&/g' -e 's/[[:cntrl:]]/ /g')
     json="$json${json:+,}\"$text\""
   done <<< "$1"
-  printf '{"checked":%s,"problems":[%s]}\n' "$(date +%s)" "$json" > "$out.new" && chmod 644 "$out.new" && mv -- "$out.new" "$out"
+  printf '{"checked":%s,"problems":[%s],"backup":%s}\n' "$(date +%s)" "$json" "$kept" > "$out.new" && chmod 644 "$out.new" && mv -- "$out.new" "$out"
 }
 
 # Told once, when seen twice in a row (15 minutes): an application that restarts is not a problem. Then once more, when all is well.
@@ -166,6 +188,7 @@ watch() {
   flock -n 9 || { say 'another command is working on the box: nothing checked'; exit 0; }
   flock -u 9; exec 9>&-    # an installation must not wait for this
   now=$(problems)
+  facts "$now" || say 'the state of the box could not be written' >&2
   publish "$now" || say 'the home page could not be updated' >&2    # a full disk must not stop the message
   wanted || return 0
   touch "$STATE"
@@ -185,7 +208,7 @@ watch() {
 }
 
 case "${1:-}" in
-  check) p=$(problems); publish "$p" || true; if [ -z "$p" ]; then say 'All is well.'; else printf '%s\n' "$p" | cut -d'|' -f2-; exit 1; fi ;;
+  check) p=$(problems); facts "$p" || true; publish "$p" || true; if [ -z "$p" ] && [ -s "$BOX_DIR/backup.env" ]; then say 'All is well.'; elif [ -z "$p" ]; then say 'Everything works, but nothing is backed up yet: sudo box backup setup'; else printf '%s\n' "$p" | cut -d'|' -f2-; exit 1; fi ;;
   on) shift; turn_on "$@" ;;
   off) turn_off ;;
   test) wanted || die 'alerts are off: sudo box alerts on'; tell "$(t 'Test: alerts work.')" || die 'the message could not be sent'; say 'Sent.' ;;

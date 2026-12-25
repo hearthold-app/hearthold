@@ -216,6 +216,7 @@ test('Immich: household account, then a key that can only read assets; nothing i
   assert.equal(await wireImmich({ ...args, haveKey: true }), null);
   assert.ok(st.calls.every((c) => c.startsWith('GET ')), 'nothing written on a re-run');
   assert.equal(await wireImmich(args), 'k'.repeat(40), 'key file lost: a new one');
+  st.keys.length = 0; assert.equal(await wireImmich({ ...args, view: true }), 'k'.repeat(40)); assert.deepEqual(st.keys, [{ name: 'hearthold-photos', permissions: ['asset.read', 'asset.view'] }], 'a key apart, the one of the AI opens no image');
   st.admin.password = 'changed';
   assert.equal(await wireImmich(args), null, 'password changed: left alone');
   assert.match(logs.at(-1), /WARNING/);

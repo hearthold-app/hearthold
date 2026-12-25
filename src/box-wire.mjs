@@ -124,9 +124,9 @@ export async function wireActual({ url, passwordFile, fetchImpl = fetch, log = (
 
 /**
  * Immich: create the household account the first time (the first account is the administrator), then a key that can only
- * read assets, for Hearthold. Returns the key to store, or null: already there, or an account the box did not make.
+ * read assets, for Hearthold; `view`: another one, which opens reduced images, for the phones of the household. Returns the key to store, or null: already there, or an account the box did not make.
  */
-export async function wireImmich({ url, user, passwordFile, haveKey, fetchImpl = fetch, log = () => {}, wait = {} }) {
+export async function wireImmich({ url, user, passwordFile, haveKey, view = false, fetchImpl = fetch, log = () => {}, wait = {} }) {
   const api = url.replace(/\/+$/, '') + '/api';
   await waitFor(api + '/server/ping', { fetchImpl, ...wait });
   const call = async (path, { body, token } = {}) => {
@@ -144,15 +144,15 @@ export async function wireImmich({ url, user, passwordFile, haveKey, fetchImpl =
   } else if (haveKey) { log(tr('immich: account and key already there')); return null; }
   const login = await call('/auth/login', { body: { email, password } });
   if (config.isInitialized && !login.ok) { // the password was changed, or the account made by someone else: not ours to touch
-    log(tr('immich: WARNING: the box cannot sign in, so Hearthold will not read the photos. Make a key with the permission asset.read in Immich, put it in secrets/immich_api_key and run install.sh again'));
+    log(view ? tr('immich: the box cannot sign in, so the phones will not show the photos. Make a key with the permissions asset.read and asset.view in Immich, put it in secrets/immich_view_key and run install.sh again') : tr('immich: WARNING: the box cannot sign in, so Hearthold will not read the photos. Make a key with the permission asset.read in Immich, put it in secrets/immich_api_key and run install.sh again'));
     return null;
   }
   const token = must(login, tr('refused to sign in')).accessToken;
   if (!config.isOnboarded) must(await call('/system-metadata/admin-onboarding', { token, body: { isOnboarded: true } }), tr('could not finish its setup'));
-  const key = must(await call('/api-keys', { token, body: { name: 'hearthold', permissions: ['asset.read'] } }), tr('refused the read-only key')).secret;
+  const key = must(await call('/api-keys', { token, body: { name: view ? 'hearthold-photos' : 'hearthold', permissions: view ? ['asset.read', 'asset.view'] : ['asset.read'] } }), tr('refused the read-only key')).secret;
   if (!key) throw new Error(tr('Immich: no key in its answer'));
   await call('/auth/logout', { token, body: {} });
-  log(tr('immich: read-only key for Hearthold created'));
+  log(view ? tr('immich: read-only key for the photos on the phones created') : tr('immich: read-only key for Hearthold created'));
   return key;
 }
 
@@ -321,6 +321,8 @@ export function mergeMissing({ configFile, extraFile, writtenFile, log = () => {
     cfg.home.notifications = true; cfg.home.timezone ??= extra.home.timezone;
     added.push('home.notifications');
   }
+  // The photos too: only a phone connected after that, and told so, shows them.
+  if (!added.includes('home') && cfg.home && extra.home?.photos && !('photos' in cfg.home)) { cfg.home.photos = true; added.push('home.photos'); }
   if (added.length || moved.length) save(configFile, cfg);
   if (writtenFile) save(writtenFile, extra);
   if (!added.length && !moved.length) log(tr('hearthold: configuration already there, kept'));
@@ -394,8 +396,8 @@ export async function boxWire(app, { env = process.env, fetchImpl = fetch, log =
       return wireRadicale({ url: env.BOX_RADICALE_URL || 'http://radicale:5232', user: env.BOX_RADICALE_USER, passwordFile: env.BOX_RADICALE_PASSWORD_FILE, lang: env.BOX_LANG, fetchImpl, log });
     case 'actual':
       return wireActual({ url: env.BOX_ACTUAL_URL || 'http://actual:5006', passwordFile: env.BOX_ACTUAL_PASSWORD_FILE, fetchImpl, log });
-    case 'immich': {
-      const key = await wireImmich({ url: env.BOX_IMMICH_URL || 'http://immich:2283', user: env.BOX_IMMICH_USER, passwordFile: env.BOX_IMMICH_PASSWORD_FILE, haveKey: env.BOX_IMMICH_HAVE_KEY === '1', fetchImpl, log });
+    case 'immich': case 'immich-view': {
+      const key = await wireImmich({ url: env.BOX_IMMICH_URL || 'http://immich:2283', user: env.BOX_IMMICH_USER, passwordFile: env.BOX_IMMICH_PASSWORD_FILE, haveKey: env.BOX_IMMICH_HAVE_KEY === '1', view: app === 'immich-view', fetchImpl, log });
       if (key) process.stdout.write(`HEARTHOLD_BOX_IMMICH_KEY ${key}\n`); // read by install.sh, never shown
       return key;
     }

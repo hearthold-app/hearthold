@@ -220,6 +220,9 @@ Elle prévient si une application ne marche plus, si le disque est presque plein
 si la sauvegarde a plus de deux jours, si l'adresse de la machine a changé, ou si une mise à jour a échoué. **Un seul message** par
 problème, seulement s'il dure, puis un autre quand tout est rentré dans l'ordre. `sudo box check` fait le contrôle tout de suite.
 
+Sur les téléphones reliés pour tout le foyer, l'onglet Maison dit la même chose en mots simples (« Ma box ») : sauvegarde, mises à
+jour, place libre, applications, et quoi faire quand la box en est sûre. Une box sans sauvegarde y est « à regarder ».
+
 Les messages nomment des applications et des dossiers de la box, jamais un papier, une personne ou un montant. Si la machine
 entière s'arrête, elle ne peut plus prévenir : il faudrait qu'une autre la surveille.
 

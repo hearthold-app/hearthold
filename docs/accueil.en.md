@@ -64,6 +64,16 @@ The key, if any, goes in `HEARTHOLD_LLM_KEY`. The model must be able to call too
 - Under each answer: the papers shown to the AI. The conversation is kept neither on the phone nor on the box; the audit log records the tools called, with their search words.
 - An AI can be wrong: open the paper before paying or signing.
 
+## The photos
+
+`"photos": true` shows those of Immich: "3 years ago" on the first screen, then a page by month, with a full screen. The box sets it by itself when Immich is installed. Elsewhere, it needs `immich` in the configuration and an Immich key **of its own**, with the permissions `asset.read` and `asset.view`, in `HEARTHOLD_IMMICH_VIEW_KEY`.
+
+- Only phones connected for the **whole household**, never the one of a single member. The command that connects a phone says so; a phone connected before does not see them until it is connected again.
+- They are the photos of the Immich account of the key, without the archive, the bin and the locked folder.
+- The AI has no access to them: it keeps its own key, which opens no image.
+- Images reduced by Immich, never the original; no place, no name of a person, no file name. A video only shows its image.
+- Nothing is kept on the phone: once removed, it sees nothing more.
+
 ## Being told on the phone (notifications)
 
 `"notifications": true` adds "Turn on for this device" to the House tab. Each phone chooses for itself, and can turn them off at any time:

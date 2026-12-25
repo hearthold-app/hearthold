@@ -23,6 +23,8 @@ const T = fr ? {
 const { askBar, askView, forget, title: askTitle } = await import('./ask.mjs');
 const { pushSection } = await import('./push.mjs');
 const { papersView, paperView, forget: forgetPapers, title: papersTitle } = await import('./papers.mjs');
+const { healthSection } = await import('./health.mjs');
+const { forget: forgetPhotos, photosAgain, photosHome, photosView, title: photosTitle } = await import('./photos.mjs');
 const { depositSection, dropShared } = await import('./deposit.mjs'); // after the language is known
 const main = document.getElementById('main'), nav = document.getElementById('nav');
 const post = (name, body = {}) => fetch(name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -76,11 +78,13 @@ const SCREENS = {
       out.push(section(T.today, !d.events ? empty(T.down) : now ? list(now.map((e) => eventRow(e, d.today))) : empty(T.free)));
     }
     if (d.tasks?.length) out.push(section(T.tasks, list(d.tasks.map((t) => taskRow(t, d.today)))));
+    if (d.photos) out.push(d.photos === 'again' ? photosAgain() : photosHome(d));
     return out;
   },
   ask: (d) => (d.assistant ? askView(d) : []),
   papers: (d) => papersView(d, load),
   paper: (d) => paperView(d, /^#\/paper\/(\d{1,10})$/.exec(location.hash)?.[1] || 0, load),
+  photos: (d) => (d.photos === true ? photosView(d) : d.photos ? [photosAgain()] : []),
   week(d) {
     if (!d.events) return [empty(d.events === null ? T.down : T.nothing)];
     const map = days(d);
@@ -97,7 +101,8 @@ const SCREENS = {
       part(T.late, isLate), part(T.soon, (e) => e.days >= 0 && e.days <= 7), part(T.later, (e) => e.days > 7), all.length ? null : empty(T.none)];
   },
   more(d) {
-    const out = [], b = d.budget;
+    const out = [], b = d.budget, box = d.box === undefined ? null : healthSection(d.box);
+    if (box && !d.box?.ok) out.push(box); // first when something is wrong
     if (b === null) out.push(section(T.budget, empty(T.down)));
     else if (b) {
       const bar = el('progress', { max: Math.max(b.received, b.spent, 1), value: b.spent, className: b.spent > b.received && b.received ? 'over' : '' });
@@ -107,6 +112,7 @@ const SCREENS = {
       if (b.over.length) out.push(section(T.over, list(b.over.map((c) => el('li', { className: 'late' }, el('div', { className: 'row' }, text('span', 'name', c.name), text('span', 'cost', `+${money(c.by, b.currency)}`)))))));
     }
     if (d.links.length) out.push(section(T.links, el('div', { className: 'apps' }, ...d.links.map((l) => open(d.papers && linkIcon(l.name) === 'paper' ? '#/papers' : l.url, 'app', el('span', { className: 'tile' }, icon(linkIcon(l.name))), text('span', '', l.name))))));
+    if (box && d.box?.ok) out.push(box);
     if (d.demo) return [...out, empty(T.demo)];
     if (d.push) out.push(pushSection(d.push, load));
     let armed = false;
@@ -129,8 +135,8 @@ function draw(moved) {
   const t = (tab() === 'ask' && !data.assistant) || (/^paper/.test(tab()) && !data.papers) ? 'home' : tab(), d = data, late = dues(d).filter(isLate).length;
   const paint = () => {
     main.className = `on-${t}`;
-    main.replaceChildren(el('header', {}, text('p', 'eyebrow', t === 'home' ? capital(day(d.today, { weekday: 'long' })) : 'Hearthold'), text('h1', '', t === 'home' ? day(d.today, { day: 'numeric', month: 'long' }) : T.tabs[t] || (t === 'ask' ? askTitle : papersTitle))), ...SCREENS[t](d).filter(Boolean));
-    const tabs = Object.keys(ICON).map((k) => { const a = el('a', { href: `#/${k}`, className: 'tab' }, el('span', { className: 'pill' }, icon(ICON[k]), k === 'due' && late ? text('i', 'badge', String(late)) : null), text('span', '', T.tabs[k])); if (k === t || (k === 'more' && /^paper/.test(t))) a.setAttribute('aria-current', 'page'); return a; });
+    main.replaceChildren(el('header', {}, text('p', 'eyebrow', t === 'home' ? capital(day(d.today, { weekday: 'long' })) : 'Hearthold'), text('h1', '', t === 'home' ? day(d.today, { day: 'numeric', month: 'long' }) : T.tabs[t] || ({ ask: askTitle, photos: photosTitle }[t] || papersTitle))), ...SCREENS[t](d).filter(Boolean));
+    const tabs = Object.keys(ICON).map((k) => { const a = el('a', { href: `#/${k}`, className: 'tab' }, el('span', { className: 'pill' }, icon(ICON[k]), k === 'due' && late ? text('i', 'badge', String(late)) : null), text('span', '', T.tabs[k])); if (k === t || (k === 'more' && /^p(aper|hotos)/.test(t))) a.setAttribute('aria-current', 'page'); return a; });
     if (d.deposit) { const add = button('add', () => sheet.showModal(), icon('add')); add.setAttribute('aria-label', T.add); tabs.splice(2, 0, add); }
     nav.replaceChildren(...tabs); nav.hidden = false; nav.setAttribute('aria-label', T.nav);
   };
@@ -149,7 +155,7 @@ function deposit(d) {
   document.body.append(sheet);
 }
 /** A page without tabs: the connection, or a box out of reach. */
-function alone(...kids) { data = null; forget(); forgetPapers(); sheet?.close(); nav.hidden = true; main.className = 'alone'; main.replaceChildren(el('img', { src: 'icon-180.png', alt: '', width: 72, height: 72 }), ...kids.filter(Boolean)); }
+function alone(...kids) { data = null; forget(); forgetPapers(); forgetPhotos(); sheet?.close(); nav.hidden = true; main.className = 'alone'; main.replaceChildren(el('img', { src: 'icon-180.png', alt: '', width: 72, height: 72 }), ...kids.filter(Boolean)); }
 const offline = () => alone(text('h1', '', T.away), text('p', 'soft', T.offline), button('primary', load, T.retry));
 function pair(message) {
   // After the #, the code of the link reaches no server and no log; it is used only when the button is pressed.

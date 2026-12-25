@@ -52,6 +52,16 @@ La clé éventuelle va dans `HEARTHOLD_LLM_KEY`. Le modèle doit savoir appeler 
 - Sous chaque réponse : les papiers montrés à l'IA. La conversation n'est gardée ni sur le téléphone ni sur la box ; le journal d'audit note les outils appelés, avec leurs mots de recherche.
 - Une IA peut se tromper : ouvrez le papier avant de payer ou de signer.
 
+## Les photos
+
+`"photos": true` montre celles d'Immich : « Il y a 3 ans » sur l'accueil, puis une page par mois, avec plein écran. La box le règle seule quand Immich est installé. Ailleurs, il faut `immich` dans la configuration et une clé Immich **à part**, avec les permissions `asset.read` et `asset.view`, dans `HEARTHOLD_IMMICH_VIEW_KEY`.
+
+- Seulement les téléphones reliés pour **tout le foyer**, jamais celui d'un seul membre. La commande qui relie un téléphone l'annonce ; un téléphone relié avant ne les voit pas tant qu'il n'est pas relié de nouveau.
+- Ce sont les photos du compte Immich de la clé, sans l'archive, la corbeille ni le dossier verrouillé.
+- L'IA n'y a aucun accès : elle garde sa propre clé, qui n'ouvre pas d'image.
+- Images réduites par Immich, jamais l'original ; ni lieu, ni nom de personne, ni nom de fichier. Une vidéo ne montre que son image.
+- Rien n'est gardé sur le téléphone : retiré, il ne voit plus rien.
+
 ## Être prévenu sur le téléphone (notifications)
 
 `"notifications": true` ajoute « Activer sur cet appareil » dans l'onglet Maison. Chaque téléphone choisit pour lui, et peut couper à tout moment :

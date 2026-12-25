@@ -7,6 +7,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 ### Ajouté
 
 - Les papiers dans l'écran du foyer (`home.papers`, éteint par défaut) : les derniers, une recherche, la première page et le fichier, sans ouvrir Paperless. Les papiers confidentiels, et ceux dont aucun texte n'a été lu, sont seulement comptés, et chaque membre ne voit que les siens.
+- Photos dans l'écran du foyer : « Il y a 3 ans » sur l'accueil, et une page par mois avec plein écran. Images réduites seulement, sans lieu, jamais montrées à l'IA, rien gardé sur le téléphone. Seulement pour les téléphones de tout le foyer : ceux déjà reliés doivent l'être de nouveau (`box devices add`), car on ne leur avait pas annoncé les photos.
+- « Ma box » dans l'onglet Maison de l'écran du foyer : tout va bien ou à regarder, puis la sauvegarde, les mises à jour, la place libre et les applications, sans mot technique. Seulement sur les téléphones reliés pour tout le foyer.
 
 ### Corrigé
 

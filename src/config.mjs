@@ -94,8 +94,9 @@ export function loadConfig({ file, demo = false, env = process.env } = {}) {
     if (!u) throw new Error(`notify.enabled needs ${ENV_PREFIX}NOTIFY_URL (the ntfy topic, Discord webhook or webhook URL)`);
     cfg.notify.url = checkNotifyUrl(u);
   }
-  cfg.home = parseHome(raw.home ?? (demo ? { enabled: true, budget: true, assistant: true } : {}));
+  cfg.home = parseHome(raw.home ?? (demo ? { enabled: true, budget: true, assistant: true, photos: true } : {}));
   cfg.home.state_dir = path.resolve(base, cfg.home.state_dir);
+  cfg.home.health_file = env[`${ENV_PREFIX}BOX_HEALTH`] || null; // set by the box, not a setting
   cfg.household = parseMembers(cfg.members, cfg.shared, cfg.members_unassigned);
 
   if (!demo) {
@@ -144,6 +145,8 @@ export function loadConfig({ file, demo = false, env = process.env } = {}) {
       if (!cfg.immich.api_key) throw new Error(`immich is configured but ${ENV_PREFIX}IMMICH_API_KEY is empty`);
       cfg.immich.inventory_key = secret('IMMICH_INVENTORY_KEY', env) || null; // for « dossier inventaire » alone, never given to the AI
       if (cfg.immich.inventory_key && cfg.immich.inventory_key === cfg.immich.api_key) throw new Error(`${ENV_PREFIX}IMMICH_INVENTORY_KEY: a key of its own is needed, not the one of ${ENV_PREFIX}IMMICH_API_KEY`);
+      cfg.immich.view_key = secret('IMMICH_VIEW_KEY', env) || null; // for the photos of the screen of the household alone, never given to the AI
+      if (cfg.immich.view_key && cfg.immich.view_key === cfg.immich.api_key) throw new Error(`${ENV_PREFIX}IMMICH_VIEW_KEY: a key of its own is needed, not the one of ${ENV_PREFIX}IMMICH_API_KEY`);
       cfg.immich.inventory_album ??= 'Inventaire';
       if (typeof cfg.immich.inventory_album !== 'string' || !cfg.immich.inventory_album.trim()) throw new Error('immich.inventory_album: the name of an album');
       cfg.immich.english_only ??= true;

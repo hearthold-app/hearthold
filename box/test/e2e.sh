@@ -180,6 +180,13 @@ done
 [[ "$seen" == *'"count":1,'* ]] || fail "Hearthold's key does not read the photos"
 code=$(curl -s "${CA[@]}" -o /dev/null -w '%{http_code}' -H "x-api-key: $IMKEY" -F assetData=@/tmp/e2e.png -F fileCreatedAt=2026-01-02T03:04:05.000Z -F fileModifiedAt=2026-01-02T03:04:05.000Z "$IM/assets")
 [ "$code" = 403 ] || fail "Hearthold's key can add photos ($code)"
+# The phones of the household have a key of their own: reduced images, never the original. The one of the AI opens none.
+PHOTO=$(curl -fsS "${CA[@]}" -H "x-api-key: $IMKEY" -H 'Content-Type: application/json' -d '{}' "$IM/search/metadata" | grep -oE '"id":"[0-9a-f-]{36}"' | head -n 1 | cut -d'"' -f4) || PHOTO=""
+opens() { curl -s "${CA[@]}" -o /dev/null -w '%{http_code}' -H "x-api-key: $(cat "$BOX/secrets/$1")" "$IM/assets/$PHOTO/$2"; }
+for _ in $(seq 30); do code=$(opens immich_view_key thumbnail); [ "$code" = 200 ] && break; sleep 1; done
+[ "$code" = 200 ] || fail "the key of the phones does not open a photo ($code)"
+[ "$(opens immich_view_key original)" = 403 ] || fail "the key of the phones opens the originals"
+[ "$(opens immich_api_key thumbnail)" = 403 ] || fail "the key of the AI opens the photos"
 PAGE=$(curl -fsS "${CA[@]}" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' "https://$IP:8444/mcp") || fail "the list of tools"
 grep -q 'find_photos\|search_photos' <<<"$PAGE" || fail "Hearthold has no photo tool"
 # The search model runs in « immich-ml »: Immich is told where it is, and reaches it (no search here: 2 GB to download).
@@ -241,6 +248,9 @@ docker stop "$(docker ps -q --filter label=com.docker.compose.project=hearthold-
 box check >"$OUT" 2>&1 && fail "box check does not see a stopped application"
 grep -q 'wallos does not work' "$OUT" || fail "box check: unexpected message"
 state > "$OUT"; grep -q '"wallos does not work' "$OUT" || fail "the home page does not tell about the stopped application"
+docker exec "$(docker ps -q --filter label=com.docker.compose.project=hearthold-box --filter label=com.docker.compose.service=hearthold)" cat /health/health.json > "$OUT" 2>&1 || true
+grep -q '"app-wallos"' "$OUT" || { cat "$OUT"; fail "the screen of the household does not learn about the stopped application"; }
+grep -q '"total_mb":[1-9]' "$OUT" || { cat "$OUT"; fail "the screen of the household does not know the free space"; }
 box alerts watch; [ "$(messages)" = 1 ] || fail "told at once, before it lasts"
 box alerts watch; box alerts watch
 [ "$(messages)" = 2 ] || fail "a problem that lasts: $(messages) messages instead of 2"

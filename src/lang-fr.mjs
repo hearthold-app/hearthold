@@ -23,6 +23,9 @@ export const FR = {
   'refused the read-only key': 'a refusé la clé en lecture seule',
   'immich: household account %s created': 'immich : compte du foyer %s créé',
   'immich: account and key already there': 'immich : le compte et la clé sont déjà là',
+  'immich: the box cannot sign in, so the phones will not show the photos. Make a key with the permissions asset.read and asset.view in Immich, put it in secrets/immich_view_key and run install.sh again':
+    'immich : la box ne peut pas se connecter, donc les téléphones ne montreront pas les photos. Dans Immich, créez une clé avec les permissions asset.read et asset.view, mettez-la dans secrets/immich_view_key, puis relancez install.sh',
+  'immich: read-only key for the photos on the phones created': 'immich : clé en lecture seule créée pour les photos sur les téléphones',
   'immich: WARNING: the box cannot sign in, so Hearthold will not read the photos. Make a key with the permission asset.read in Immich, put it in secrets/immich_api_key and run install.sh again':
     'immich : ATTENTION : la box ne peut pas se connecter, donc Hearthold ne lira pas les photos. Dans Immich, créez une clé avec la permission asset.read, mettez-la dans secrets/immich_api_key et relancez install.sh',
   'Immich: no key in its answer': 'Immich : pas de clé dans sa réponse',
@@ -114,6 +117,7 @@ export const FR = {
   '--member or --household, not both': '--member ou --household, pas les deux',
   'unknown member: %s': 'membre inconnu : %s',
   'whose phone? --member %s, or --household to show everything': 'le téléphone de qui ? --member %s, ou --household pour tout montrer',
+  ' It will also see the photos.': ' Il verra aussi les photos.',
   'This phone will see: what %s may see.': 'Ce téléphone verra : ce que %s peut voir.',
   'This phone will see: the papers and calendars of the WHOLE household, within the privacy rules.': 'Ce téléphone verra : les papiers et les agendas de TOUT le foyer, dans les limites des règles de confidentialité.',
   ' It may ADD papers to Paperless.': ' Il pourra AJOUTER des papiers dans Paperless.',

@@ -312,10 +312,14 @@ services:
       HEARTHOLD_PAPERLESS_DEPOSIT_TOKEN_FILE: /run/secrets/paperless_deposit
       HEARTHOLD_CALDAV_PASSWORD_FILE: /run/secrets/radicale_hearthold_password
       HEARTHOLD_IMMICH_API_KEY_FILE: /run/secrets/immich_api_key
+      HEARTHOLD_IMMICH_VIEW_KEY_FILE: /run/secrets/immich_view_key
       HEARTHOLD_LLM_KEY_FILE: /run/secrets/llm_key
-    secrets: [hearthold_token, paperless_chat_ro, paperless_deposit, radicale_hearthold_password, immich_api_key, llm_key]
+      HEARTHOLD_BOX_HEALTH: /health/health.json
+    secrets: [hearthold_token, paperless_chat_ro, paperless_deposit, radicale_hearthold_password, immich_api_key, immich_view_key, llm_key]
     volumes:
       - ./hearthold/config:/config:ro
+      # Written by « box check » on the machine: how the box is, for the screen of the household
+      - ./hearthold/health:/health:ro
       - ${DATA_DIR}/hearthold:/data
       # Read-only: Hearthold reads the budget files and the subscriptions database, never writes them
       - ${DATA_DIR}/actual:/actual:ro
@@ -351,5 +355,6 @@ secrets:
   radicale_hearthold_password: { file: ./secrets/radicale_hearthold_password }
   immich_db_password: { file: ./secrets/immich_db_password }
   immich_api_key: { file: ./secrets/immich_api_key }
+  immich_view_key: { file: ./secrets/immich_view_key }
   llm_key: { file: ./secrets/llm_key }                      # empty until « box ai on »
   vaultwarden_admin_token: { file: ./secrets/vaultwarden_admin_token }
