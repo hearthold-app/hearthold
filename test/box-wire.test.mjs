@@ -387,5 +387,8 @@ test('box-wire config: notifications are offered to a box made before them, a re
   const after = (home) => { fs.writeFileSync(c, JSON.stringify({ home })); mergeMissing({ configFile: c, extraFile: x }); return JSON.parse(fs.readFileSync(c, 'utf8')).home; };
   assert.deepEqual(after({ enabled: true, links: [] }), { enabled: true, links: [], notifications: true, timezone: 'Europe/Brussels' });
   assert.deepEqual(after({ enabled: true, links: [], notifications: false }), { enabled: true, links: [], notifications: false });
+  fs.writeFileSync(x, JSON.stringify({ home: { enabled: true, links: [], papers: true } }));
+  assert.deepEqual(after({ enabled: true, links: [] }), { enabled: true, links: [], papers: true }, 'the papers too');
+  assert.deepEqual(after({ enabled: true, links: [], papers: false }), { enabled: true, links: [], papers: false });
   fs.rmSync(d, { recursive: true, force: true });
 });

@@ -52,6 +52,19 @@ La clé éventuelle va dans `HEARTHOLD_LLM_KEY`. Le modèle doit savoir appeler 
 - Sous chaque réponse : les papiers montrés à l'IA. La conversation n'est gardée ni sur le téléphone ni sur la box ; le journal d'audit note les outils appelés, avec leurs mots de recherche.
 - Une IA peut se tromper : ouvrez le papier avant de payer ou de signer.
 
+## Lire ses papiers
+
+`"papers": true` ajoute la page « Papiers » : les derniers arrivés, une recherche, la première page et le fichier. La box le règle seule. Ailleurs, c'est éteint par défaut.
+
+- **Mêmes règles que pour l'IA** : un papier que vos [règles de confidentialité](confidentialite.md) gardent n'apparaît pas ici, la page dit seulement combien elle en cache. Pour le lire, ouvrez Paperless.
+- Un scan sans texte lisible et sans type reconnu, ou un texte trop long pour être jugé en entier, garde son titre mais n'ouvre pas son fichier.
+- Un membre ne voit que les papiers qui lui reviennent.
+- Le fichier passe par la box sans y être copié. S'il est ouvert ou enregistré sur le téléphone, il suit les réglages du téléphone.
+
+## Vie privée : ce que l'IA a vu
+
+Sur les téléphones de tout le foyer, la page « Vie privée » compte, sur 7 jours, les papiers montrés à une IA et ceux qui lui ont été cachés, dit où tourne l'IA de l'appli et liste les appareils reliés. Elle lit le journal d'audit (`audit.file`) : sans journal, elle le dit au lieu d'afficher zéro. Ni titre ni question n'y figurent.
+
 ## Les photos
 
 `"photos": true` montre celles d'Immich : « Il y a 3 ans » sur l'accueil, puis une page par mois, avec plein écran. La box le règle seule quand Immich est installé. Ailleurs, il faut `immich` dans la configuration et une clé Immich **à part**, avec les permissions `asset.read` et `asset.view`, dans `HEARTHOLD_IMMICH_VIEW_KEY`.

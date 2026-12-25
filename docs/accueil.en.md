@@ -45,6 +45,19 @@ The code works **once, for 5 minutes**; five wrong tries cancel it. To keep Hear
 - Nothing leaves from "Share" until you press "Send".
 - In Paperless, a paper added through the API belongs to the account that sends it, so the reading account does not see it. Create a Paperless workflow (trigger: consumption started) that removes this owner. **A paper without an owner is visible to every Paperless account that may view documents**, until you give it one.
 
+## Reading your papers
+
+`"papers": true` adds the "Papers" page: the latest ones, a search, the first page and the file. The box sets it by itself. Elsewhere it is off by default.
+
+- **Same rules as for the AI**: a paper your [privacy rules](confidentialite.en.md) keep back does not show here, the page only says how many it hides. To read it, open Paperless.
+- A scan with no readable text and no known type, or a text too long to be judged whole, keeps its title but does not open its file.
+- A member sees only the papers that are theirs.
+- The file goes through the box without being copied there. Opened or saved on the phone, it follows the settings of the phone.
+
+## Privacy: what the AI saw
+
+On the phones of the whole household, the "Privacy" page counts, over 7 days, the papers shown to an AI and those kept from it, says where the AI of the app runs and lists the connected devices. It reads the audit log (`audit.file`): without a log, it says so instead of showing zero. No title and no question appear there.
+
 ## Asking the house a question (assistant)
 
 `"assistant": true` adds a field, "Ask the house a question". It is off by default, and Hearthold imposes no model:
