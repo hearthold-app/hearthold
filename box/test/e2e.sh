@@ -459,10 +459,12 @@ bring() { moving -H 'Content-Type: application/octet-stream' -H 'X-File-Name: e2
 bring | grep -q 'not on this phone' || fail "moving in is open before anyone asked"
 box import on > "$OUT" 2>&1 || fail "box import on: $(cat "$OUT")"
 r=$(bring); ID=$(sed -n 's/.*"id":"\([^"]*\)".*/\1/p' <<< "$r"); [ -n "$ID" ] || fail "moving in: $r"
-moving -H 'Content-Type: application/json' -d "{\"id\":\"$ID\"}" "$HOME_URL/moving/add" > /dev/null
-for _ in $(seq 30); do r=$(moving "$HOME_URL/moving"); case "$r" in *'"state":"done"'*) break ;; esac; sleep 1; done
+moved() { for _ in $(seq 30); do r=$(moving "$HOME_URL/moving"); case "$r" in *"\"state\":\"$1\""*) break ;; esac; sleep 1; done; }
+moved "done"
 case "$r" in *'"state":"done"'*'"missing":0'*) ;; *) fail "moving in, the end: $r" ;; esac
 bring | grep -q '"fresh":0' || fail "moving in: the same file would arrive twice"
+moving -H 'Content-Type: application/json' -d "{\"id\":\"$ID\"}" "$HOME_URL/moving/undo" > /dev/null; moved undone
+case "$r" in *'"removed":1,"kept":0'*) ;; *) fail "moving in, undone: $r" ;; esac
 box import off > "$OUT" 2>&1 || fail "box import off: $(cat "$OUT")"
 bring | grep -q 'not on this phone' || fail "moving in is still open after « off »"
 box devices </dev/null | awk '{print $1}' | while read -r d; do box devices remove "$d" </dev/null >/dev/null || true; done

@@ -137,7 +137,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
   const deposit = home.deposit && depositTo ? createDeposit({ ...depositTo, audit: audit.forClient('home'), log, fetchImpl }) : null;
   const assistant = home.assistant && (llm || demo) ? createAssistant({ llm: demo ? new FakeChat() : llm, url: demo ? null : llmUrl, atHome: llmAtHome, policy, stateDir: demo ? null : home.state_dir, tokensPerDay: home.assistant_tokens_per_day, log }) : null;
   const push = home.notifications && !demo ? createPush({ stateDir: home.state_dir, devices, principals, policy, at: home.notifications_at, timezone: home.timezone, audit: audit.forClient('home'), log, fetchImpl }) : null;
-  const moving = home.moving && moveTo && !demo ? createMoving({ subjects: moveTo, audit: audit.forClient('home'), log }) : null;
+  const moving = home.moving && moveTo && !demo ? createMoving({ subjects: moveTo, stateDir: home.state_dir, audit: audit.forClient('home'), log }) : null;
   const photos = home.photos && (album || demo) ? createPhotos({ source: demo ? new DemoAlbum() : album, audit: audit.forClient('home'), log }) : null;
   if (deposit) { // « Share » of Android offers Hearthold only where papers can be added
     const m = files['manifest.webmanifest'];
@@ -225,7 +225,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
 
     // Shared before the service worker was ready: nothing is taken, the page opens.
     if (name === 'share') { req.resume(); return send(303, '', { Location: '/home/' }); }
-    const adding = (name === 'deposit' || name === 'moving') && req.method === 'POST', act = /^moving\/(add|drop)$/.exec(name)?.[1];
+    const adding = (name === 'deposit' || name === 'moving') && req.method === 'POST', act = /^moving\/(resume|undo|drop)$/.exec(name)?.[1];
     if (name === 'pair' || name === 'leave' || name === 'ask' || name === 'push' || adding || act) {
       if (req.method !== 'POST') return send(405, { error: 'POST only' }, { Allow: 'POST' }); // opening a link never uses the code
       let origin = null;

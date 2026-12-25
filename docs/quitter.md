@@ -28,7 +28,7 @@ Plusieurs fichiers à la fois : `sudo box import agendas.zip contacts.vcf`.
 
 La commande **montre d'abord** ce qu'elle a trouvé, par agenda, avec les dates et ce qu'elle laisse de côté. Elle demande, ajoute, puis **recompte sur la box** et nomme ce qui n'est pas arrivé.
 
-**Depuis un téléphone ou un ordinateur du foyer**, sans copier de fichier sur la box : `sudo box import on`, puis, dans l'écran du foyer, onglet Maison → **Emménager**. La page dit quoi demander et où, envoie le fichier, montre ce qu'il contient, ajoute, puis dit ce qui n'est pas arrivé. Quand c'est fini : `sudo box import off`.
+**Depuis un téléphone ou un ordinateur du foyer**, sans copier de fichier sur la box : `sudo box import on`, puis, dans l'écran du foyer, onglet Maison → **Emménager**. La page dit quoi demander et où. Vous choisissez le fichier, la box range tout toute seule, puis dit ce qui n'est pas arrivé. Pendant un mois, « Annuler » retire d'un coup ce qu'un fichier a apporté, sauf ce que quelqu'un a modifié depuis. Quand c'est fini : `sudo box import off`.
 
 - Éteint par défaut. Seuls les appareils reliés pour tout le foyer le voient, pas ceux d'un membre.
 - 60 Mo au plus, un seul emménagement à la fois. Le fichier reste en mémoire le temps de l'ajout (30 minutes au plus sans rien faire), jamais sur le disque.

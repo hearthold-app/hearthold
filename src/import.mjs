@@ -143,19 +143,19 @@ export function readExport(buf, name, limits = LIMITS) {
 const places = (x) => [...x.calendars.map((c) => ({ path: `import-${sha(c.name).slice(0, 16)}`, name: c.name, kind: 'calendar', items: c.items })), { path: 'import-contacts', name: 'Contacts', kind: 'contacts', items: x.contacts }];
 
 const xml = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-function radicale({ url, user, password, fetchImpl, home = `${url.replace(/\/+$/, '')}/${encodeURIComponent(user)}/` }) {
+function radicale({ url, user, password, fetchImpl, added = () => {}, home = `${url.replace(/\/+$/, '')}/${encodeURIComponent(user)}/` }) {
   const headers = { Authorization: 'Basic ' + Buffer.from(`${user}:${password}`).toString('base64') };
   const ask = async (method, where, body = undefined, type = 'text/plain', more = {}) => {
     try { return await fetchImpl(home + where, { method, body, redirect: 'error', signal: AbortSignal.timeout(60000), headers: { ...headers, 'Content-Type': type, ...more } }); }
     catch { throw new Error(tr('Radicale does not answer. What arrived stays: the same command goes on from there')); }
   };
   return {
-    /** The names of what is there; null: no such place yet. */
+    /** What is there, by name, each with its version (it changes when somebody edits it); null: no such place yet. */
     async list(p) {
       const r = await ask('PROPFIND', `${p}/`, '<?xml version="1.0"?><D:propfind xmlns:D="DAV:"><D:prop><D:getetag/></D:prop></D:propfind>', 'application/xml', { Depth: '1' });
       if (r.status === 404) return null;
       if (r.status !== 207) throw new Error(tr('Radicale refused the household account (HTTP %s)', r.status));
-      return new Set([...(await r.text()).matchAll(/<(?:\w+:)?href>([^<]+)<\/(?:\w+:)?href>/g)].map((m) => m[1].split('/').at(-1)).filter(Boolean));
+      return new Map((await r.text()).split(/<(?:\w+:)?href>/).slice(1).map((x) => [x.slice(0, x.indexOf('<')).split('/').at(-1), /<(?:\w+:)?getetag>([^<]+)</.exec(x)?.[1].replaceAll('&quot;', '"') ?? null]).filter(([n]) => n));
     },
     async create({ path: p, name, kind, items }) {
       const kinds = [...new Set(['VEVENT', 'VTODO', ...items.map((i) => i.kind)])].map((k) => `<C:comp name="${k}"/>`).join('');
@@ -168,6 +168,7 @@ function radicale({ url, user, password, fetchImpl, home = `${url.replace(/\/+$/
     async add(p, i) {
       const r = await ask('PUT', `${p}/${i.href}`, i.data, i.kind === 'VCARD' ? 'text/vcard; charset=utf-8' : 'text/calendar; charset=utf-8', { 'If-None-Match': '*' });
       if (r.status === 401 || r.status === 403 || r.status >= 500) throw new Error(tr('Radicale refused to write (HTTP %s). What arrived stays', r.status));
+      if (r.status === 201) added({ path: p, href: i.href, etag: r.headers?.get('etag') });
       return r.status === 201 ? 'added' : r.status === 412 || r.status === 409 ? 'there' : null;
     },
     /** Read as Hearthold and the phones do, repetitions unfolded: Radicale takes some events that then make the whole calendar unreadable. */
@@ -183,14 +184,39 @@ function radicale({ url, user, password, fetchImpl, home = `${url.replace(/\/+$/
       const r = await ask('DELETE', `${p}/${i.href}`);
       return r.status === 200 || r.status === 204;
     },
+    /** Taken back later, when asked: only the very version that was added. Edited since on a phone, it stays. */
+    async undo({ path: p, href, etag }) {
+      const r = await ask('DELETE', `${p}/${href}`, undefined, 'text/plain', { 'If-Match': etag });
+      if (![200, 204, 404, 409, 412].includes(r.status)) throw new Error(tr('Radicale refused to write (HTTP %s). What arrived stays', r.status));
+      return r.status === 200 || r.status === 204;
+    },
+    async close(p) { await ask('DELETE', `${p}/`); },
   };
 }
 
+/** Takes back what one import added, `items`: [{ path, href, etag }]. { removed, kept }: kept, somebody edited them since. A calendar left empty goes too. */
+export async function undoExport({ items, url, home, user, password, fetchImpl = fetch, progress = () => {} }) {
+  const target = radicale({ url, home, user, password, fetchImpl }), out = { removed: 0, kept: 0 };
+  let done = 0;
+  for (const p of new Set(items.map((i) => i.path))) {
+    if (!/^import-[a-z0-9]+$/.test(p)) continue; // never a calendar made by the household
+    const there = await target.list(p), queue = items.filter((i) => i.path === p);
+    await Promise.all(Array.from({ length: 4 }, async () => {
+      for (let i; (i = queue.shift());) {
+        if (there?.has(i.href)) { if (i.etag && there.get(i.href) === i.etag && (await target.undo(i))) out.removed++; else out.kept++; }
+        progress({ done: ++done, of: items.length });
+      }
+    }));
+    if (there && (await target.list(p))?.size === 0) await target.close(p);
+  }
+  return out;
+}
+
 /** `home`: the folder of the household, when `user` is not the one it is named after. For a command or a screen: figures only, no words. Errors: ImportError (the file), or Error already in words (Radicale). */
-export async function importExport({ buf, name, go, url, home, user, password, fetchImpl = fetch, limits, progress }) {
+export async function importExport({ buf, name, go, url, home, user, password, fetchImpl = fetch, limits, progress, added }) {
   const x = readExport(buf, name, limits), parts = places(x);
   if (!parts.some((p) => p.items.length)) return { total: 0, fresh: 0, missing: 0, parts: [], notes: x.notes };
-  return { ...(await runImport({ parts, target: radicale({ url, home, user, password, fetchImpl }), go, progress })), notes: x.notes };
+  return { ...(await runImport({ parts, target: radicale({ url, home, user, password, fetchImpl, added }), go, progress })), notes: x.notes };
 }
 
 const NOTES = {

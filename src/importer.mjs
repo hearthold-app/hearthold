@@ -1,7 +1,7 @@
 // The heart of every import (calendars and contacts first, other subjects later), for a command as for a screen.
 // It knows nothing of the subject nor of the words shown: it takes parts, a target, and gives figures.
 //   part   { path, name, kind, items: [{ href, title, date }] }; href: always the same for the same thing, this is what prevents duplicates
-//   target { list(path) → Set of href or null, create(part), add(path, item) → 'added' | 'there' | null,
+//   target { list(path) → Set or Map of href, or null, create(part), add(path, item) → 'added' | 'there' | null,
 //            readable?(path, item?) → boolean, takeBack?(path, item) }
 // It only adds. What was there before is never written nor deleted. Cut on the way, the same call goes on from there.
 import path from 'node:path';
@@ -58,10 +58,13 @@ export async function runImport({ parts, target, go = false, progress = () => {}
     if (!go) continue;
     if (!before) await target.create(p);
     const queue = [...wanted], added = [];
-    let done = 0;
+    let done = 0, failed = null;
     await Promise.all(Array.from({ length: 4 }, async () => {
-      for (let i; (i = queue.shift());) { if ((await target.add(p.path, i)) === 'added') added.push(i); progress({ part: p.name, done: ++done, of: wanted.length }); }
+      for (let i; !failed && (i = queue.shift());) {
+        try { if ((await target.add(p.path, i)) === 'added') added.push(i); progress({ part: p.name, done: ++done, of: wanted.length }); } catch (e) { failed ||= e; }
+      }
     }));
+    if (failed) throw failed; // once those on their way have arrived: what was added is then known, and can be undone
     r.unreadable = target.readable ? !(await target.readable(p.path)) : false;
     if (r.unreadable) { // one of those just added spoils the whole: only that one goes, and only if this call added it
       for (const i of added) if (!(await target.readable(p.path, i))) await target.takeBack(p.path, i);
