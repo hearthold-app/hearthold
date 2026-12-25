@@ -7,6 +7,7 @@ const T = fr ? {
   tabs: { home: 'Accueil', week: 'Agenda', due: 'Échéances', more: 'Maison' }, nav: 'Écrans', add: 'Ajouter un papier', today: "Aujourd'hui", tomorrow: 'Demain',
   next: 'Prochaine échéance', inDays: (n) => ['jour', 'jours'][+(n > 1)], calm: 'Rien à l\'horizon', calmWhy: 'Aucune échéance dans les 30 jours.', month: 'Les 30 jours à venir', lateN: (n) => `${n} en retard`, see: 'Voir',
   free: 'Rien de prévu aujourd\'hui.', nothing: 'Rien de prévu ces 7 prochains jours.', tasks: 'À faire', late: 'En retard', soon: 'Dans les 7 jours', later: 'Plus tard', none: 'Aucune échéance dans les 30 jours.', pay: 'À payer d\'ici 30 jours', payments: (n) => `${n} paiement${n > 1 ? 's' : ''} d'abonnement`,
+  when: (n, d) => (n < -1 ? `En retard de ${-n} jours` : n === -1 ? 'En retard d\'un jour' : n === 0 ? 'Aujourd\'hui' : n === 1 ? 'Demain' : n <= 7 ? `Dans ${n} jours` : `Le ${day(d, { day: 'numeric', month: 'long' })}`), others: (n) => (n > 1 ? `Et ${n} autres` : 'Et une autre'), boxIll: 'La box a besoin d\'un coup d\'œil',
   secret: 'Papier confidentiel', busy: 'Occupé', all: 'Journée', end: 'Fin d\'abonnement', payment: 'Abonnement', budget: 'Budget du mois', spent: 'dépensés', received: (m) => `sur ${m} reçus`, over: 'Budgets dépassés', asof: 'Chiffres au', links: 'Applications', device: 'Cet appareil',
   down: 'Indisponible pour le moment.', away: 'La box est injoignable', offline: 'Êtes-vous sur le Wi-Fi de la maison ?', retry: 'Réessayer',
   pair: 'Bienvenue à la maison', how: 'Tapez le code affiché par la box pour relier cet appareil.', keep: 'Pour garder Hearthold comme une appli, ajoutez d\'abord cette page à votre écran d\'accueil (menu du navigateur), puis ouvrez-la.', code: 'Code', go: 'Relier cet appareil', other: 'Scanner le QR code d\'une box',
@@ -15,6 +16,7 @@ const T = fr ? {
   tabs: { home: 'Home', week: 'Calendar', due: 'Deadlines', more: 'House' }, nav: 'Screens', add: 'Add a paper', today: 'Today', tomorrow: 'Tomorrow',
   next: 'Next deadline', inDays: (n) => ['day', 'days'][+(n > 1)], calm: 'Nothing ahead', calmWhy: 'No deadline in the next 30 days.', month: 'The next 30 days', lateN: (n) => `${n} late`, see: 'See',
   free: 'Nothing planned today.', nothing: 'Nothing planned in the next 7 days.', tasks: 'To do', late: 'Late', soon: 'Within 7 days', later: 'Later', none: 'No deadline in the next 30 days.', pay: 'To pay within 30 days', payments: (n) => `${n} subscription payment${n > 1 ? 's' : ''}`,
+  when: (n, d) => (n < -1 ? `${-n} days late` : n === -1 ? 'One day late' : n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n <= 7 ? `In ${n} days` : `On ${day(d, { day: 'numeric', month: 'long' })}`), others: (n) => `And ${n} more`, boxIll: 'The box needs a look',
   secret: 'Confidential paper', busy: 'Busy', all: 'All day', end: 'Subscription ends', payment: 'Subscription', budget: 'Budget this month', spent: 'spent', received: (m) => `of ${m} received`, over: 'Budgets exceeded', asof: 'Figures as of', links: 'Applications', device: 'This device',
   down: 'Not available for now.', away: 'The box cannot be reached', offline: 'Are you on the home Wi-Fi?', retry: 'Try again',
   pair: 'Welcome home', how: 'Type the code shown by the box to connect this device.', keep: 'To keep Hearthold as an app, first add this page to your home screen (browser menu), then open it.', code: 'Code', go: 'Connect this device', other: 'Scan the QR code of a box',
@@ -23,6 +25,7 @@ const T = fr ? {
 const { askBar, askView, forget, title: askTitle } = await import('./ask.mjs');
 const { pushSection } = await import('./push.mjs');
 const { papersView, paperView, forget: forgetPapers, title: papersTitle } = await import('./papers.mjs');
+const { house } = await import('./house.mjs');
 const { healthSection } = await import('./health.mjs');
 const { forget: forgetPhotos, photosAgain, photosHome, photosView, title: photosTitle } = await import('./photos.mjs');
 const { depositSection, dropShared } = await import('./deposit.mjs'); // after the language is known
@@ -30,7 +33,7 @@ const main = document.getElementById('main'), nav = document.getElementById('nav
 const post = (name, body = {}) => fetch(name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const button = (className, onclick, ...kids) => { const b = el('button', { type: 'button', className }, ...kids); b.addEventListener('click', onclick); return b; };
 const web = (href) => /^https?:\/\//.test(href || '');
-const open = (href, className, ...kids) => (/^#\/paper/.test(href || '') ? el('a', { href, className }, ...kids) : web(href) ? el('a', { href, className, target: '_blank', rel: 'noopener noreferrer' }, ...kids) : el('div', { className }, ...kids));
+const open = (href, className, ...kids) => (/^#\//.test(href || '') ? el('a', { href, className }, ...kids) : web(href) ? el('a', { href, className, target: '_blank', rel: 'noopener noreferrer' }, ...kids) : el('div', { className }, ...kids));
 const section = (title, ...kids) => el('section', {}, title ? text('h2', '', title) : null, ...kids);
 const empty = (t) => el('p', { className: 'empty' }, t);
 let data = null, sheet = null;
@@ -51,6 +54,9 @@ function dueRow(e) {
 const eventRow = (e, k) => el('li', { className: e.busy ? 'busy' : '' }, el('div', { className: 'row' }, text('span', 'time', e.time && e.date === k ? e.time : T.all), text('span', 'name', e.busy ? T.busy : e.title)));
 const taskRow = (t, today) => el('li', { className: t.overdue ? 'late' : '' }, el('div', { className: 'row' }, text('span', 'dot', ''), text('span', 'name', t.busy ? T.busy : t.title), t.overdue ? text('span', 'tag', T.late) : t.due ? text('span', 'cost', t.due.slice(0, 10) === today ? T.today : day(t.due, { day: 'numeric', month: 'short' })) : null));
 const list = (rows) => el('ul', { className: 'list' }, ...rows);
+/** One thing to see on the first screen: its picture, its name, when. */
+const thing = (face, name, why, href, late) => open(href, `thing${late ? ' late' : ''}`, el('span', { className: `face ${face}` }, icon(face)), el('span', { className: 'what' }, text('span', 'name', name), why ? text('span', 'why', why) : null), href ? icon('go') : null);
+const vehicle = (e) => e.title !== null && /contr[oô]le technique|voiture|auto(mobile)?\b|\bcar\b|vehicle/i.test(e.name);
 const dayName = (k, today) => (k === today ? T.today : k === plus(today, 1) ? T.tomorrow : capital(day(k, { weekday: 'long', day: 'numeric', month: 'long' })));
 
 /** The 30 days ahead, one bar a day, taller when several things fall together. The list says the same in words. */
@@ -64,22 +70,18 @@ function ribbon(d, all) {
 // ---------------------------------------------------------------- the four screens
 const SCREENS = {
   home(d) {
-    const out = d.assistant ? [askBar()] : [], all = dues(d), late = all.filter(isLate), next = all.find((e) => !isLate(e));
-    if (d.deadlines === null) out.push(section(T.next, empty(T.down)));
-    else if (d.deadlines) {
-      const big = next && (next.days <= 1 ? text('span', 'word', next.days ? T.tomorrow : T.today) : el('span', { className: 'count' }, text('b', '', String(next.days)), text('span', '', T.inDays(next.days))));
-      out.push(el('section', { className: 'hero' }, text('h2', '', next ? T.next : T.calm),
-        next ? el('div', { className: 'lead' }, big, el('div', { className: 'what' }, text('p', 'name', next.name), text('p', 'why', [next.why, cost(next)].filter(Boolean).join(' · ') || day(next.date, { day: 'numeric', month: 'long' })))) : text('p', 'why', T.calmWhy),
-        next ? ribbon(d, all) : null));
-    }
-    if (late.length) out.push(el('a', { href: '#/due', className: 'alert' }, text('b', '', T.lateN(late.length)), text('span', 'name', late[0].name), icon('go')));
-    if (d.events !== undefined) {
-      const now = d.events && days(d).get(d.today);
-      out.push(section(T.today, !d.events ? empty(T.down) : now ? list(now.map((e) => eventRow(e, d.today))) : empty(T.free)));
-    }
-    if (d.tasks?.length) out.push(section(T.tasks, list(d.tasks.map((t) => taskRow(t, d.today)))));
-    if (d.photos) out.push(d.photos === 'again' ? photosAgain() : photosHome(d));
-    return out;
+    const all = dues(d), near = all.filter((e) => e.days <= 7), paper = (e) => e.kind !== 'payment' && e.kind !== 'end', now = (d.events && days(d).get(d.today)) || [], tasks = (d.tasks || []).filter((t) => t.overdue || (t.due && t.due.slice(0, 10) <= d.today));
+    const things = [...near.filter(paper).map((e) => [e.days, thing(vehicle(e) ? 'car' : e.title === null ? 'lock' : 'paper', e.name, [T.when(e.days, e.date), e.why].filter(Boolean).join(' · '), e.paper ? `#/paper/${e.paper}` : e.link || '#/due', isLate(e))]),
+      ...tasks.map((t) => [t.overdue ? -1 : 0, thing('check', t.busy ? T.busy : t.title, t.overdue ? T.late : T.today, '#/week', t.overdue)])].sort(([a], [b]) => a - b).map(([, x]) => x);
+    const next = all.find((e) => e.days > 7 || !paper(e)), pays = near.filter((e) => !paper(e));
+    const scene = house({ waiting: things.length + (d.box && !d.box.ok ? 1 : 0), unknown: d.deadlines === null || d.events === null, letters: near.some(paper), events: now.length, soon: near.length, car: near.some(vehicle), ill: d.box && !d.box.ok },
+      { attic: d.photos ? '#/photos' : '', kitchen: '#/week', study: '#/due', car: '#/due', door: d.assistant ? '#/ask' : '#/more', post: d.papers ? '#/papers' : '#/due' });
+    const under = el('div', { className: 'under' }, d.box && !d.box.ok ? thing('due', T.boxIll, T.see, '#/more', true) : null, ...things.slice(0, 4), things.length > 4 ? el('a', { href: '#/due', className: 'more' }, T.others(things.length - 4)) : null,
+      ...now.slice(0, 3).map((e) => thing('calendar', e.busy ? T.busy : e.title, [T.today, e.time && e.date === d.today ? e.time : ''].filter(Boolean).join(' · '), '#/week')),
+      ...pays.slice(0, 2).map((e) => thing('wallet', e.name, [T.when(e.days, e.date), cost(e)].filter(Boolean).join(' · '), '#/due')),
+      !things.length && !pays.length && next ? thing(paper(next) ? 'paper' : 'wallet', next.name, [T.when(next.days, next.date), cost(next)].filter(Boolean).join(' · '), next.paper ? `#/paper/${next.paper}` : '#/due') : null,
+      d.deadlines === null || d.events === null ? empty(T.down) : null, d.photos === true ? photosHome(d) : null, d.assistant ? askBar() : null);
+    return [scene, under];
   },
   ask: (d) => (d.assistant ? askView(d) : []),
   papers: (d) => papersView(d, load),
@@ -90,14 +92,17 @@ const SCREENS = {
     const map = days(d);
     const strip = el('div', { className: 'strip7' }, ...Array.from({ length: 7 }, (_, i) => { const k = plus(d.today, i); return el('div', { className: `${i ? '' : 'now '}${map.has(k) ? 'has' : ''}` }, text('span', '', day(k, { weekday: 'narrow' })), text('b', '', String(+k.slice(8)))); }));
     strip.setAttribute('aria-hidden', 'true');
-    return [strip, ...(map.size ? [...map].sort(([a], [b]) => a.localeCompare(b)).map(([k, l]) => section(dayName(k, d.today), list(l.map((e) => eventRow(e, k))))) : [empty(T.nothing)])];
+    const tasks = d.tasks?.length ? section(T.tasks, list(d.tasks.map((t) => taskRow(t, d.today)))) : null;
+    return [strip, ...(map.size ? [...map].sort(([a], [b]) => a.localeCompare(b)).map(([k, l]) => section(dayName(k, d.today), list(l.map((e) => eventRow(e, k))))) : [empty(T.nothing)]), tasks];
   },
   due(d) {
     if (!d.deadlines) return [empty(d.deadlines === null ? T.down : T.none)];
+    const next = dues(d).find((e) => !isLate(e)), big = next && (next.days <= 1 ? text('span', 'word', next.days ? T.tomorrow : T.today) : el('span', { className: 'count' }, text('b', '', String(next.days)), text('span', '', T.inDays(next.days))));
     const all = dues(d), paid = all.filter((e) => e.kind === 'payment' && e.amount > 0 && e.days <= 30), sums = new Map();
     for (const e of paid) sums.set(e.currency, (sums.get(e.currency) || 0) + e.amount);
     const part = (title, f) => { const l = all.filter(f); return l.length ? section(title, list(l.map(dueRow))) : null; };
-    return [paid.length ? el('section', { className: 'total' }, text('h2', '', T.pay), text('p', 'sum', [...sums].map(([c, n]) => money(n, c, 2)).join(' + ')), text('p', 'why', T.payments(paid.length))) : null,
+    const hero = next && el('section', { className: 'hero' }, text('h2', '', T.next), el('div', { className: 'lead' }, big, el('div', { className: 'what' }, text('p', 'name', next.name), text('p', 'why', [next.why, cost(next)].filter(Boolean).join(' · ') || day(next.date, { day: 'numeric', month: 'long' })))), ribbon(d, all));
+    return [hero, paid.length ? el('section', { className: 'total' }, text('h2', '', T.pay), text('p', 'sum', [...sums].map(([c, n]) => money(n, c, 2)).join(' + ')), text('p', 'why', T.payments(paid.length))) : null,
       part(T.late, isLate), part(T.soon, (e) => e.days >= 0 && e.days <= 7), part(T.later, (e) => e.days > 7), all.length ? null : empty(T.none)];
   },
   more(d) {
@@ -135,7 +140,7 @@ function draw(moved) {
   const t = (tab() === 'ask' && !data.assistant) || (/^paper/.test(tab()) && !data.papers) ? 'home' : tab(), d = data, late = dues(d).filter(isLate).length;
   const paint = () => {
     main.className = `on-${t}`;
-    main.replaceChildren(el('header', {}, text('p', 'eyebrow', t === 'home' ? capital(day(d.today, { weekday: 'long' })) : 'Hearthold'), text('h1', '', t === 'home' ? day(d.today, { day: 'numeric', month: 'long' }) : T.tabs[t] || ({ ask: askTitle, photos: photosTitle }[t] || papersTitle))), ...SCREENS[t](d).filter(Boolean));
+    main.replaceChildren(...(t === 'home' ? [] : [el('header', {}, text('p', 'eyebrow', 'Hearthold'), text('h1', '', T.tabs[t] || ({ ask: askTitle, photos: photosTitle }[t] || papersTitle)))]), ...SCREENS[t](d).filter(Boolean));
     const tabs = Object.keys(ICON).map((k) => { const a = el('a', { href: `#/${k}`, className: 'tab' }, el('span', { className: 'pill' }, icon(ICON[k]), k === 'due' && late ? text('i', 'badge', String(late)) : null), text('span', '', T.tabs[k])); if (k === t || (k === 'more' && /^p(aper|hotos)/.test(t))) a.setAttribute('aria-current', 'page'); return a; });
     if (d.deposit) { const add = button('add', () => sheet.showModal(), icon('add')); add.setAttribute('aria-label', T.add); tabs.splice(2, 0, add); }
     nav.replaceChildren(...tabs); nav.hidden = false; nav.setAttribute('aria-label', T.nav);
