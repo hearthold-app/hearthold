@@ -15,6 +15,12 @@ import java.net.URLEncoder
 import kotlin.concurrent.thread
 import org.json.JSONObject
 
+/** Is this content the one of our own application? Android reads « content://0@name » as « name », for the user 0. No name: refused too. */
+internal fun isOwn(authority: String?, us: String): Boolean {
+    val name = authority?.substringAfterLast('@').orEmpty()
+    return name.isEmpty() || name == us || name.startsWith("$us.")
+}
+
 /** « Share » of Android → Paperless, with the right of this phone. Nothing is sent before a tap on « Send ». */
 class ShareActivity : Activity() {
     private lateinit var frame: FrameLayout
@@ -40,7 +46,7 @@ class ShareActivity : Activity() {
         } else listOf(
             if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
             else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM))
-        return given.filterNotNull().filter { it.scheme == "content" && it.authority?.startsWith(packageName) != true }.take(20)
+        return given.filterNotNull().filter { it.scheme == "content" && !isOwn(it.authority, packageName) }.take(20)
     }
 
     private fun name(u: Uri): String = try {
