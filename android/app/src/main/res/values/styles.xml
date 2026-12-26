@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="brand">#1D5A53</color>
-    <color name="page">#EEF3F1</color> <!-- the one of the page (src/home/style.css): it goes on under the system bars -->
+    <color name="brand">#B2401F</color>
+    <color name="page">#FFF6EF</color> <!-- the one of the page (src/home/style.css): it goes on under the system bars -->
     <color name="icon">#1D5A53</color>
     <bool name="light">true</bool>
     <style name="App" parent="@android:style/Theme.DeviceDefault.DayNight">
