@@ -157,6 +157,10 @@ export function readExport(buf, name, limits = LIMITS) {
     } else if (what === 'VCARD') { const c = readContacts(content); keep(contacts, c.items); n.broken += c.broken; }
     else notes.push({ code: content.trim() ? 'not-an-export' : 'empty-file', value: clean(f.name, 100) });
   }
+  for (const code of ['damaged-file', 'not-an-export', 'empty-file']) { // an archive can hold thousands of them: a few by name, the others counted
+    const l = notes.filter((x) => x.code === code), rest = l.slice(20);
+    if (rest.length) { const out = new Set(rest); notes.splice(0, notes.length, ...notes.filter((x) => !out.has(x)), { code, value: `+ ${rest.length}` }); }
+  }
   const all = { ...n, 'photo-links': [...contacts.values()].filter((i) => i.link).length };
   for (const [code, value] of Object.entries(all)) if (value) notes.push({ code, value });
   return { calendars: [...calendars].map(([title, m]) => ({ name: title, items: [...m.values()] })), contacts: [...contacts.values()], notes };

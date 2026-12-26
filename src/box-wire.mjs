@@ -56,8 +56,8 @@ export async function wirePaperless({ url, adminTokenFile, lang, reader = 'chat-
   await waitFor(api + '/', { fetchImpl, ...wait });
   const token = readSecret(adminTokenFile, 'Paperless administrator token');
   const h = { Authorization: 'Token ' + token, Accept: 'application/json', 'Content-Type': 'application/json' };
-  const list = async (p) => { const r = await fetchImpl(api + p, { headers: h }); if (!r.ok) throw new Error(tr('Paperless HTTP %s on %s', r.status, p)); return (await r.json()).results; };
-  const create = async (p, body) => { const r = await fetchImpl(api + p, { method: 'POST', headers: h, body: JSON.stringify(body) }); if (!r.ok) throw new Error(tr('Paperless HTTP %s creating %s: %s', r.status, body.name, (await r.text()).slice(0, 300))); };
+  const list = async (p) => { const r = await fetchImpl(api + p, { redirect: 'error', headers: h }); if (!r.ok) throw new Error(tr('Paperless HTTP %s on %s', r.status, p)); return (await r.json()).results; };
+  const create = async (p, body) => { const r = await fetchImpl(api + p, { redirect: 'error', method: 'POST', headers: h, body: JSON.stringify(body) }); if (!r.ok) throw new Error(tr('Paperless HTTP %s creating %s: %s', r.status, body.name, (await r.text()).slice(0, 300))); };
   const seed = seedFor(lang);
   const types = new Set((await list('/document_types/?page_size=1000')).map((x) => x.name));
   let created = 0;
@@ -96,12 +96,12 @@ export async function wireRadicale({ url, user, passwordFile, lang, fetchImpl = 
   await waitFor(base + '/.web/', { fetchImpl, ...wait });
   const auth = 'Basic ' + Buffer.from(`${user}:${readSecret(passwordFile, 'Radicale password')}`).toString('base64');
   const home = `${base}/${encodeURIComponent(user)}/`;
-  const r = await fetchImpl(home, { method: 'PROPFIND', headers: { Authorization: auth, Depth: '1', 'Content-Type': 'application/xml' },
+  const r = await fetchImpl(home, { redirect: 'error', method: 'PROPFIND', headers: { Authorization: auth, Depth: '1', 'Content-Type': 'application/xml' },
     body: '<?xml version="1.0"?><D:propfind xmlns:D="DAV:"><D:prop><D:resourcetype/></D:prop></D:propfind>' });
   if (r.status !== 207) throw new Error(tr('Radicale refused the household account (HTTP %s)', r.status));
   if (/<[^>]*:?calendar\s*\/>/i.test(await r.text())) { log(tr('radicale: calendar already there')); return { created: 0 }; }
   const name = seedFor(lang).calendar;
-  const m = await fetchImpl(`${home}${encodeURIComponent(name.toLowerCase())}/`, { method: 'MKCALENDAR', headers: { Authorization: auth, 'Content-Type': 'application/xml' },
+  const m = await fetchImpl(`${home}${encodeURIComponent(name.toLowerCase())}/`, { redirect: 'error', method: 'MKCALENDAR', headers: { Authorization: auth, 'Content-Type': 'application/xml' },
     body: `<?xml version="1.0"?><C:mkcalendar xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:set><D:prop><D:displayname>${name}</D:displayname>`
       + '<C:supported-calendar-component-set><C:comp name="VEVENT"/><C:comp name="VTODO"/></C:supported-calendar-component-set></D:prop></D:set></C:mkcalendar>' });
   if (m.status !== 201) throw new Error(tr('Radicale: could not create the calendar (HTTP %s)', m.status));
@@ -113,10 +113,10 @@ export async function wireRadicale({ url, user, passwordFile, lang, fetchImpl = 
 export async function wireActual({ url, passwordFile, fetchImpl = fetch, log = () => {}, wait = {} }) {
   const base = url.replace(/\/+$/, '');
   await waitFor(base + '/', { fetchImpl, ...wait });
-  const r = await fetchImpl(base + '/account/needs-bootstrap', { headers: { Accept: 'application/json' } });
+  const r = await fetchImpl(base + '/account/needs-bootstrap', { redirect: 'error', headers: { Accept: 'application/json' } });
   if (!r.ok) throw new Error(tr('Actual HTTP %s on /account/needs-bootstrap', r.status));
   if ((await r.json())?.data?.bootstrapped) { log(tr('actual: server password already set')); return { created: 0 }; }
-  const b = await fetchImpl(base + '/account/bootstrap', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+  const b = await fetchImpl(base + '/account/bootstrap', { redirect: 'error', method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ password: readSecret(passwordFile, 'Actual password') }) });
   const body = await b.json().catch(() => ({}));
   if (!b.ok || body.status !== 'ok') throw new Error(tr('Actual refused the server password (HTTP %s)', b.status));
@@ -203,7 +203,7 @@ export async function inviteToVault({ url, email, tokenFile, fetchImpl = fetch, 
   const cookie = (login.headers.get('set-cookie') || '').split(';')[0];
   if (login.status === 429) throw new Error(tr('Vaultwarden: too many invitations in a row, try again in 5 minutes'));
   if (!cookie) throw new Error(tr('Vaultwarden refused the administration token of the box (HTTP %s)', login.status));
-  const r = await fetchImpl(base + '/admin/invite', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify({ email: address }) });
+  const r = await fetchImpl(base + '/admin/invite', { redirect: 'error', method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify({ email: address }) });
   if (r.status === 409) throw new Error(tr('%s is already invited, or already has an account', address));
   if (!r.ok) throw new Error(tr('Vaultwarden did not accept the invitation (HTTP %s)', r.status));
   log(tr('vaultwarden: %s invited', address));
@@ -241,13 +241,13 @@ export async function wireAdguard({ url, user, passwordFile, fetchImpl = fetch, 
   }
   if (first === null) throw new Error(tr('AdGuard did not answer'));
   if (first) {
-    const r = await fetchImpl(setup + '/control/install/configure', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    const r = await fetchImpl(setup + '/control/install/configure', { redirect: 'error', method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ web: { ip: '0.0.0.0', port: 80 }, dns: { ip: '0.0.0.0', port: 53 }, username: user, password }) });
     if (!r.ok) throw new Error(tr('AdGuard refused its first configuration (HTTP %s)', r.status));
     await waitFor(base + '/control/status', { fetchImpl, ...wait });
   }
   const call = async (p, method, body) => {
-    const r = await fetchImpl(base + '/control' + p, { method, headers, body: body && JSON.stringify(body) });
+    const r = await fetchImpl(base + '/control' + p, { redirect: 'error', method, headers, body: body && JSON.stringify(body) });
     if (!r.ok) throw Object.assign(new Error(tr('AdGuard HTTP %s on %s', r.status, p)), { status: r.status });
     return r;
   };

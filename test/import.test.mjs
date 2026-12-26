@@ -151,3 +151,8 @@ test('import: a contact cut half-way takes no other with it', () => {
   assert.deepEqual([r.items.length, r.broken], [49, 1]);
   assert.equal(readContacts(card('FN:Camille', 'AGENT:', 'BEGIN:VCARD', 'FN:Assistant', 'END:VCARD')).items.length, 1, 'a card inside another, as the former format allows');
 });
+
+test('import: thousands of files that are no export are counted, not listed one by one', () => {
+  const x = readExport(zipFile(Array.from({ length: 3000 }, (_, i) => ({ name: `f${i}.ics`, data: Buffer.from('nothing') }))), 'x.zip');
+  assert.deepEqual([x.notes.length, x.notes.at(-1)], [21, { code: 'not-an-export', value: '+ 2980' }]);
+});
