@@ -178,7 +178,7 @@ export class Policy {
       : this.allowed.has(type) ? { show: true } : this.dateOnly.has(type) ? { show: false, dateOnly: true, reason: 'date-only type' } : { show: false, reason: 'type not allowed' };
     // A misfiled payslip or bank statement: tested on what we have of it (title, text or search excerpt).
     if ((base.show || base.dateOnly) && !(base.show && this.trusted.has(type)) && this.isSensitive(text)) return { show: false, sensitive: true, reason: 'sensitive content' };
-    if (base.show && !this.trusted.has(type) && (this.isIdentity(text) || (this.identity.length && RIB.test(unaccent(doc.title ?? ''))))) return { show: false, sensitive: true, reason: 'sensitive content' }; // not for a « date only » type: it is where they belong
+    if (base.show && !this.trusted.has(type) && this.isIdentity(text, doc.title)) return { show: false, sensitive: true, reason: 'sensitive content' }; // not for a « date only » type: it is where they belong
     return base;
   }
 
@@ -203,7 +203,7 @@ export class Policy {
   isSensitive(text) { return matches(this.sensitive, String(text ?? ''), unaccent); }
 
   /** Is it an identity document itself, not a letter about one? */
-  isIdentity(text) { return matches(this.identity, String(text ?? ''), unaccent); }
+  isIdentity(text, title = '') { return matches(this.identity, String(text ?? ''), unaccent) || (this.identity.length > 0 && RIB.test(unaccent(title ?? ''))); }
 
   /** Mask identifiers in a text. The input is truncated first, so patterns never run on huge strings. */
   redact(text, max = MAX_SCAN) {
