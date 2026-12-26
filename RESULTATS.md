@@ -13,7 +13,17 @@
 | Mémoire | 42 Mo |
 | Téléphone retiré de la box | plus rien ne passe |
 
-La limite « seulement Hearthold » est tenue ici par le téléphone. Côté box, elle reste à faire par le pare-feu : un téléphone modifié atteindrait les autres services.
+La limite « seulement Hearthold » est tenue par le téléphone, et depuis le 26/12 aussi par la box (`box/limit.nft`). `try-box-limit.sh`, dans un conteneur jetable, avec un téléphone modifié qui a ses vraies clés et contourne le relais :
 
-Pas encore lancé : `try-emulator.sh` (branche `try/tunnel`, jamais poussée) : WebView, autre VPN actif, vérification en arrière-plan, taille ajoutée. Rien n'est prouvé sur Android ni sur iPhone.
+| Vers | Sans la limite | Filtre « input » seul | Avec `limit.nft` |
+|---|---|---|---|
+| Hearthold | oui | oui | oui |
+| Autre service de la box | oui | non | non |
+| Service publié par Docker | oui | **oui** | non |
+| Conteneur, par son adresse | oui | pas essayé | non |
+| Autre téléphone relié | oui | pas essayé | non |
+
+Docker redirige ses ports avant « input » : ce filtre-là ne suffit pas. La publication par Docker est imitée par la même redirection, sans Docker lui-même. Le modèle de menace : [MENACES.md](MENACES.md).
+
+Pas encore lancé : `try-emulator.sh` (premier essai GitHub du 26/12 : l'émulateur n'a pas démarré en 5 minutes) : WebView, autre VPN actif, vérification en arrière-plan, taille ajoutée. Rien n'est prouvé sur Android ni sur iPhone.
 Reste à étudier : iPhone (proxy de WKWebView), box sans adresse publique (CGNAT), licences, batterie d'un vrai téléphone.
