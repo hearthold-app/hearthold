@@ -224,7 +224,7 @@ async function triageOnce({ documents, policy, triage: t, llm, stateDir = null, 
     try { full = await documents.triageText(doc.id, doc.type); } catch (e) { r.stopped = `stopped: ${e.message}`; break; } // what is done is kept
     if (full === null) { r.not_sent.push({ id: doc.id, title: null, reason: 'filed under another type in the meantime' }); withheld.push(doc.id); done(); continue; }
     const scan = `${doc.title || ''}\n${doc.deadline_label || ''}\n${full}`;
-    const block = policy.isSecret(scan) ? 'looks like secrets (block_patterns)' : policy.isSensitive(scan) ? 'sensitive content (privacy.documents.sensitive_patterns)' : policy.isIdentity(scan) ? 'identity document'
+    const block = policy.isSecret(scan) ? 'looks like secrets (block_patterns)' : policy.isSensitive(scan) ? 'sensitive content (privacy.documents.sensitive_patterns)' : policy.isIdentity(scan) ? 'personal document'
       : matches(t.neverSend, scan) ? 'matches triage.never_send' : null;
     if (block) { r.not_sent.push({ id: doc.id, title: null, reason: block }); withheld.push(doc.id); done(); continue; }
     // 3. What leaves: the current title, the creation date and a masked, truncated excerpt. Lists only when asked.

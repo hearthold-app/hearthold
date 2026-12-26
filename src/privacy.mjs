@@ -81,7 +81,12 @@ const IDENTITY = [
   'passeport\\W{0,10}passport', '(?:passport|identity card|driving licen[cs]e)\\W{0,5}(?:no|number)\\W{0,5}[0-9a-z]{0,5}\\d{4}',
   'permis de conduire\\W{0,10}(?:republique francaise|driving licen[cs]e)', 'permis de conduire[\\s\\S]{0,300}\\b4 ?b\\b', 'titre de sejour\\W{0,10}residence permit',
   '\\bvitale\\W{0,40}emise? le\\b',
+  // Civil status, justice, end of a job: the same, by their own words.
+  'acte de (?:naissance|mariage|deces)[\\s\\S]{0,400}\\b(?:est|sont) (?:nee?s?|decedee?s?)\\b', '(?:extrait|copie integrale)\\W{1,5}(?:d.|de l.)?acte de (?:naissance|mariage|deces)\\W{0,10}(?:commune|ville|mairie|n[o°º]?\\W{0,4}\\d)',
+  'livret de famille\\W{0,20}(?:epou|mariage|extrait|delivre|republique|pere|mere|premier)', 'republique francaise\\W{0,40}livret de famille',
+  'casier judiciaire national', 'tribunal[\\s\\S]{0,200}\\bjugement d[eu]\\b', 'recu pour solde de tout compte',
 ].map((x) => new RegExp(x, 'i'));
+const RIB = /(?<![a-z])rib(?![a-z])/i; // in a title only: an invoice says « RIB » too, and its numbers are masked
 const MAX_SCAN = 200000; // never run the patterns on more text than this at once
 /**
  * Does a text match one of the patterns? All of it is looked at, by overlapping slices, as it is and as a person reads it: a text layer cuts
@@ -173,7 +178,7 @@ export class Policy {
       : this.allowed.has(type) ? { show: true } : this.dateOnly.has(type) ? { show: false, dateOnly: true, reason: 'date-only type' } : { show: false, reason: 'type not allowed' };
     // A misfiled payslip or bank statement: tested on what we have of it (title, text or search excerpt).
     if ((base.show || base.dateOnly) && !(base.show && this.trusted.has(type)) && this.isSensitive(text)) return { show: false, sensitive: true, reason: 'sensitive content' };
-    if (base.show && !this.trusted.has(type) && this.isIdentity(text)) return { show: false, sensitive: true, reason: 'identity document' }; // not for a « date only » type: it is where they belong
+    if (base.show && !this.trusted.has(type) && (this.isIdentity(text) || (this.identity.length && RIB.test(unaccent(doc.title ?? ''))))) return { show: false, sensitive: true, reason: 'personal document' }; // not for a « date only » type: it is where they belong
     return base;
   }
 
@@ -231,7 +236,7 @@ export class Policy {
       untyped_documents: d.untyped === 'allow' ? 'shown' : 'withheld',
       date_only_types: [...this.dateOnly].map((t) => `${t}: only its title and deadline date, never its content`),
       blocked_whatever_the_type: 'documents whose title or text looks like recovery codes, backup codes or seed phrases',
-      withheld_by_content: `${this.sensitive.length} patterns (payslip, bank statement, medical papers…)${this.identity.length ? ' and identity documents' : ''}: a misfiled document that matches is withheld whatever its type`
+      withheld_by_content: `${this.sensitive.length} patterns (payslip, bank statement, medical papers…)${this.identity.length ? ' and identity, civil status or court documents' : ''}: a misfiled document that matches is withheld whatever its type`
         + (this.trusted.size ? `, except for the types shared on purpose: ${[...this.trusted].join(', ')}` : ''),
       masked_in_text: REDACTION_ORDER.filter((k) => this.rules.redact[k]),
       max_characters_per_document: this.rules.max_chars,
