@@ -8,7 +8,8 @@ b() { sudo ip netns exec box "$@"; }
 sudo ip netns add box; sudo ip link add v0 type veth peer name v1 netns box
 sudo ip addr add 10.200.0.1/24 dev v0; sudo ip link set v0 up
 b ip addr add 10.200.0.2/24 dev v1; b ip link set v1 up; b ip link set lo up
-b ip link add wg0 type wireguard; b wg set wg0 listen-port 51820 private-key "$D/box.k" peer "$P" allowed-ips 10.77.0.2/32
+sudo install -D -o root -g root -m 600 "$D/box.k" /etc/wireguard/trial-box.k   # as root, wg could not open a key kept in /tmp
+b ip link add wg0 type wireguard; b wg set wg0 listen-port 51820 private-key /etc/wireguard/trial-box.k peer "$P" allowed-ips 10.77.0.2/32
 b ip addr add 10.77.0.1/24 dev wg0; b ip link set wg0 up
 b "$NODE" "$W/box/server.mjs" 10.77.0.1 "$D" > "$D/server.log" 2>&1 &
 sleep 2
@@ -31,4 +32,4 @@ A=$(T); adb logcat -c; adb shell cmd jobscheduler run -f $PKG 1; until_seen "bac
 echo "== asleep (Doze)"; adb shell am kill $PKG; adb shell dumpsys battery unplug; adb shell input keyevent SLEEP; adb shell dumpsys deviceidle force-idle; adb logcat -c; adb shell cmd jobscheduler run -f $PKG 1 || true; sleep 25; seen; adb shell dumpsys deviceidle unforce; adb shell dumpsys battery reset; adb shell input keyevent WAKEUP
 echo "== phone removed from the box"; b wg set wg0 peer "$P" remove; start; until_seen "own request failed"; sleep 20; seen
 echo "== what the box saw"; sort "$D/server.log" | uniq -c
-rm -rf "$D"; [ -z "$FAIL" ]
+sudo rm -f /etc/wireguard/trial-box.k; rm -rf "$D"; [ -z "$FAIL" ]
