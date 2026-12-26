@@ -9,6 +9,7 @@ struct HeartholdApp: App {
 
     init() {
         Notices.prepare()
+        Paper.clear()
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-forget") { Box.forget(); Notices.stop() }   // tests
         #endif
@@ -24,9 +25,10 @@ struct HeartholdApp: App {
                     } description: {
                         Text(problem == .refused ? "What answers at this address does not have the certificate of your box. Nothing was sent to it." : "Is this phone on the home Wi-Fi, and the box on?")
                     } actions: {
-                        Button("Try again") { self.problem = nil; attempt += 1 }.buttonStyle(.borderedProminent)
+                        Button("Try again") { self.problem = nil; attempt += 1 }.buttonStyle(.borderedProminent).foregroundStyle(Color("Page"))
                         Button("Connect again with a new code", action: forget)
                     }
+                    .background(Color("Page").ignoresSafeArea())
                 } else {
                     HomeScreen(box: box, failed: { problem = $0 }, left: forget).id(attempt)
                 }
@@ -45,5 +47,5 @@ struct HeartholdApp: App {
         .backgroundTask(.appRefresh(Notices.task)) { await Notices.wake() }
     }
 
-    private func forget() { Notices.stop(); Box.forget(); problem = nil; box = nil }
+    private func forget() { Notices.stop(); Paper.clear(); Box.forget(); problem = nil; box = nil }
 }

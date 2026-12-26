@@ -1,3 +1,4 @@
+import QuickLook
 import SwiftUI
 
 /// The page of the box, and the questions of the application about notifications.
@@ -9,12 +10,20 @@ struct HomeScreen: View {
     @State private var version = 0
     @State private var changing = false
     @State private var said: Said?
+    @State private var paper: URL?
+    @State private var opening = false
+    @State private var noPaper = false
 
     private enum Said { case on, denied, failed }
 
     var body: some View {
-        HomePage(box: box, failed: failed, left: left, notices: { if Notices.on { changing = true } else { turnOn() } }, version: version)
+        HomePage(box: box, failed: failed, left: left, notices: { if Notices.on { changing = true } else { turnOn() } }, paper: open, version: version)
             .ignoresSafeArea(edges: .bottom)
+            .background(Color("Page").ignoresSafeArea())
+            .overlay { if opening { ProgressView().controlSize(.large).padding(24).background(.regularMaterial, in: .rect(cornerRadius: 16)) } }
+            .quickLookPreview($paper)
+            .onChange(of: paper) { if paper == nil { Paper.clear() } }
+            .alert("This paper cannot be opened", isPresented: $noPaper) { Button("OK", role: .cancel) {} } message: { Text("The box did not give it. Try again in a moment.") }
             .task(id: phase) {
                 if phase == .active { await Notices.look(box) } else if phase == .background { Notices.schedule() }
             }
@@ -33,6 +42,15 @@ struct HomeScreen: View {
                 case .failed: Text("The box did not answer. Nothing was changed.")
                 }
             }
+    }
+
+    private func open(_ id: Int) {
+        guard !opening, paper == nil else { return }
+        opening = true
+        Task {
+            defer { opening = false }
+            do { paper = try await Paper.fetch(id, from: box) } catch { noPaper = true }
+        }
     }
 
     private var title: LocalizedStringKey {

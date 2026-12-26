@@ -120,6 +120,33 @@ final class PairUITests: XCTestCase {
         XCTAssertEqual(told().count, 0, "the box forgets")
     }
 
+    /// The file of a paper, that Safari could not have: it does not hold the key of this phone.
+    func testOpensAPaper() throws {
+        try connect(link())
+        XCTAssertTrue(house.waitForExistence(timeout: 120))
+        house.tap()
+        let papers = page.links.matching(NSPredicate(format: "label CONTAINS 'Tout est rangé ici' OR label CONTAINS 'Papiers'")).firstMatch
+        reach(papers, "the room of the papers")
+        papers.tap()
+        let one = page.links.matching(NSPredicate(format: "label CONTAINS 'Avenant contrat habitation'")).firstMatch
+        reach(one, "the last papers")
+        one.tap()
+        let open = page.links["Ouvrir le papier"]
+        reach(open, "the paper")
+        open.tap()
+        // Shown by another process of iOS: found by the name of the file, or by its words.
+        let shown = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Hearthold-113' OR label CONTAINS 'essai 113' OR identifier CONTAINS 'Hearthold-113'")).firstMatch
+        let there = shown.waitForExistence(timeout: 60)
+        picture("8-paper")
+        if !there { let a = XCTAttachment(string: app.debugDescription); a.name = "tree"; a.lifetime = .keepAlways; add(a) }
+        XCTAssertTrue(there, "the paper is on the screen")
+        XCTAssertEqual(app.state, .runningForeground, "not in Safari")
+        let done = app.buttons.matching(NSPredicate(format: "label IN {'OK', 'Terminé', 'Done', 'Fermer', 'Close'}")).firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 10))
+        done.tap()
+        XCTAssertTrue(open.waitForExistence(timeout: 20), "back to the page")
+    }
+
     func testAnotherBoxGetsNothing() throws {
         let link = try link()
         connect(link.replacingOccurrences(of: ":8444", with: ":8445"))

@@ -14,6 +14,10 @@ Une box sans nom de domaine a sa propre autorité, que l'iPhone ne connaît pas.
 
 Avec un nom de domaine public, il n'y a pas d'empreinte : l'iPhone vérifie comme pour n'importe quel site.
 
+## Les papiers
+
+« Ouvrir le papier » montre le fichier dans l'application, avec la visionneuse d'iOS : Safari ne pourrait pas, il n'a pas la clé de ce téléphone. Le fichier est effacé à la fermeture, et au prochain lancement si l'application a été coupée. Entre-temps, il est illisible quand l'iPhone est verrouillé par un code. Un papier que vous partagez ou enregistrez depuis la visionneuse, lui, reste là où vous l'avez mis.
+
 ## Les notifications
 
 L'application demande elle-même à la box s'il y a un message. Rien ne passe par Apple ni par un relais. En contrepartie, **c'est l'iPhone qui décide quand elle peut regarder**, et Apple ne garantit rien :

@@ -300,7 +300,6 @@
 				INFOPLIST_KEY_NSCameraUsageDescription = "To scan the code of the box, and to photograph a paper you add.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "To reach your box, which is on your home network.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				PRODUCT_BUNDLE_IDENTIFIER = org.hearthold.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -317,7 +316,6 @@
 				INFOPLIST_KEY_NSCameraUsageDescription = "To scan the code of the box, and to photograph a paper you add.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "To reach your box, which is on your home network.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				PRODUCT_BUNDLE_IDENTIFIER = org.hearthold.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";

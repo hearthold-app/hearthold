@@ -36,7 +36,18 @@ make('old-root', null, CA, ...PAST);
 
 const chain = (name, mid) => ({ key: fs.readFileSync(file(`${name}.key`)), cert: fs.readFileSync(file(`${name}.crt`)) + fs.readFileSync(file(`${mid}.crt`)) });
 const cfg = loadConfig({ demo: true }), state = file('state'), app = buildApp(cfg, { log: () => {} }), devices = new Devices(state);
-const home = createHome({ home: { ...cfg.home, state_dir: state, notifications: true, notifications_at: '00:00' }, principals: app.principals, policy: cfg.policy, audit: app.audit, log: console.error });
+// The invented papers have no file: all of them get this one.
+const pdf = (words) => {
+  const page = `BT /F1 24 Tf 60 700 Td (${words}) Tj ET`;
+  const objects = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', '<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>',
+    `<</Length ${page.length}>>\nstream\n${page}\nendstream`, '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>'];
+  let out = '%PDF-1.4\n';
+  const at = objects.map((o, i) => { const n = out.length; out += `${i + 1} 0 obj\n${o}\nendobj\n`; return `${String(n).padStart(10, '0')} 00000 n \n`; });
+  return Buffer.from(`${out}xref\n0 6\n0000000000 65535 f \n${at.join('')}trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${out.length}\n%%EOF\n`, 'latin1');
+};
+const picture = fs.readFileSync(new URL('../../src/home/icon-180.png', import.meta.url));
+app.principals[0].sources.documents.open = async (id, what) => (what === 'thumb' ? { mime: 'image/png', body: new Blob([picture]).stream() } : { mime: 'application/pdf', body: new Blob([pdf(`Papier d'essai ${id}`)]).stream() });
+const home = createHome({ home: { ...cfg.home, state_dir: state, papers: true, notifications: true, notifications_at: '00:00' }, principals: app.principals, policy: cfg.policy, audit: app.audit, log: console.error });
 const serve = (req, res) => { console.log(req.socket.localPort, req.method, req.url); home(req, res, new URL(req.url, 'http://localhost')).catch((e) => { console.error(e); res.destroy(); }); };
 https.createServer(chain('good', 'box-mid'), serve).listen(8444);
 https.createServer(chain('stranger', 'other-mid'), serve).listen(8445);

@@ -271,6 +271,26 @@
           }
         }
       }
+    },
+    "This paper cannot be opened": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce papier ne s’ouvre pas"
+          }
+        }
+      }
+    },
+    "The box did not give it. Try again in a moment.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La box ne l’a pas donné. Réessayez dans un instant."
+          }
+        }
+      }
     }
   }
 }

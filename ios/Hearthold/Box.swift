@@ -53,6 +53,21 @@ struct Box: Codable, Equatable {
         } catch { note(error); throw PairError.unreachable }
     }
 
+    /// A file of /home/, on the disk of this phone. It belongs to the caller, who deletes it.
+    @MainActor func file(_ address: URL) async throws -> (file: URL, type: String?) {
+        guard let key = await key() else { throw PairError.codeRefused }
+        var r = URLRequest(url: address)
+        r.setValue("\(key.name)=\(key.value)", forHTTPHeaderField: "Cookie")
+        r.timeoutInterval = 60   // Paperless may be slow to begin
+        let session = Connection { answer($0) }.session()
+        defer { session.invalidateAndCancel() }
+        do {
+            let (file, response) = try await session.download(for: r)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { try? FileManager.default.removeItem(at: file); throw PairError.codeRefused }
+            return (file, response.mimeType)
+        } catch let e as PairError { throw e } catch { note(error); throw PairError.unreachable }
+    }
+
     /// The code leaves the phone only once the box is recognised.
     static func pair(_ link: Link) async throws -> (Box, [HTTPCookie]) {
         var authority: Data?

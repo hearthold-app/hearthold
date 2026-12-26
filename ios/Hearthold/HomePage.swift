@@ -9,6 +9,7 @@ struct HomePage: UIViewRepresentable {
     let failed: (Problem) -> Void
     let left: () -> Void
     let notices: () -> Void
+    let paper: (Int) -> Void
     let version: Int   // another number: the page is read again
 
     func makeUIView(context: Context) -> WKWebView {
@@ -19,6 +20,8 @@ struct HomePage: UIViewRepresentable {
         let view = WKWebView(frame: .zero, configuration: c)
         view.navigationDelegate = context.coordinator
         view.uiDelegate = context.coordinator
+        view.isOpaque = false   // no white flash before the page
+        view.backgroundColor = UIColor(named: "Page")
         view.load(URLRequest(url: box.home))
         return view
     }
@@ -52,6 +55,12 @@ struct HomePage: UIViewRepresentable {
                 if action.navigationType == .linkActivated, action.targetFrame?.isMainFrame == true {
                     if u.path() == "/home/app/notifications" { page.notices() } else if u.path() == "/home/app/pair" { page.left() }
                 }
+                return .cancel
+            }
+            // The file of a paper: Safari does not have the key of this phone, and here nothing would lead back to the page.
+            if origin == page.box.origin, u.path() == "/home/paper-file" {
+                let id = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "id" }?.value.flatMap { Int($0) }
+                if action.navigationType == .linkActivated, action.sourceFrame.isMainFrame, let id, id > 0 { page.paper(id) }
                 return .cancel
             }
             if u.scheme == "https", origin == page.box.origin, u.path().hasPrefix("/home/"), action.targetFrame != nil { return .allow }
