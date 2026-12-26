@@ -45,7 +45,10 @@ Docker redirige ses ports avant « input » : ce filtre-là ne suffit pas. Ici, 
 | La même, pendant qu'un autre VPN tient le téléphone | environ 1 s, l'autre VPN reste actif |
 | Tunnel ouvert, au repos | 480 octets en 120 s |
 | Téléphone retiré de la box | plus rien ne passe |
-| Requête de l'application elle-même, et vérification en arrière-plan | **échec** : Android n'envoie pas le mot de passe au relais ; corrigé ensuite, à confirmer |
+| Requête de l'application elle-même, et vérification en arrière-plan | **échec** : Android n'envoie pas le mot de passe au relais ; corrigé, 200 en 70 à 370 ms (51949168117) |
+| Vérification, application fermée | 200, environ 4 Ko |
+| Vérification, téléphone en veille profonde | rien en 25 s : Android la remet à plus tard |
+| Page **et** vérification au même moment, chacune son tunnel | **échec** : la page se tait. Probable : une clé ne sert qu'un tunnel à la fois. Un seul tunnel partagé, à confirmer |
 
 Pas prouvé : l'arrière-plan et la veille, tout vrai téléphone, l'iPhone.
 Reste à étudier : iPhone (proxy de WKWebView), box sans adresse publique (CGNAT), licences, batterie d'un vrai téléphone.

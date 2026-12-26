@@ -69,6 +69,17 @@ class Given(c: Context) {
     }
 }
 
+/**
+ * One tunnel at a time for a key: WireGuard answers the last one that opened, and the other one goes silent. The page and the check in the
+ * background live in the same process: they share it. Closed when nobody needs it any more.
+ */
+object Shared {
+    private var link: Link? = null
+    private var users = 0
+    @Synchronized fun take(g: Given): Link { val l = link ?: g.open().also { link = it }; users++; return l }
+    @Synchronized fun leave() { if (--users == 0) { link?.close(); link = null } }
+}
+
 class Main : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -79,7 +90,7 @@ class Main : Activity() {
         thread {
             val at = SystemClock.elapsedRealtime()
             try {
-                val t = g.open()
+                val t = Shared.take(g)
                 say("tunnel open in ${SystemClock.elapsedRealtime() - at} ms")
                 try { say("own request ${g.ask(t)} after ${SystemClock.elapsedRealtime() - at} ms") } catch (e: Exception) { say("own request failed: $e") }
                 runOnUiThread { page(g, t) }
@@ -110,7 +121,7 @@ class Background : JobService() {
     override fun onStartJob(p: JobParameters): Boolean {
         thread {
             val at = SystemClock.elapsedRealtime()
-            try { val g = Given(this); val t = g.open(); try { say("background request ${g.ask(t)} after ${SystemClock.elapsedRealtime() - at} ms") } finally { t.close() } } catch (e: Exception) { say("background failed: $e") }
+            try { val g = Given(this); val t = Shared.take(g); try { say("background request ${g.ask(t)} after ${SystemClock.elapsedRealtime() - at} ms") } finally { Shared.leave() } } catch (e: Exception) { say("background failed: $e") }
             jobFinished(p, false)
         }
         return true
