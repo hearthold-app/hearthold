@@ -47,6 +47,22 @@ Essai, pas une fonction. Rien ne sort avant que la dernière section soit vide.
 - Rien ne s'ouvre et rien ne fuit. La page échoue après environ 10 s (essayé avec un téléphone retiré), avec le message du navigateur : il faudra dire « la box ne répond pas ».
 - **Pas écrit** : l'adresse de la box est fixe dans l'essai. Si celle de la maison change, le téléphone frappe chez un inconnu. Celui-ci reçoit une demande chiffrée, sans nom ni donnée, et ne peut pas y répondre à la place de la box ; mais l'accès est perdu jusqu'au retour à la maison. Il faut un nom qui suit l'adresse, ou apprendre la nouvelle à chaque passage.
 
+## Obligatoire avant de livrer (0.15)
+
+Le tunnel arrive dans le conteneur de l'entrée, sans transfert de paquets ; `limit.nft` en second verrou. **Une panne ferme l'accès, elle ne l'ouvre jamais.**
+
+1. **Retirer un téléphone retire sa clé, tout de suite, connexion ouverte comprise.** Écrit et essayé en local (branche `try/tunnel-retrait`), pas encore branché dans la box. La clé fait partie de l'appareil : elle part avec lui, qu'il soit retiré sur la box, délié sur le téléphone, sorti du foyer ou oublié faute d'usage. Un téléchargement en cours s'arrête avant que la commande réponde. Liste absente, abîmée ou vieille de plus d'une minute : personne ne passe.
+2. **Verrou dans les deux applications** (empreinte, visage ou code du téléphone) avant d'afficher quoi que ce soit.
+3. **Clé du tunnel chiffrée par le coffre du téléphone** (Keystore, Trousseau), jamais dans une sauvegarde du téléphone.
+4. **Durée plus courte hors de la maison.** Proposition : 30 jours sans repasser par la maison, comptés depuis la dernière ouverture sur le réseau de la maison. Compter depuis le dernier usage ne suffirait pas : un voleur qui s'en sert le prolongerait. À la maison, les 180 jours ne changent pas.
+   - 5 jours avant : « Ouvrez Hearthold une fois à la maison avant le 12 mars pour continuer à y accéder dehors. »
+   - Ensuite, dehors : « Pour votre sécurité, l'accès hors de la maison s'est arrêté. Il reprendra dès que vous ouvrirez Hearthold à la maison. » Rien à scanner de nouveau.
+   - La box retire la clé ; elle la remet quand le téléphone revient par l'entrée de la maison.
+5. **Le tunnel revient seul**, chaque cas essayé : redémarrage du conteneur, de Docker, de la machine, et `box update`.
+6. **Éteint par défaut, activé téléphone par téléphone.**
+
+Souhaitable : retirer un téléphone depuis un autre téléphone de tout le foyer ; un message clair quand la box ne répond pas.
+
 **Pas réglé**
 - L'entrée des téléphones (`box/phones.caddy`) est à brancher dans la box, avec son certificat habituel : l'essai en crée un à la demande.
 - Règles 2 et 4, et le retrait de la clé avec l'appareil : à écrire dans la box, puis à essayer.

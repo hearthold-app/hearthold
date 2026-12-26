@@ -48,7 +48,7 @@ Docker redirige ses ports avant « input » : ce filtre-là ne suffit pas. Ici, 
 | Requête de l'application elle-même, et vérification en arrière-plan | **échec** : Android n'envoie pas le mot de passe au relais ; corrigé, 200 en 70 à 370 ms (51949168117) |
 | Vérification, application fermée | 200, environ 4 Ko |
 | Vérification, téléphone en veille profonde | rien en 25 s : Android la remet à plus tard |
-| Page **et** vérification au même moment, chacune son tunnel | **échec** : la page se tait. Probable : une clé ne sert qu'un tunnel à la fois. Un seul tunnel partagé, à confirmer |
+| Page **et** vérification au même moment, chacune son tunnel | **échec** : la page se tait. Avec un seul tunnel partagé, tout passe (51950321022, essai entier vert) |
 
 Pas prouvé : l'arrière-plan et la veille, tout vrai téléphone, l'iPhone.
 Reste à étudier : iPhone (proxy de WKWebView), box sans adresse publique (CGNAT), licences, batterie d'un vrai téléphone.
