@@ -31,6 +31,8 @@ Les règles reposent sur le **type** des documents. Une fiche de paie rangée pa
 
 Par défaut : bulletin de salaire, fiche de paie, relevé de compte, bancaire ou de carte, relevé d'identité bancaire, ordonnance, arrêt de travail, compte rendu médical, opératoire ou d'hospitalisation, résultats d'analyses, certificat médical, et leurs équivalents anglais (payslip, bank statement, sick note, medical report, lab results…). Le profil anglais ajoute *prescription*, laissé hors du profil français, où le mot désigne surtout le délai de prescription des contrats. Si vous définissez la liste, elle **remplace** celle par défaut.
 
+Une **pièce d'identité** sans type, ou rangée par erreur en « Courrier », est refusée de la même façon : carte, passeport, permis, titre de séjour et carte Vitale sont reconnus à ce qui est imprimé dessus. Une lettre qui demande « une copie de votre carte d'identité » reste visible. Pour montrer ces papiers à l'IA malgré tout, mettez leur type dans `allowed_types` **et** `trusted_types`. Un scan mal lu peut échapper à ce filet.
+
 Limites :
 - Dans une recherche, Paperless ne renvoie qu'un début du texte et un extrait : le filet porte sur le titre, ce début et l'extrait. La lecture d'un document, elle, teste le texte complet.
 - C'est un filet, pas un remplacement des types : un papier sensible qui ne contient aucun de ces mots passe. Classez vos documents, et gardez les types confidentiels hors de `allowed_types`.
