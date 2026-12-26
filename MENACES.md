@@ -21,7 +21,7 @@ Essai, pas une fonction. Rien ne sort avant que la dernière section soit vide.
 **Règles à tenir**
 1. Le tunnel ajoute une porte, il n'en remplace aucune : le cookie de l'appareil et les règles de confidentialité restent exigés.
 2. La limite est chargée **avant** que `wg0` soit ouvert. Si elle ne se charge pas, le tunnel ne s'ouvre pas.
-   **Pas suffisant** : recharger le pare-feu de la machine l'efface, et le tunnel reste ouvert (essayé avec le vrai Docker). À privilégier : mettre `wg0` dans un espace réseau à part, où seule l'entrée des téléphones existe. Sans règle, il n'y a alors rien d'autre à atteindre ; `limit.nft` devient le second verrou. À essayer.
+   **Pas suffisant** : recharger le pare-feu de la machine l'efface, et le tunnel reste ouvert (essayé avec le vrai Docker). À retenir : `wg0` dans l'espace réseau du conteneur de l'entrée, sans transfert de paquets. Il n'y a alors rien d'autre à atteindre, et aucune règle à perdre (essayé) ; `limit.nft` devient le second verrou.
 3. Elle vit dans le même espace réseau que `wg0`. Si WireGuard tourne dans un conteneur, elle y va aussi.
 4. Une clé par appareil, créée sur le téléphone, jamais envoyée ni sauvegardée. Désactivé au départ, activé par une commande sur la box.
 
@@ -50,7 +50,7 @@ Essai, pas une fonction. Rien ne sort avant que la dernière section soit vide.
 **Pas réglé**
 - L'entrée des téléphones (`box/phones.caddy`) est à brancher dans la box, avec son certificat habituel : l'essai en crée un à la demande.
 - Règles 2 et 4, et le retrait de la clé avec l'appareil : à écrire dans la box, puis à essayer.
-- La limite effacée quand le pare-feu est rechargé (règle 2). Bloquant.
+- Remettre `wg0` dans le conteneur de l'entrée à chacun de ses redémarrages (règle 2) : d'ici là l'accès est fermé, pas ouvert.
 - La limite après un redémarrage de la machine et après `box update`.
 - Limiter le nombre de connexions, par téléphone et au relais local.
 - Tout ce qui est marqué « pas écrit » plus haut, et le verrou de l'application.

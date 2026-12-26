@@ -31,6 +31,7 @@ Docker redirige ses ports avant « input » : ce filtre-là ne suffit pas. Ici, 
 - Sans la limite, le téléphone modifié atteint la porte des IA et Paperless. Avec elle, l'entrée des téléphones seulement ; Paperless reste ouvert à la maison.
 - Toujours vrai après un redémarrage de Docker, une application remplacée, le tunnel fermé puis rouvert.
 - **Trou trouvé** : `systemctl restart nftables` efface la limite sans fermer le tunnel. Tout redevient joignable.
+- **Parade essayée** (51949848755) : `wg0` placé dans le conteneur de l'entrée, sans aucune règle de pare-feu. Le téléphone modifié n'atteint que l'entrée. Pare-feu et Docker redémarrés : le tunnel se ferme, au lieu de tout ouvrir, jusqu'à ce qu'on le remette.
 - Ne prouvent rien ici, faute de témoin : le SSH de la machine (pas vérifié sans la limite) et l'adresse directe d'un conteneur (Docker la refuse déjà tout seul). Les deux sont prouvés dans l'essai imité.
 - Pas essayé : un redémarrage de la machine, `box update`.
 
