@@ -54,12 +54,13 @@ Le tunnel arrive dans le conteneur de l'entrée, sans transfert de paquets ; `li
 1. **Retirer un téléphone retire sa clé, tout de suite, connexion ouverte comprise.** Écrit et essayé en local (branche `try/tunnel-retrait`), pas encore branché dans la box. La clé fait partie de l'appareil : elle part avec lui, qu'il soit retiré sur la box, délié sur le téléphone, sorti du foyer ou oublié faute d'usage. Un téléchargement en cours s'arrête avant que la commande réponde. Liste absente, abîmée ou vieille de plus d'une minute : personne ne passe.
 2. **Verrou dans les deux applications** (empreinte, visage ou code du téléphone) avant d'afficher quoi que ce soit.
 3. **Clé du tunnel chiffrée par le coffre du téléphone** (Keystore, Trousseau), jamais dans une sauvegarde du téléphone.
-4. **Durée plus courte hors de la maison.** Proposition : 30 jours sans repasser par la maison, comptés depuis la dernière ouverture sur le réseau de la maison. Compter depuis le dernier usage ne suffirait pas : un voleur qui s'en sert le prolongerait. À la maison, les 180 jours ne changent pas.
+4. **Durée plus courte hors de la maison.** Décidé le 26/12/2026 : 30 jours sans repasser par la maison, comptés depuis la dernière ouverture sur le réseau de la maison. Compter depuis le dernier usage ne suffirait pas : un voleur qui s'en sert le prolongerait. À la maison, les 180 jours ne changent pas.
    - 5 jours avant : « Ouvrez Hearthold une fois à la maison avant le 12 mars pour continuer à y accéder dehors. »
    - Ensuite, dehors : « Pour votre sécurité, l'accès hors de la maison s'est arrêté. Il reprendra dès que vous ouvrirez Hearthold à la maison. » Rien à scanner de nouveau.
    - La box retire la clé ; elle la remet quand le téléphone revient par l'entrée de la maison.
 5. **Le tunnel revient seul**, chaque cas essayé : redémarrage du conteneur, de Docker, de la machine, et `box update`.
 6. **Éteint par défaut, activé téléphone par téléphone.**
+7. **Un seul tunnel dans l'application Android**, partagé par la page et la vérification en arrière-plan. Deux tunnels ouverts avec la même clé se prennent la place l'un de l'autre : la page se coupe pendant une vérification.
 
 Souhaitable : retirer un téléphone depuis un autre téléphone de tout le foyer ; un message clair quand la box ne répond pas.
 
