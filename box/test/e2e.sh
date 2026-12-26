@@ -481,7 +481,7 @@ case "$st" in *--skip-backup*) ;; *) fail "an ordinary account cannot read the h
 ok "box status"
 # Installed with --lang fr, and not told to speak English this time.
 said=$(env -u BOX_MESSAGES box apps); echo "$said" | grep -Eq '^adguard +pas installé$' || fail "a box installed in French does not speak French: $said"
-said=$(env -u BOX_MESSAGES box check || true); [ "$said" = "Tout va bien." ] || fail "box check in French: $said"
+said=$(env -u BOX_MESSAGES box check || true); [ "$said" = "Tout marche, mais rien n’est encore sauvegardé : sudo box backup setup" ] || fail "box check in French: $said"   # no backup is set up in this test
 ok "messages in the language of the box"
 
 # The router gave the machine another address: box status says so, and the command it shows repairs the box.
