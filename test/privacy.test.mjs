@@ -104,3 +104,11 @@ test('identity documents: known by what is printed on them, without a type or mi
   assert.deepEqual([see('PASSEPORT PASSPORT', 'Pièce d\'identité').dateOnly, see('PASSEPORT PASSPORT', 'Pièce d\'identité').sensitive], [true, undefined], 'its title and date stay useful');
   assert.equal(new Policy({ documents: { sensitive_patterns: [] } }).classify({ title: 'x', type: null, content: 'PASSEPORT PASSPORT' }).show, true, 'no net, as asked');
 });
+
+test('civil status, court and bank papers: known without a type; a letter that asks for them, a tax notice and an invoice stay visible', () => {
+  const p = new Policy({ documents: { allowed_types: ['Courrier'] } }), see = (content, title = 'scan_001') => p.classify({ title, type: 'Courrier', content });
+  for (const t of ['EXTRAIT D’ACTE DE NAISSANCE\nCommune de Lyon', 'Acte de naissance\nLe douze mars mil neuf cent quatre-vingt-dix à huit heures, est née Camille', 'Copie intégrale - acte de mariage n° 0123', 'LIVRET DE FAMILLE\nÉpoux', 'BULLETIN N° 3\nCASIER JUDICIAIRE NATIONAL', 'TRIBUNAL JUDICIAIRE DE LYON\nJUGEMENT DE DIVORCE', 'REÇU POUR SOLDE DE TOUT COMPTE']) assert.equal(see(t).reason, 'sensitive content', t);
+  for (const t of ['RIB', 'RIB_banque_2026', 'Mon rib']) assert.equal(see('IBAN FR76 3000 6000 0112 3456 7890 189', t).show, false, t);
+  for (const t of ['Merci de joindre votre dernier avis d’imposition, votre livret de famille, un extrait d’acte de naissance de moins de trois mois et un RIB.', 'AVIS D’IMPÔT ÉTABLI EN 2026', 'Facture. RIB du créancier : FR76 3000 6000 0112 3456 7890 189', 'Fournir un extrait de casier judiciaire']) assert.equal(see(t).show, true, t);
+  assert.equal(see('texte', 'Distribution').show, true);
+});

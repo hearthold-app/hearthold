@@ -99,6 +99,9 @@ test('privacy: refused, date-only, secrets, never_send and untyped documents nev
   const m2 = model();
   await runTriage({ documents: paperless(docs), policy, triage: T({ untyped: 'send' }), llm: m2 });
   assert.equal(m2.sent.length, 2, 'untyped sent only when asked');
+  const m3 = model(), papers = [doc({ title: 'RIB_banque', content: 'FR76 3000 6000 0112 3456 7890 189' }), doc({ content: 'PASSEPORT PASSPORT' }), doc({ content: 'LIVRET DE FAMILLE\nÉpoux' })];
+  const r3 = await runTriage({ documents: paperless(papers), policy, triage: T({ untyped: 'send' }), llm: m3 });
+  assert.deepEqual([m3.sent.length, r3.not_sent.map((x) => x.reason)], [0, Array(3).fill('personal document')], 'identity, family and bank papers never, even so');
 });
 
 test('correspondents: only those linked to an allowed type are offered; excluded ones never', async () => {
