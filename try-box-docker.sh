@@ -52,5 +52,22 @@ echo "== the box off: how long before the phone knows"; ip link del wg0; s=$(dat
 echo "== if the firewall of the machine is loaded again"; nft list table inet hearthold_tunnel >/dev/null && echo "     before: the limit is there"
 systemctl restart nftables 2>/dev/null || echo "     (nftables.service did not start)"
 nft list table inet hearthold_tunnel >/dev/null 2>&1 && echo "     after: still there" || echo "     after: THE LIMIT IS GONE"
+
+# The other way: the tunnel ends inside the container of the door, where nothing else exists. No rule to lose. WireGuard keeps its UDP port
+# in the network where the interface was made (the machine), and gives what it deciphers to the network where it lives (the container).
+echo "== the tunnel inside the container of the door, and no rule at all"; docker rm -f t-caddy >/dev/null
+nft list table inet hearthold_tunnel >/dev/null 2>&1 && nft delete table inet hearthold_tunnel
+run --name t-caddy --sysctl net.ipv4.ip_forward=0 -v "$W/box/phones.caddy:/etc/caddy/Caddyfile:ro" -e TUNNEL_ADDRESS=0.0.0.0 caddy:2-alpine
+inside() { nsenter -t "$(docker inspect -f '{{.State.Pid}}' t-caddy)" -n "$@"; }
+attach() { ip link add wg0 type wireguard; wg set wg0 listen-port 51820 private-key $KEYS/t-box.k peer "$PHONE" allowed-ips 10.77.0.2/32
+  ip link set wg0 netns "$(docker inspect -f '{{.State.Pid}}' t-caddy)"; inside ip addr add 10.77.0.1/24 dev wg0; inside ip link set wg0 up; }
+attach; ready; limited
+row "the machine, by its address on the network of Docker" "$(get ph "http://$(docker network inspect -f '{{(index .IPAM.Config 0).Gateway}}' tnet):8000/")" ''
+row "Hearthold itself, behind the door" "$(get ph "http://$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' t-app):8765/health")" ''
+row "the settings of Caddy" "$(get ph http://10.77.0.1:2019/config/)" ''
+echo "== the same, firewall and Docker loaded again"; systemctl restart nftables; systemctl restart docker; sleep 8
+row "Hearthold, before the tunnel is put back: closed" "$(door ph)" 000
+row "Paperless, before the tunnel is put back" "$(get ph http://10.77.0.1:8000/)" ''
+ip link del wg0 2>/dev/null || true; attach; ready; limited
 rm -f $KEYS/t-box.k $KEYS/t-ph.k
 [ $FAIL = 0 ] && echo "ALL AS EXPECTED"; exit $FAIL
