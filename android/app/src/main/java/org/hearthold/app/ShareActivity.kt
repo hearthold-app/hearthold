@@ -21,6 +21,12 @@ internal fun isOwn(authority: String?, us: String): Boolean {
     return name.isEmpty() || name == us || name.startsWith("$us.")
 }
 
+/** Only what another application lends: never a file of this one, which another application could name here. */
+internal fun isLent(u: Uri, us: String) = u.scheme == "content" && !isOwn(u.authority, us)
+
+/** The name another application gives: one short line. */
+internal fun shortName(given: String?): String = given.orEmpty().replace(Regex("[\\p{Cntrl}\\p{Cf}\u2028\u2029]"), " ").trim().take(150).ifEmpty { "document" }
+
 /** « Share » of Android → Paperless, with the right of this phone. Nothing is sent before a tap on « Send ». */
 class ShareActivity : Activity() {
     private lateinit var frame: FrameLayout
@@ -33,12 +39,18 @@ class ShareActivity : Activity() {
         if (box?.cookie() == null) { say(R.string.share_unpaired); return }
         val files = shared()
         if (files.isEmpty()) { finish(); return }
-        val names = files.map { name(it) }
-        fill(text(getString(R.string.share_ask), 22f), *names.map { text(it) }.toTypedArray(),
-            button(R.string.send) { send(box, files, names) }, button(R.string.cancel) { finish() })
+        if (files.size > MOST) { say(R.string.share_most); return }   // never a part of them without saying so
+        fill(text(getString(R.string.share_ask), 22f), button(R.string.cancel) { finish() })
+        thread {   // the other application may take its time to answer
+            val names = files.map { name(it) }
+            runOnUiThread {
+                if (!isFinishing) fill(text(getString(R.string.share_ask), 22f), *names.map { text(it) }.toTypedArray(),
+                    button(R.string.send) { send(box, files, names) }.apply { filterTouchesWhenObscured = true },   // not through a window laid over it
+                    button(R.string.cancel) { finish() })
+            }
+        }
     }
 
-    /** Only what another application lends: never a file of this one, which another application could name here. */
     private fun shared(): List<Uri> {
         val given: List<Uri?> = if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
             if (Build.VERSION.SDK_INT >= 33) intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
@@ -46,12 +58,12 @@ class ShareActivity : Activity() {
         } else listOf(
             if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
             else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM))
-        return given.filterNotNull().filter { it.scheme == "content" && !isOwn(it.authority, packageName) }.take(20)
+        return given.filterNotNull().filter { isLent(it, packageName) }
     }
 
-    private fun name(u: Uri): String = try {
+    private fun name(u: Uri): String = shortName(try {
         contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
-    } catch (_: Exception) { null } ?: "document"
+    } catch (_: Exception) { null })
 
     private fun fill(vararg views: View) {
         frame.removeAllViews()
@@ -105,7 +117,7 @@ class ShareActivity : Activity() {
             setRequestProperty("Content-Type", "application/octet-stream")
             setRequestProperty("Origin", box.origin)
             setRequestProperty("Cookie", box.cookie())
-            setRequestProperty("X-File-Name", URLEncoder.encode(name.take(150), "UTF-8").replace("+", "%20"))
+            setRequestProperty("X-File-Name", URLEncoder.encode(name, "UTF-8").replace("+", "%20"))
             try {
                 outputStream.use { out.writeTo(it) }
                 when (responseCode) {
@@ -120,5 +132,8 @@ class ShareActivity : Activity() {
         }
     }
 
-    companion object { private const val MAX = 30 shl 20 }   // the same limit as the server
+    companion object { 
+        private const val MAX = 30 shl 20   // the same limit as the server
+        private const val MOST = 20
+    }
 }

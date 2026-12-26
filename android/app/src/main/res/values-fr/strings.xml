@@ -36,4 +36,7 @@
     <string name="notices_keep">Garder</string>
     <string name="notices_stop">Couper</string>
     <string name="notices_off">Les notifications sont coupées.</string>
+    <string name="paper_opening">Ouverture…</string>
+    <string name="paper_failed">Ce papier ne peut pas être affiché ici. Ouvrez-le dans Paperless.</string>
+    <string name="share_most">20 fichiers au plus à la fois. Rien n’a été envoyé.</string>
 </resources>

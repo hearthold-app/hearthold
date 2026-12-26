@@ -119,6 +119,11 @@ class MainActivity : Activity() {
         override fun shouldOverrideUrlLoading(view: WebView, r: WebResourceRequest): Boolean {
             if (same(b, r.url) && r.url.path == "/home/app/notifications") { if (r.hasGesture() && r.isForMainFrame) notices(); return true }
             if (same(b, r.url) && r.url.path == "/home/app/pair") { if (r.hasGesture() && r.isForMainFrame) startActivity(Intent(this@MainActivity, PairActivity::class.java)); return true }
+            if (same(b, r.url) && r.url.path == "/home/paper-file") {
+                val id = paperId(r.url.encodedQuery)
+                if (id != null && r.hasGesture() && r.isForMainFrame) startActivity(PaperActivity.of(this@MainActivity, id))
+                return true
+            }
             if (same(b, r.url) && r.url.path.orEmpty().startsWith("/home/")) return false
             // Paperless and the others: in the browser, never here. Only after a tap: a page opens nothing by itself.
             if (r.hasGesture() && (r.url.scheme == "https" || r.url.scheme == "http")) {
@@ -193,7 +198,8 @@ class MainActivity : Activity() {
         @Suppress("DEPRECATION") super.onActivityResult(asked, result, data)
         if (asked != FILES) return
         val many = data?.clipData?.let { c -> Array(c.itemCount) { c.getItemAt(it).uri } }
-        files?.onReceiveValue(if (result == RESULT_OK) many ?: WebChromeClient.FileChooserParams.parseResult(result, data) else null)
+        val given = if (result == RESULT_OK) many ?: WebChromeClient.FileChooserParams.parseResult(result, data) else null
+        files?.onReceiveValue(given?.filter { isLent(it, packageName) }?.toTypedArray()?.ifEmpty { null })   // the chooser is another application
         files = null
     }
 
