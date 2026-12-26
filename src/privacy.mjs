@@ -173,7 +173,7 @@ export class Policy {
       : this.allowed.has(type) ? { show: true } : this.dateOnly.has(type) ? { show: false, dateOnly: true, reason: 'date-only type' } : { show: false, reason: 'type not allowed' };
     // A misfiled payslip or bank statement: tested on what we have of it (title, text or search excerpt).
     if ((base.show || base.dateOnly) && !(base.show && this.trusted.has(type)) && this.isSensitive(text)) return { show: false, sensitive: true, reason: 'sensitive content' };
-    if (base.show && !this.trusted.has(type) && this.isIdentity(text)) return { show: false, sensitive: true, reason: 'identity document' }; // not for a « date only » type: it is where they belong
+    if (base.show && !this.trusted.has(type) && this.isIdentity(text)) return { show: false, sensitive: true, reason: 'sensitive content' }; // not for a « date only » type: it is where they belong
     return base;
   }
 
