@@ -17,7 +17,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 - Application Hearthold : activer de nouveau les notifications n'efface plus une alerte de la box pas encore lue.
 
-## [0.13.2-alpha.1] - 2026-12-25
+## [0.13.2-alpha.1] - 2026-12-26
 
 **Correction de confidentialité, à installer quelle que soit votre version** : `sudo box update`. La 0.13.1 ne corrigeait qu'une partie du problème.
 
@@ -25,6 +25,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 - **Confidentialité.** Un test appelle maintenant tout ce que Hearthold peut donner, sur un foyer inventé, et bloque une version si un mot privé en sort. Il a trouvé ceci, corrigé ici :
   - Un papier confidentiel mal classé n'était pas reconnu quand ce qui le trahit était coupé par une fin de ligne (« bulletin / de paie ») ou par un tiret, écrit avec les caractères collés de certains PDF, ou placé après 200 000 caractères. Son titre et son texte pouvaient alors aller à l'IA. Même chose pour des codes de récupération.
+  - Une carte d'identité, un passeport, un permis, un titre de séjour ou une carte Vitale sans type, ou rangés par erreur en « Courrier », étaient donnés à l'IA et au tri, titre et texte. Ils sont maintenant reconnus à ce qui est imprimé dessus. Un scan mal lu peut encore échapper à ce filet : donnez-leur un type confidentiel.
   - Un titre qui est un nom de fichier (« bulletin_de_paie », « github-recovery-codes »), un pluriel (« fiches de paie »), des lettres espacées ou une coupure invisible de PDF passaient aussi. Les motifs déjà présents dans votre configuration sont lus dans leur forme élargie, sans rien changer.
   - Un papier piégé (des milliers d'accents empilés) pouvait figer Hearthold près d'une minute.
   - Les notifications au format `json` envoyaient les titres même avec `notify.titles: false`.
