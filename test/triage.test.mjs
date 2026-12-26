@@ -225,3 +225,9 @@ test('an excluded correspondent never leaves: not as the correspondent, not in i
   await runTriage({ documents: paperless([doc({ document_type: 1, correspondent: 10, title: 'Scan 0043' })]), policy, triage: T(), llm: kept });
   assert.equal(kept.sent[0].document.correspondent, 'Volt Énergie', 'other correspondents are still sent');
 });
+
+test('privacy: identity, family and bank papers never reach the model, even when untyped ones may', async () => {
+  const m3 = model(), papers = [doc({ title: 'RIB_banque', content: 'FR76 3000 6000 0112 3456 7890 189' }), doc({ content: 'PASSEPORT PASSPORT' }), doc({ content: 'LIVRET DE FAMILLE\nÉpoux' })];
+  const r3 = await runTriage({ documents: paperless(papers), policy, triage: T({ untyped: 'send' }), llm: m3 });
+  assert.deepEqual([m3.sent.length, r3.not_sent.map((x) => x.reason)], [0, Array(3).fill('personal document')], 'identity, family and bank papers never, even so');
+});

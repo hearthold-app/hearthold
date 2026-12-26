@@ -37,6 +37,8 @@ A payslip filed as "Letter" by mistake would have an allowed type. `documents.se
 
 By default: payslips, bank and card statements, sick notes, medical reports and certificates, lab results, in French and in English. The English profile adds "prescription". If you set the list, it **replaces** the default one. AI triage uses the same list before sending anything to the model.
 
+An **identity document** without a type, or filed as "Letter" by mistake, is refused in the same way: cards, passports, driving licences, residence permits and the French health card are known by what is printed on them. So are French civil status certificates, family record books, criminal records, court rulings and end-of-contract receipts, and any paper whose title says "RIB" (French bank details). A tax notice stays visible: its type is allowed by default. A letter that asks for "a copy of your identity card" stays visible. To show these papers to the AI all the same, put their type in `allowed_types` **and** `trusted_types`. A badly read scan can escape this net.
+
 - In a search, Paperless only returns the beginning of the text and an extract: the net covers the title and those two. When a document is read, the whole text is tested.
 - A sensitive paper that contains none of these words gets through. File your documents, and keep confidential types out of `allowed_types`.
 - A letter that merely mentions your "bank statement" is refused too: better this mistake than the other one.
