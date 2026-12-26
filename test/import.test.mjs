@@ -134,3 +134,20 @@ test('box import: shows, asks, and says what did not arrive', { skip: process.pl
   put(path.join(B, 'state.env'), 'BOX_LANG=en\nAPPS=paperless\n'); fs.truncateSync(f, 5); assert.match(run(f).said, /not installed/);
   fs.rmSync(T, { recursive: true, force: true });
 });
+
+test('import: an event repeated without end never reaches Radicale, the ordinary ones do', async () => {
+  const x = radicale(), rule = (uid, ...l) => event(uid, uid, ...l), big = `DESCRIPTION:${'x'.repeat(100_000)}`;
+  const bad = [['RRULE:FREQ=SECONDLY'], ['rrule;x=y:freq=minutely;count=5'], ['RRULE:FREQ=DAI', ' LY;BYHOUR=1,2,3,4,5;BYMINUTE=1,2,3,4,5'], ['RRULE:FREQ=HOURLY;BYMONTH=2;BYMONTHDAY=30'], ['RRULE:FREQ=DAILY', 'EXRULE:FREQ=SECONDLY'], ['RRULE:FREQ=DAILY', big], [`RDATE:${Array(5000).fill('20260105T180000').join(',')}`, big]];
+  const ancient = ['BEGIN:VEVENT', 'UID:bad-old', 'DTSTART:00010101T100000Z', 'RRULE:FREQ=HOURLY', 'END:VEVENT'];
+  const good = [['RRULE:FREQ=HOURLY'], ['RRULE:FREQ=DAILY;BYHOUR=8,12,20'], ['RRULE:FREQ=WEEKLY;BYDAY=MO', big], ['RRULE:FREQ=YEARLY', big], ['RRULE:FREQ=DAILY;COUNT=5', big], ['RRULE:FREQ=MONTHLY;BYDAY=1MO'], [big]];
+  const r = await x.run(cal('A', ancient, ...bad.map((l, i) => rule(`bad${i}`, ...l)), ...good.map((l, i) => rule(`good${i}`, ...l))), true, 'a.ics');
+  assert.deepEqual([r.total, r.missing], [good.length, 0]); assert.deepEqual(r.notes, [{ code: 'too-often', value: bad.length + 1 }]);
+  assert.ok([...[...x.store.values()][0].values()].every((d) => !/UID:bad/.test(d)));
+});
+
+test('import: a contact cut half-way takes no other with it', () => {
+  const cards = Array.from({ length: 50 }, (_, i) => card(`FN:P${i}`, `TEL:${i}`)); cards[10] = cards[10].replace('END:VCARD\r\n', '');
+  const r = readContacts(cards.join(''));
+  assert.deepEqual([r.items.length, r.broken], [49, 1]);
+  assert.equal(readContacts(card('FN:Camille', 'AGENT:', 'BEGIN:VCARD', 'FN:Assistant', 'END:VCARD')).items.length, 1, 'a card inside another, as the former format allows');
+});

@@ -199,6 +199,7 @@ export const FR = {
   'Empty: %s': 'Vide : %s',
   'Several times in the export, kept once: %s': 'Plusieurs fois dans l’export, gardés une fois : %s',
   'NOT READ, damaged or too large: %s': 'PAS LUS, abîmés ou trop gros : %s',
+  'NOT READ, repeated too often (every minute, for instance) or too large to be repeated: %s': 'PAS LUS, répétés trop souvent (chaque minute, par exemple) ou trop gros pour être répétés : %s',
   'Left aside, busy times without any event: %s': 'Laissées de côté, plages occupées sans événement : %s',
   '%s contact(s) have their photo as a link to the former service: the link is kept, the photo may disappear with that account': '%s contact(s) ont leur photo en lien vers l’ancien service : le lien est gardé, la photo peut disparaître avec ce compte',
   'Radicale does not answer. What arrived stays: the same command goes on from there': 'Radicale ne répond pas. Ce qui est arrivé reste : la même commande reprend là',
