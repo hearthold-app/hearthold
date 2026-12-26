@@ -24,7 +24,15 @@ La limite « seulement Hearthold » est tenue par le téléphone, et depuis le 2
 | Conteneur, par son adresse | oui | pas essayé | non |
 | Autre téléphone relié | oui | pas essayé | non |
 
-Docker redirige ses ports avant « input » : ce filtre-là ne suffit pas. La publication par Docker est imitée par la même redirection, sans Docker lui-même. Le modèle de menace : [MENACES.md](MENACES.md).
+Docker redirige ses ports avant « input » : ce filtre-là ne suffit pas. Ici, la publication par Docker est imitée. Le modèle de menace : [MENACES.md](MENACES.md).
+
+`try-box-docker.sh`, sur GitHub, avec le vrai Docker (29.4.2), le vrai Caddy et le vrai Hearthold, essai 51949450877 du 26/12 :
+
+- Sans la limite, le téléphone modifié atteint la porte des IA et Paperless. Avec elle, l'entrée des téléphones seulement ; Paperless reste ouvert à la maison.
+- Toujours vrai après un redémarrage de Docker, une application remplacée, le tunnel fermé puis rouvert.
+- **Trou trouvé** : `systemctl restart nftables` efface la limite sans fermer le tunnel. Tout redevient joignable.
+- Ne prouvent rien ici, faute de témoin : le SSH de la machine (pas vérifié sans la limite) et l'adresse directe d'un conteneur (Docker la refuse déjà tout seul). Les deux sont prouvés dans l'essai imité.
+- Pas essayé : un redémarrage de la machine, `box update`.
 
 `try-emulator.sh`, sur GitHub, Android 15 dans un émulateur, essai 51947992026 du 26/12 :
 

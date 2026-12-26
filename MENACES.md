@@ -9,7 +9,7 @@ Essai, pas une fonction. Rien ne sort avant que la dernière section soit vide.
 | Qui | Ce qu'il tente | Ce qui l'arrête | Ce qui reste |
 |---|---|---|---|
 | Un inconnu sur Internet | trouver la box, essayer des clés | aucune réponse sans clé connue | une faille de WireGuard ; saturer la ligne |
-| Un téléphone volé, déverrouillé | ouvrir Hearthold | `box devices remove` doit retirer l'appareil **et** sa clé du tunnel | tout ce que Hearthold montre, jusqu'au retrait |
+| Un téléphone volé, déverrouillé | ouvrir Hearthold | `box devices remove`, qui doit aussi retirer la clé du tunnel (pas écrit) | tout ce que Hearthold montre, jusqu'au retrait ; aucun verrou propre à l'application |
 | Un téléphone modifié, ou une clé copiée | atteindre Paperless, Immich, la box en SSH, la maison | `limit.nft`, avant les redirections de Docker | Hearthold seul, avec le code de l'appareil en plus |
 | Une autre application du téléphone | passer par le relais local | mot de passe tiré à chaque ouverture ; une seule destination | une application qui a tous les droits du téléphone |
 | Un téléphone du foyer | en atteindre un autre | `limit.nft` ; une adresse par clé | rien de connu |
@@ -21,12 +21,37 @@ Essai, pas une fonction. Rien ne sort avant que la dernière section soit vide.
 **Règles à tenir**
 1. Le tunnel ajoute une porte, il n'en remplace aucune : le cookie de l'appareil et les règles de confidentialité restent exigés.
 2. La limite est chargée **avant** que `wg0` soit ouvert. Si elle ne se charge pas, le tunnel ne s'ouvre pas.
+   **Pas suffisant** : recharger le pare-feu de la machine l'efface, et le tunnel reste ouvert (essayé avec le vrai Docker). À privilégier : mettre `wg0` dans un espace réseau à part, où seule l'entrée des téléphones existe. Sans règle, il n'y a alors rien d'autre à atteindre ; `limit.nft` devient le second verrou. À essayer.
 3. Elle vit dans le même espace réseau que `wg0`. Si WireGuard tourne dans un conteneur, elle y va aussi.
 4. Une clé par appareil, créée sur le téléphone, jamais envoyée ni sauvegardée. Désactivé au départ, activé par une commande sur la box.
+
+## Relu face à ce qui est écrit (26/12/2026)
+
+**Téléphone volé**
+- Écrit : la box oublie un appareil (`box devices remove`), et rien ne lui répond plus à l'écran du foyer. Le tunnel retiré à la main coupe tout (essayé).
+- **Pas écrit** : le retrait de l'appareil n'enlève pas sa clé du tunnel. Il garderait donc l'entrée, sans les données : la page vide et l'écran du code.
+- **À savoir** : ni l'application Android ni celle de l'iPhone ne demande de code ou d'empreinte à l'ouverture. Le verrou du téléphone est la seule barrière, et l'accès dure 180 jours après le dernier usage. Aujourd'hui il faut en plus être à la maison ou avoir le VPN ; avec le tunnel, non. Le tunnel aggrave donc ce cas : proposer le verrou de l'application avant de le livrer.
+- Le retrait se fait sur la box seulement. Loin de chez soi, on ne peut pas couper un téléphone volé.
+
+**Relais malveillant**
+- Il n'y a aucun relais sur Internet : le téléphone parle à la box. Si une box sans adresse publique en demandait un, il verrait qui parle, quand et combien, et pourrait couper ; pas lire, ni se faire passer pour la box, dont la clé est donnée à la maison par le code à scanner.
+- Le relais local du téléphone (127.0.0.1) : une autre application peut le trouver, mais pas le traverser sans le mot de passe (essayé). Si elle prend le port une fois le relais fermé, la page peut lui donner ce mot de passe, déjà périmé ; elle n'obtient rien de plus, car le certificat de la box est vérifié.
+- **Pas écrit** : une limite du nombre de connexions au relais. Une application peut l'encombrer, sans rien lire.
+
+**Clé copiée**
+- La clé seule ouvre l'entrée des téléphones et rien d'autre : pas de papier sans le cookie de l'appareil. Clé **et** cookie copiés : tout ce que voit ce téléphone. WireGuard ne le signale pas, l'adresse de l'appareil change simplement d'un endroit à l'autre.
+- **Pas écrit** : dans l'essai, la clé est en clair dans les réglages privés de l'application (hors sauvegarde Android). À chiffrer avec le coffre du téléphone (Keystore, Trousseau « cet appareil seulement »).
+- **Pas écrit** : montrer dans `box devices` la dernière adresse et la dernière heure de chaque appareil dans le tunnel.
+
+**Box éteinte, ou adresse changée**
+- Rien ne s'ouvre et rien ne fuit. La page échoue après environ 10 s (essayé avec un téléphone retiré), avec le message du navigateur : il faudra dire « la box ne répond pas ».
+- **Pas écrit** : l'adresse de la box est fixe dans l'essai. Si celle de la maison change, le téléphone frappe chez un inconnu. Celui-ci reçoit une demande chiffrée, sans nom ni donnée, et ne peut pas y répondre à la place de la box ; mais l'accès est perdu jusqu'au retour à la maison. Il faut un nom qui suit l'adresse, ou apprendre la nouvelle à chaque passage.
 
 **Pas réglé**
 - L'entrée des téléphones (`box/phones.caddy`) est à brancher dans la box, avec son certificat habituel : l'essai en crée un à la demande.
 - Règles 2 et 4, et le retrait de la clé avec l'appareil : à écrire dans la box, puis à essayer.
-- La limite avec le vrai Docker, après un redémarrage et après `box update`.
-- Limiter le nombre de connexions par téléphone.
+- La limite effacée quand le pare-feu est rechargé (règle 2). Bloquant.
+- La limite après un redémarrage de la machine et après `box update`.
+- Limiter le nombre de connexions, par téléphone et au relais local.
+- Tout ce qui est marqué « pas écrit » plus haut, et le verrou de l'application.
 - Tout ce qui est propre à Android et à l'iPhone ; une box sans adresse publique (CGNAT).
