@@ -136,7 +136,7 @@ function working(j) {
 }
 function report(j) {
   const r = j.report, ok = !r.missing, old = !r.fresh;
-  const rows = r.parts.map((p) => el('li', { className: p.lost || p.unreadable ? 'late' : '' }, el('div', { className: 'row' }, el('span', { className: 'what' }, text('span', 'name', label(p)), text('span', 'why', [T.arrived(p.arrived, p.total), p.from ? T.span(date(p.from), date(p.to)) : ''].filter(Boolean).join(', ')),
-    p.unreadable ? text('span', 'why', T.unreadable) : null, ...(p.missing || []).map((m) => text('span', 'why', [m.title || T.unnamed, m.date && date(m.date)].filter(Boolean).join(', '))), p.lost > (p.missing || []).length ? text('span', 'why', T.more(p.lost - p.missing.length)) : null))));
+  const rows = r.parts.map((p) => el('li', {}, el('div', { className: 'row' }, el('span', { className: 'what' }, text('span', 'name', label(p)), text('span', p.lost || p.unreadable ? 'why late' : 'why', T.arrived(p.arrived, p.total)), p.from ? text('span', 'why', T.span(date(p.from), date(p.to))) : null,
+    p.unreadable ? text('span', 'why late', T.unreadable) : null, ...(p.missing || []).map((m) => text('span', 'why', [m.title || T.unnamed, m.date && date(m.date)].filter(Boolean).join(', '))), p.lost > (p.missing || []).length ? text('span', 'why', T.more(p.lost - p.missing.length)) : null))));
   show(section(ok ? (old ? T.all : T.done) : T.some(r.missing), el('ul', { className: 'list' }, ...rows), ok ? null : text('p', 'why', T.keepThere(r.missing)), notes(r), undoOf(j.id)), section(T.next, el('ol', { className: 'steps' }, ...T.after.map((t) => text('li', '', t))), another(j.id)));
 }
