@@ -1,7 +1,7 @@
 // A box for the tests of the iOS application: the invented household behind the real codes and cookies of /home/, over HTTPS, with
 // an authority made for the occasion (root → intermediate → leaf, the root left out, as Caddy does).
 //   node ios/ci/box.mjs FOLDER [ADDRESS]     443: the certificate of the authority · 8444: the box · 8445: another box, at the same address
-// FOLDER/link.txt always holds a code that works.
+// FOLDER/link.txt holds a code, for 5 minutes. Deleted, it comes back with a new one.
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -43,10 +43,9 @@ https.createServer(chain('stranger', 'other-mid'), serve).listen(8445);
 https.createServer(chain('good', 'box-mid'), (req, res) => { console.log(443, req.url); res.end(fs.readFileSync(file('box-root.crt'))); }).listen(443);
 
 const print = crypto.createHash('sha256').update(fs.readFileSync(file('box-root.der'))).digest('base64url');
-let made = 0;
+// Never replaced by itself: a test may take minutes between reading a code and using it. It deletes link.txt to have a new one.
 setInterval(() => {
-  if (fs.existsSync(path.join(state, 'pairing.json')) && Date.now() - made < 120e3) return;
-  made = Date.now();
+  if (fs.existsSync(path.join(state, 'pairing.json')) && fs.existsSync(file('link.txt'))) return;
   fs.writeFileSync(file('link.tmp'), `https://${ip}:8444/home/#${devices.newCode(null)}.${print}`);
   fs.renameSync(file('link.tmp'), file('link.txt'));
 }, 200);

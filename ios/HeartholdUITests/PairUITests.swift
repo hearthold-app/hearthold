@@ -14,7 +14,13 @@ final class PairUITests: XCTestCase {
 
     override func tearDown() { picture("end-\(name.filter { $0.isLetter })") }
 
-    private func link() throws -> String { try String(contentsOfFile: folder + "/link.txt", encoding: .utf8) }
+    private func current() throws -> String { try String(contentsOfFile: folder + "/link.txt", encoding: .utf8) }
+    /// A code just made: it lasts 5 minutes, and a slow machine needs some of them.
+    private func link() throws -> String {
+        try FileManager.default.removeItem(atPath: folder + "/link.txt")
+        until("the box makes a code") { FileManager.default.fileExists(atPath: folder + "/link.txt") }
+        return try current()
+    }
 
     private func picture(_ name: String) {
         let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -113,7 +119,7 @@ final class PairUITests: XCTestCase {
         connect(link.replacingOccurrences(of: ":8444", with: ":8445"))
         XCTAssertTrue(app.staticTexts["error"].waitForExistence(timeout: 40))
         XCTAssertTrue(app.staticTexts["error"].label.contains("n’est pas la box"), app.staticTexts["error"].label)
-        XCTAssertEqual(try self.link(), link, "the code was not used")
+        XCTAssertEqual(try current(), link, "the code was not used")
         picture("4-refused")
     }
 }
