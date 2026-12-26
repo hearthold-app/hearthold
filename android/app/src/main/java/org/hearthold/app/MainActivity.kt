@@ -40,6 +40,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        if (state == null) PaperActivity.sweep(this)
         frame = FrameLayout(this).apply { respectSystemBars() }
         setContentView(frame)
     }

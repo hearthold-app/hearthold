@@ -39,4 +39,5 @@
     <string name="paper_opening">Opening…</string>
     <string name="paper_failed">This paper cannot be shown here. Open it in Paperless.</string>
     <string name="share_most">20 files at most at a time. Nothing was sent.</string>
+    <string name="paper_long">The first %1$d pages of %2$d. Open it in Paperless to see the rest.</string>
 </resources>
