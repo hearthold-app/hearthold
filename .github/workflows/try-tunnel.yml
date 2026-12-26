@@ -1,5 +1,5 @@
 name: Tunnel trial (not to be used)
-on: { push: { branches: [try/tunnel] } }
+on: { push: { branches: [try/tunnel], paths: ['app/**', 'tunnel/**', 'try-emulator.sh'] } }
 permissions: { contents: read }
 concurrency: { group: try-tunnel, cancel-in-progress: true }
 jobs:

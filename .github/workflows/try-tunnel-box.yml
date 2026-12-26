@@ -1,0 +1,15 @@
+name: Tunnel trial, the box (not to be used)
+on: { push: { branches: [try/tunnel], paths: ['box/**', 'try-box-docker.sh', '.github/workflows/try-tunnel-box.yml'] } }
+permissions: { contents: read }
+concurrency: { group: try-tunnel-box, cancel-in-progress: true }
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, ref: main, path: hearthold }
+      - run: sudo apt-get -qq update && sudo apt-get -qq install -y wireguard-tools nftables >/dev/null
+      - run: sudo --preserve-env=GITHUB_ACTIONS bash try-box-docker.sh hearthold
