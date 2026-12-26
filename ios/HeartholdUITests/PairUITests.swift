@@ -97,9 +97,15 @@ final class PairUITests: XCTestCase {
         picture("5-notifications-on")
         XCTAssertEqual(told().count, 1, "the box knows")
         said.buttons["OK"].tap()
-        let banner = system.otherElements.matching(NSPredicate(format: "label CONTAINS 'échéance'")).firstMatch
-        XCTAssertTrue(banner.waitForExistence(timeout: 20), "the message of the box")
+        // The banner stays six seconds, and the slow machine of the tests may look too late: the list of the phone keeps the message.
+        let banner = system.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'à surveiller'")).firstMatch
+        if !banner.waitForExistence(timeout: 20) {
+            system.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.002)).press(forDuration: 0.1, thenDragTo: system.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.9)))
+            XCTAssertTrue(banner.waitForExistence(timeout: 20), "the message of the box")
+        }
         picture("6-message")
+        XCUIDevice.shared.press(.home)
+        app.activate()
         until("the box is told that it was shown") { !((told().first?["sent"] as? [String: Any]) ?? [:]).isEmpty }
 
         let change = page.links["Modifier"]
