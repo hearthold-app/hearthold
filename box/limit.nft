@@ -1,4 +1,4 @@
-# What a phone may reach through the tunnel, decided by the box: Hearthold and nothing else, even if the phone was modified.
+# What a phone may reach through the tunnel, decided by the box: its own door (phones.caddy: /home/ and nothing else), even if the phone was modified.
 # Before any redirection (priority raw): Docker sends its published ports elsewhere before « input », which would then see nothing.
 table inet hearthold_tunnel
 delete table inet hearthold_tunnel
@@ -6,7 +6,7 @@ table inet hearthold_tunnel {
   chain from_phones {
     type filter hook prerouting priority raw; policy accept;
     iifname != "wg0" return
-    ip saddr 10.77.0.0/24 ip daddr 10.77.0.1 tcp dport 8444 accept
+    ip saddr 10.77.0.0/24 ip daddr 10.77.0.1 tcp dport 8460 accept
     counter drop
   }
   # Nothing starts from the box, its containers or the home towards a phone.

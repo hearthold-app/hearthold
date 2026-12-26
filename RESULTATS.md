@@ -19,11 +19,24 @@ La limite « seulement Hearthold » est tenue par le téléphone, et depuis le 2
 |---|---|---|---|
 | Hearthold | oui | oui | oui |
 | Autre service de la box | oui | non | non |
+| Porte des IA (8444) | oui | pas essayé | non |
 | Service publié par Docker | oui | **oui** | non |
 | Conteneur, par son adresse | oui | pas essayé | non |
 | Autre téléphone relié | oui | pas essayé | non |
 
 Docker redirige ses ports avant « input » : ce filtre-là ne suffit pas. La publication par Docker est imitée par la même redirection, sans Docker lui-même. Le modèle de menace : [MENACES.md](MENACES.md).
 
-Pas encore lancé : `try-emulator.sh` (premier essai GitHub du 26/12 : l'émulateur n'a pas démarré en 5 minutes) : WebView, autre VPN actif, vérification en arrière-plan, taille ajoutée. Rien n'est prouvé sur Android ni sur iPhone.
+`try-emulator.sh`, sur GitHub, Android 15 dans un émulateur, essai 51947992026 du 26/12 :
+
+| Essai | Résultat |
+|---|---|
+| Autorisations demandées | Internet et état du réseau ; pas celle des VPN |
+| Sans le tunnel | la box ne répond pas |
+| Page dans la WebView, envoi de 300 Ko compris | environ 1 s |
+| La même, pendant qu'un autre VPN tient le téléphone | environ 1 s, l'autre VPN reste actif |
+| Tunnel ouvert, au repos | 480 octets en 120 s |
+| Téléphone retiré de la box | plus rien ne passe |
+| Requête de l'application elle-même, et vérification en arrière-plan | **échec** : Android n'envoie pas le mot de passe au relais ; corrigé ensuite, à confirmer |
+
+Pas prouvé : l'arrière-plan et la veille, tout vrai téléphone, l'iPhone.
 Reste à étudier : iPhone (proxy de WKWebView), box sans adresse publique (CGNAT), licences, batterie d'un vrai téléphone.

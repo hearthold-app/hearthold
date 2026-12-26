@@ -23,14 +23,14 @@ import androidx.webkit.ProxyConfig
 import androidx.webkit.ProxyController
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import java.io.IOException
 import java.net.InetSocketAddress
-import java.net.Proxy
-import java.net.URL
+import java.net.Socket
 import java.security.KeyStore
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
-import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLSocket
 import javax.net.ssl.TrustManagerFactory
 import kotlin.concurrent.thread
 import org.hearthold.tunnel.Link
@@ -51,11 +51,21 @@ class Given(c: Context) {
     fun ask(t: Link): Int {
         val ks = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null); setCertificateEntry("box", cert) }
         val tm = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(ks) }
-        val c = URL(home).openConnection(Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", t.port().toInt()))) as HttpsURLConnection
-        c.sslSocketFactory = SSLContext.getInstance("TLS").apply { init(null, tm.trustManagers, null) }.socketFactory
-        c.setRequestProperty("Proxy-Authorization", "Basic " + Base64.encodeToString("app:${t.password()}".toByteArray(), Base64.NO_WRAP))
-        c.connectTimeout = 15000; c.readTimeout = 15000
-        return try { c.responseCode } finally { c.disconnect() }
+        // HttpsURLConnection keeps the password of the proxy for itself (« Failed to authenticate with proxy »): the way through is asked here, then TLS as usual.
+        val (host, port) = get("target").split(":")
+        return Socket().use { s ->
+            s.soTimeout = 15000
+            s.connect(InetSocketAddress("127.0.0.1", t.port().toInt()), 15000)
+            val pass = Base64.encodeToString("app:${t.password()}".toByteArray(), Base64.NO_WRAP)
+            s.getOutputStream().write("CONNECT $host:$port HTTP/1.1\r\nHost: $host:$port\r\nProxy-Authorization: Basic $pass\r\n\r\n".toByteArray())
+            val way = StringBuilder()
+            while (!way.endsWith("\r\n\r\n")) { val b = s.getInputStream().read(); if (b < 0 || way.length > 4096) throw IOException("no way through the tunnel"); way.append(b.toChar()) }
+            if (way.split(" ").getOrNull(1) != "200") throw IOException("the tunnel refused: ${way.lines().first()}")
+            val tls = SSLContext.getInstance("TLS").apply { init(null, tm.trustManagers, null) }.socketFactory.createSocket(s, host, port.toInt(), true) as SSLSocket
+            tls.sslParameters = tls.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" } // the name is checked too, not only the authority
+            tls.outputStream.write("GET /home/ HTTP/1.1\r\nHost: $host:$port\r\nConnection: close\r\n\r\n".toByteArray())
+            tls.inputStream.bufferedReader().readLine()?.split(" ")?.getOrNull(1)?.toIntOrNull() ?: throw IOException("no answer")
+        }
     }
 }
 

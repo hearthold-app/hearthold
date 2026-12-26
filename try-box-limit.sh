@@ -18,7 +18,7 @@ class H(http.server.BaseHTTPRequestHandler):
   def do_GET(s): s.send_response(200); s.end_headers(); s.wfile.write(b'$4')
   def log_message(s,*a): pass
 http.server.ThreadingHTTPServer(('$2',$3),H).serve_forever()" & }
-serve box 0.0.0.0 8444 hearthold; serve box 0.0.0.0 22 ssh; serve docker 0.0.0.0 80 paperless; serve ph2 0.0.0.0 9000 phone2
+serve box 0.0.0.0 8460 hearthold; serve box 0.0.0.0 8444 ai; serve box 0.0.0.0 22 ssh; serve docker 0.0.0.0 80 paperless; serve ph2 0.0.0.0 9000 phone2
 ns box nft -f - <<'N'
 table ip nat {
   chain pre {
@@ -31,14 +31,14 @@ sleep 2
 get() { ns "$1" curl -s -m 3 "http://$2" || echo -; }
 row() { printf '%-52s %s\n' "$1" "$2"; [ "$2" = "$3" ] || { echo "  EXPECTED: $3"; FAIL=1; }; }
 echo "== without the limit"
-row "Hearthold" "$(get ph1 10.77.0.1:8444)" hearthold; row "another service of the box" "$(get ph1 10.77.0.1:22)" ssh
+row "Hearthold" "$(get ph1 10.77.0.1:8460)" hearthold; row "another service of the box" "$(get ph1 10.77.0.1:22)" ssh; row "the door of the AI (8444)" "$(get ph1 10.77.0.1:8444)" ai
 row "a service published by Docker" "$(get ph1 10.77.0.1:8443)" paperless; row "a container, by its own address" "$(get ph1 172.30.0.2:80)" paperless; row "the other phone" "$(get ph1 10.77.0.3:9000)" phone2
 echo "== an « input » filter alone, as one would first write it"
 ns box nft -f - <<'N'
 table inet naive {
   chain i {
     type filter hook input priority 0;
-    iifname "wg0" tcp dport != 8444 drop
+    iifname "wg0" tcp dport != 8460 drop
   }
 }
 N
@@ -46,12 +46,12 @@ row "another service of the box" "$(get ph1 10.77.0.1:22)" -; row "a service pub
 ns box nft delete table inet naive
 echo "== with the limit (box/limit.nft)"
 ns box nft -f "$W/box/limit.nft"; ns box nft -f "$W/box/limit.nft"   # twice: it replaces itself
-row "Hearthold" "$(get ph1 10.77.0.1:8444)" hearthold; row "another service of the box" "$(get ph1 10.77.0.1:22)" -
+row "Hearthold" "$(get ph1 10.77.0.1:8460)" hearthold; row "another service of the box" "$(get ph1 10.77.0.1:22)" -; row "the door of the AI (8444)" "$(get ph1 10.77.0.1:8444)" -
 row "a service published by Docker" "$(get ph1 10.77.0.1:8443)" -; row "a container, by its own address" "$(get ph1 172.30.0.2:80)" -; row "the other phone" "$(get ph1 10.77.0.3:9000)" -
-row "the box by its home address" "$(get ph1 10.200.1.1:8444)" hearthold   # outside the tunnel: the home network, as today
+row "the box by its home address" "$(get ph1 10.200.1.1:8460)" hearthold   # outside the tunnel: the home network, as today
 ns ph1 ping -c1 -W2 10.77.0.1 >/dev/null 2>&1 && r=answers || r=-; row "ping" "$r" -
-ns ph1 ip addr add 10.77.0.3/32 dev lo; r=$(ns ph1 curl -s -m 3 --interface 10.77.0.3 http://10.77.0.1:8444 || echo -); row "with the address of the other phone" "$r" -
+ns ph1 ip addr add 10.77.0.3/32 dev lo; r=$(ns ph1 curl -s -m 3 --interface 10.77.0.3 http://10.77.0.1:8460 || echo -); row "with the address of the other phone" "$r" -
 row "the box towards a phone" "$(get box 10.77.0.3:9000)" -
 row "Paperless, from the home network" "$(get ph1 10.200.1.1:8443)" paperless
-ns box wg set wg0 peer "$(wg pubkey < ph2.k)" remove; row "phone removed" "$(get ph2 10.77.0.1:8444)" -; row "the other one still works" "$(get ph1 10.77.0.1:8444)" hearthold
+ns box wg set wg0 peer "$(wg pubkey < ph2.k)" remove; row "phone removed" "$(get ph2 10.77.0.1:8460)" -; row "the other one still works" "$(get ph1 10.77.0.1:8460)" hearthold
 kill $(jobs -p) 2>/dev/null || true; [ "$FAIL" = 0 ] && echo ALL AS EXPECTED; exit $FAIL

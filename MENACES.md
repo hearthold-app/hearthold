@@ -16,6 +16,8 @@ Essai, pas une fonction. Rien ne sort avant que la dernière section soit vide.
 | La box compromise | remonter vers les téléphones | `to_phones` tant que son noyau est sain | une box compromise lit déjà tout : hors de portée du tunnel |
 | L'opérateur, le Wi-Fi d'un café | lire, modifier | WireGuard, puis le HTTPS de la box vérifié par l'application | l'heure, la quantité et l'adresse de la maison se voient |
 
+**Une entrée pour les téléphones seulement** (8460) : `/home/` et rien d'autre. Le port 8444, qui sert aussi l'accès des IA (MCP), n'est pas joignable par le tunnel, même avec un jeton valide. `try-phone-door.sh`, avec le vrai Caddy et le vrai Hearthold : 19 façons d'écrire `/mcp`, le calendrier ou l'état, avec et sans jeton, aucune ne passe.
+
 **Règles à tenir**
 1. Le tunnel ajoute une porte, il n'en remplace aucune : le cookie de l'appareil et les règles de confidentialité restent exigés.
 2. La limite est chargée **avant** que `wg0` soit ouvert. Si elle ne se charge pas, le tunnel ne s'ouvre pas.
@@ -23,7 +25,7 @@ Essai, pas une fonction. Rien ne sort avant que la dernière section soit vide.
 4. Une clé par appareil, créée sur le téléphone, jamais envoyée ni sauvegardée. Désactivé au départ, activé par une commande sur la box.
 
 **Pas réglé**
-- Le port 8444 sert aussi l'accès des IA (MCP). Un jeton le protège, mais un téléphone n'a rien à y faire : il faut une entrée réservée à `/home/`.
+- L'entrée des téléphones (`box/phones.caddy`) est à brancher dans la box, avec son certificat habituel : l'essai en crée un à la demande.
 - Règles 2 et 4, et le retrait de la clé avec l'appareil : à écrire dans la box, puis à essayer.
 - La limite avec le vrai Docker, après un redémarrage et après `box update`.
 - Limiter le nombre de connexions par téléphone.
