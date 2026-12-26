@@ -25,14 +25,14 @@ test('leaks: every output, for the household and for each member', { timeout: 12
 // The list of the outputs comes from the code. Something new and not covered fails here: call it in leaks/run.mjs, or say below why it can tell nothing.
 const NOT_CALLED = {
   commands: { init: 'writes a configuration, from the names of the types only', 'box-wire': 'sets the applications of the box up, before any paper; its imports are called on their own', 'box-qr': 'draws the text it is given' },
-  options: { demo: 'the fictional household', pdf: 'the papers of the dossier already checked, stamped', for: 'chooses among them', year: 'chooses among them', recipient: 'the name stamped on them', 'paperless-url': 'init', 'accept-write-token': 'init', extra: 'init', force: 'init', 'no-env': 'init' },
+  options: { away: 'home pair: a right of the phone, no paper', demo: 'the fictional household', pdf: 'the papers of the dossier already checked, stamped', for: 'chooses among them', year: 'chooses among them', recipient: 'the name stamped on them', 'paperless-url': 'init', 'accept-write-token': 'init', extra: 'init', force: 'init', 'no-env': 'init' },
 };
 // Every module that sends, prints, writes or logs, and what looks at it.
 const WAYS_OUT = {
   'app.mjs': 'logs', 'ask.mjs': 'AI question, home ask', 'audit.mjs': 'audit log', 'box-wire.mjs': 'it sets the applications up; its imports: home moving, box import photos', 'cli.mjs': 'the commands', 'connectors/actual.mjs': 'logs', 'connectors/caldav.mjs': 'reads; the reminder',
   'connectors/immich-album.mjs': 'reads', 'connectors/immich.mjs': 'reads', 'connectors/immich-view.mjs': 'reads', 'import.mjs': 'home moving; box import, on the terminal of the box', 'photo-import.mjs': 'box import photos', 'moving.mjs': 'home moving, logs', 'home/moving.mjs': 'the phone: home moving', 'papers.mjs': 'home papers, paper, paper-thumb, paper-file', 'photos.mjs': 'home photos, photo', 'home/papers.mjs': 'the phone: home papers', 'home/photos.mjs': 'the phone: home photos', 'home/privacy.mjs': 'the phone: home privacy', 'home/health.mjs': 'the phone: home data', 'connectors/paperless.mjs': 'reads; triage --apply', 'deposit.mjs': 'home deposit', 'dossier.mjs': 'dossier', 'home.mjs': 'home', 'home/app.mjs': 'the phone: home data', 'home/ask.mjs': 'the phone: home ask',
   'home/deposit.mjs': 'the phone: home deposit', 'home/push.mjs': 'the phone: home push', 'home/sw.mjs': 'the phone: push', 'http.mjs': 'the server', 'init.mjs': 'not a paper: a configuration', 'llm.mjs': 'AI question, AI sorting', 'mcp.mjs': 'the tools', 'members.mjs': 'logs',
-  'notify.mjs': 'notify', 'pdf.mjs': 'the dossier in one PDF', 'push.mjs': 'push', 'stdio.mjs': 'upcoming_deadlines by serve --stdio', 'triage-apply.mjs': 'triage --apply, --undo', 'triage-schedule.mjs': 'logs: numbers only', 'triage.mjs': 'triage, AI sorting', 'zip-write.mjs': 'dossier: the file',
+  'notify.mjs': 'notify', 'pdf.mjs': 'the dossier in one PDF', 'push.mjs': 'push', 'stdio.mjs': 'upcoming_deadlines by serve --stdio', 'triage-apply.mjs': 'triage --apply, --undo', 'triage-schedule.mjs': 'logs: numbers only', 'triage.mjs': 'triage, AI sorting', 'tunnel.mjs': 'public keys and addresses of the phones, for the box only', 'zip-write.mjs': 'dossier: the file',
 };
 
 test('leaks: nothing Hearthold can give out is left aside', () => {

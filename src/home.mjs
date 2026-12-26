@@ -1,6 +1,7 @@
 // Home screen of the household (/home/): the week and the deadlines on a phone, read-only, without any AI.
 // Same tools as the AI, hence the same privacy rules and the same narrowing by member. A phone never holds the token of the AI:
 // it exchanges a one-time code (hearthold home pair) for a cookie of its own, which opens nothing but /home/.
+import { KEY, freeAddress, writePeers } from './tunnel.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -53,14 +54,14 @@ export class Devices {
   static read(file) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } }
 
   /** A new code; it replaces the previous one. `member`: null for the whole household. `deposit`: this phone may add papers. `photos`: it shows those of the household. */
-  newCode(member, deposit = false, photos = false) {
+  newCode(member, deposit = false, photos = false, away = false) {
     const code = Array.from({ length: 10 }, () => ALPHABET[crypto.randomInt(ALPHABET.length)]).join('');
-    this.write(this.pairing, { hash: sha(code), member, deposit, photos: photos && member === null, expires: Date.now() + CODE_MINUTES * 60e3, tries: 0 });
+    this.write(this.pairing, { hash: sha(code), member, deposit, photos: photos && member === null, away, expires: Date.now() + CODE_MINUTES * 60e3, tries: 0 });
     return `${code.slice(0, 5)}-${code.slice(5)}`;
   }
 
   /** Synchronous from the reading to the deletion: two requests at the same time cannot both use the code. */
-  exchange(code, name) {
+  exchange(code, name, tunnelKey = null) {
     const p = Devices.read(this.pairing);
     if (!p) return null;
     const drop = () => fs.rmSync(this.pairing, { force: true });
@@ -71,8 +72,10 @@ export class Devices {
     }
     drop(); // before the device exists: if this fails, nothing is given
     const id = crypto.randomBytes(4).toString('hex'), key = crypto.randomBytes(32).toString('base64url');
-    this.write(path.join(this.dir, `${id}.json`), { hash: sha(key), member: p.member, deposit: p.deposit === true, photos: p.photos === true, name, created: today() });
-    return { id, cookie: `${id}.${key}` };
+    // Away from home: only if the code says so, and with a new key each time. A key already known would survive the removal of one of its two devices.
+    const known = this.tunnels(), address = p.away === true && KEY.test(tunnelKey ?? '') && !known.some((t) => t.key === tunnelKey) ? freeAddress(known.map((t) => t.address)) : null;
+    this.write(path.join(this.dir, `${id}.json`), { hash: sha(key), member: p.member, deposit: p.deposit === true, photos: p.photos === true, ...(address ? { tunnel: { key: tunnelKey, address } } : {}), name, created: today() });
+    return { id, cookie: `${id}.${key}`, address };
   }
 
   /** The device of a cookie, or null. Its last use is the date of its file. */
@@ -93,6 +96,21 @@ export class Devices {
   get(id) {
     const file = path.join(this.dir, `${id}.json`), d = Devices.read(file);
     try { return d && Date.now() - fs.statSync(file).mtimeMs <= KEEP_DAYS * DAY ? { member: d.member } : null; } catch { return null; }
+  }
+
+  /** The keys of the devices that still exist and are still used: { key, address, member }. */
+  tunnels() {
+    let names = [];
+    try { names = fs.readdirSync(this.dir); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    return names.filter((f) => /^[0-9a-f]{8}\.json$/.test(f)).sort().flatMap((f) => {
+      const file = path.join(this.dir, f), d = Devices.read(file), t = d?.tunnel;
+      try { return t && KEY.test(t.key) && Date.now() - fs.statSync(file).mtimeMs <= KEEP_DAYS * DAY ? [{ key: t.key, address: t.address, member: d.member }] : []; } catch { return []; } // removed meanwhile
+    });
+  }
+
+  /** `members`: the ids of today, null for the household. A key shared by two devices opens to neither. */
+  syncTunnel(file, members) {
+    writePeers(file, () => { const l = this.tunnels(); return l.filter((t) => members.includes(t.member) && l.filter((x) => x.key === t.key || x.address === t.address).length === 1); });
   }
 
   remove(id) {
@@ -131,8 +149,10 @@ function parts(e) {
 
 /** `principals`: the household (id null) and each member of the configuration, with their own sources. `demo`: the household is
  *  invented, the screen opens to anyone, without a code or a cookie. */
-export function createHome({ home, principals, policy, audit, demo = false, depositTo = null, moveTo = null, llm = null, llmUrl = null, llmAtHome = false, englishOnly = true, album = null, log = () => {}, fetchImpl }) {
+export function createHome({ home, principals, policy, audit, demo = false, depositTo = null, moveTo = null, llm = null, llmUrl = null, llmAtHome = false, englishOnly = true, album = null, tunnelFile = null, log = () => {}, fetchImpl }) {
   const devices = new Devices(home.state_dir);
+  /** Who may come through the tunnel, again: at each change, and from time to time (see src/tunnel.mjs). */
+  const tunnel = () => { if (!tunnelFile || demo) return; try { devices.syncTunnel(tunnelFile, principals.map((p) => p.id)); } catch (e) { log(`tunnel: ${e.message}`); fs.rmSync(tunnelFile, { force: true }); } };
   const files = Object.fromEntries(Object.entries(FILES).map(([k, [f, type]]) => [k, { type, body: fs.readFileSync(new URL(`./home/${f}`, import.meta.url)) }]));
   const deposit = home.deposit && depositTo ? createDeposit({ ...depositTo, audit: audit.forClient('home'), log, fetchImpl }) : null;
   const assistant = home.assistant && (llm || demo) ? createAssistant({ llm: demo ? new FakeChat() : llm, url: demo ? null : llmUrl, atHome: llmAtHome, policy, stateDir: demo ? null : home.state_dir, tokensPerDay: home.assistant_tokens_per_day, log }) : null;
@@ -236,12 +256,13 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
     if (name === 'pair') {
       let body = '';
       try { for await (const c of req) { body += c; if (body.length > 1024) return send(413, { error: 'too large' }, { Connection: 'close' }); } } catch { return; }
-      let code;
-      try { code = JSON.parse(body).code; } catch { /* refused below */ }
-      const d = typeof code === 'string' ? devices.exchange(code, deviceName(String(req.headers['user-agent'] || ''))) : null;
+      let code, key = null;
+      try { ({ code, key = null } = JSON.parse(body)); } catch { /* refused below */ }
+      const d = typeof code === 'string' ? devices.exchange(code, deviceName(String(req.headers['user-agent'] || '')), typeof key === 'string' ? key : null) : null;
       if (!d) return send(401, { error: 'code refused' });
       audit.record({ tool: 'home_pair', args: { device: d.id } });
-      return send(200, { ok: true }, { 'Set-Cookie': cookie(d.cookie, KEEP_DAYS) });
+      if (d.address) tunnel();
+      return send(200, { ok: true, address: d.address || undefined }, { 'Set-Cookie': cookie(d.cookie, KEEP_DAYS) });
     }
     const reading = name === 'papers' || name === 'paper' || name === 'paper-thumb' || name === 'paper-file';
     if (reading || name === 'data' || name === 'privacy' || name === 'photos' || name === 'photo' || name === 'leave' || name === 'deposit' || name === 'ask' || name === 'push' || name === 'moving' || act) {
@@ -255,7 +276,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
       const d = devices.find(given);
       // The member is looked up every time: once out of the configuration, their devices open nothing.
       const who = d && principals.find((p) => p.id === d.member);
-      if (d && (!who || name === 'leave')) { devices.remove(d.id); push?.forget(d.id); }
+      if (d && (!who || name === 'leave')) { devices.remove(d.id); tunnel(); push?.forget(d.id); }
       if (name === 'leave') return send(200, { ok: true }, { 'Set-Cookie': cookie('', 0) });
       if (!who) return send(401, { error: 'not paired' }, given ? { 'Set-Cookie': cookie('', 0) } : {});
       if (reading) return paper(name, send, who, url.searchParams, req, res);
@@ -281,6 +302,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
     const f = Object.hasOwn(files, name) ? files[name] : null;
     return f ? send(200, req.method === 'HEAD' ? '' : f.body, { 'Content-Type': f.type }) : send(404, { error: 'not found' });
   }
+  handle.tunnel = tunnel;
   handle.push = push; // started by the server, not by the tests
   return handle;
 }

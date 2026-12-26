@@ -70,7 +70,7 @@ process.stdout.on('error', (e) => { if (e.code === 'EPIPE') process.exit(0); thr
 
 async function main(argv) {
   const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: {
-    stdio: { type: 'boolean' }, http: { type: 'boolean' }, demo: { type: 'boolean' }, config: { type: 'string', short: 'c' }, member: { type: 'string' }, json: { type: 'boolean' }, household: { type: 'boolean' }, deposit: { type: 'boolean' }, since: { type: 'string' }, apply: { type: 'string' }, out: { type: 'string' }, yes: { type: 'boolean', short: 'y' }, force: { type: 'boolean' }, 'paperless-url': { type: 'string' }, 'accept-write-token': { type: 'boolean' }, extra: { type: 'string' }, 'no-env': { type: 'boolean' }, undo: { type: 'string' }, 'dry-run': { type: 'boolean' }, 'with-private': { type: 'boolean' }, for: { type: 'string' }, recipient: { type: 'string' }, year: { type: 'string' },
+    stdio: { type: 'boolean' }, http: { type: 'boolean' }, demo: { type: 'boolean' }, config: { type: 'string', short: 'c' }, member: { type: 'string' }, json: { type: 'boolean' }, household: { type: 'boolean' }, away: { type: 'boolean' }, deposit: { type: 'boolean' }, since: { type: 'string' }, apply: { type: 'string' }, out: { type: 'string' }, yes: { type: 'boolean', short: 'y' }, force: { type: 'boolean' }, 'paperless-url': { type: 'string' }, 'accept-write-token': { type: 'boolean' }, extra: { type: 'string' }, 'no-env': { type: 'boolean' }, undo: { type: 'string' }, 'dry-run': { type: 'boolean' }, 'with-private': { type: 'boolean' }, for: { type: 'string' }, recipient: { type: 'string' }, year: { type: 'string' },
     help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' } } });
   const cmd = positionals[0];
   if (values.version) return console.log(VERSION);
@@ -220,6 +220,7 @@ async function main(argv) {
     }
     if (action === 'remove') {
       if (!devices.remove(id ?? '')) throw new Error(tr('no such device: see « home devices »'));
+      if (cfg.home.tunnel_file) devices.syncTunnel(cfg.home.tunnel_file, [null, ...members.map((m) => m.id)]);
       return console.log(tr('device disconnected'));
     }
     if (action === 'alert') { // the box, about itself; nothing of it goes to the log
@@ -235,8 +236,9 @@ async function main(argv) {
     if (values.member && !members.some((m) => m.id === values.member)) throw new Error(tr('unknown member: %s', values.member));
     if (members.length && !values.member && !values.household) throw new Error(tr('whose phone? --member %s, or --household to show everything', members.map((m) => m.id).join(' | --member ')));
     if (values.deposit && !cfg.home.deposit) throw new Error('--deposit: set home.deposit to true first (see docs/accueil.en.md)');
+    if (values.away && !cfg.home.tunnel_file) throw new Error(tr('--away: this Hearthold has no tunnel'));
     const photos = !values.member && cfg.home.photos && !!cfg.immich?.view_key;
-    const code = devices.newCode(values.member || null, !!values.deposit, photos);
+    const code = devices.newCode(values.member || null, !!values.deposit, photos, !!values.away);
     const link = cfg.home.public_url ? `${cfg.home.public_url}/home/#${code}` : null;
     if (values.json) return console.log(JSON.stringify({ code, link }));
     console.log((values.member ? tr('This phone will see: what %s may see.', members.find((m) => m.id === values.member).name)
@@ -273,8 +275,9 @@ async function main(argv) {
     if (!t) { log(`member ${p.id}: no ${ENV_PREFIX}TOKEN${envSuffix(p.id)}, not served over HTTP`); continue; }
     members.push({ id: p.id, server: p.server, sources: p.sources, token: t, calendarToken: secret('CALENDAR_TOKEN' + envSuffix(p.id)) || null });
   }
-  const home = cfg.home.enabled ? createHome({ home: cfg.home, principals, policy: cfg.policy, audit, log, demo, moveTo: cfg.home.moving && cfg.caldav?.import_password ? { calendars: { home: cfg.caldav.url.replace(/\/*$/, '/'), user: cfg.caldav.import_username, password: cfg.caldav.import_password, zone: cfg.caldav.timezone } } : null, album: cfg.home.photos && !demo && cfg.immich?.view_key ? new ImmichView(cfg.immich) : null, englishOnly: demo ? false : cfg.immich?.english_only ?? true, llm: cfg.home.assistant && !demo ? new Llm(cfg.llm) : null, llmUrl: cfg.llm?.url, llmAtHome: cfg.llm?.at_home === true, depositTo: cfg.home.deposit && !demo ? { url: cfg.paperless.url, token: secret('PAPERLESS_DEPOSIT_TOKEN') } : null }) : null;
+  const home = cfg.home.enabled ? createHome({ home: cfg.home, tunnelFile: cfg.home.tunnel_file, principals, policy: cfg.policy, audit, log, demo, moveTo: cfg.home.moving && cfg.caldav?.import_password ? { calendars: { home: cfg.caldav.url.replace(/\/*$/, '/'), user: cfg.caldav.import_username, password: cfg.caldav.import_password, zone: cfg.caldav.timezone } } : null, album: cfg.home.photos && !demo && cfg.immich?.view_key ? new ImmichView(cfg.immich) : null, englishOnly: demo ? false : cfg.immich?.english_only ?? true, llm: cfg.home.assistant && !demo ? new Llm(cfg.llm) : null, llmUrl: cfg.llm?.url, llmAtHome: cfg.llm?.at_home === true, depositTo: cfg.home.deposit && !demo ? { url: cfg.paperless.url, token: secret('PAPERLESS_DEPOSIT_TOKEN') } : null }) : null;
   const srv = createHttpServer({ server, token, calendarToken, sources, members, home, cfg, log });
+  if (home && cfg.home.tunnel_file) { home.tunnel(); setInterval(home.tunnel, 15e3).unref(); } // an old list opens to nobody
   if (home?.push) { home.push.start(); log(`notifications to the phones every day at ${cfg.home.notifications_at} (${cfg.home.timezone})`); }
   srv.listen(cfg.http.port, cfg.http.host, () => {
     log(`${VERSION} ready on http://${cfg.http.host}:${cfg.http.port}/mcp${demo ? ' (demo household)' : ''}`);

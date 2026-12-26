@@ -96,6 +96,7 @@ export function loadConfig({ file, demo = false, env = process.env } = {}) {
   }
   cfg.home = parseHome(raw.home ?? (demo ? { enabled: true, budget: true, assistant: true, photos: true } : {}));
   cfg.home.state_dir = path.resolve(base, cfg.home.state_dir);
+  cfg.home.tunnel_file = env[`${ENV_PREFIX}BOX_TUNNEL`] || null; // the same
   cfg.home.health_file = env[`${ENV_PREFIX}BOX_HEALTH`] || null; // set by the box, not a setting
   cfg.household = parseMembers(cfg.members, cfg.shared, cfg.members_unassigned);
 
