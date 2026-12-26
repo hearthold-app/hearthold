@@ -72,6 +72,16 @@ const WIDER = {
   'bulletin de (salaire|paie)': 'bulletins? de (salaire|paie|paye)', 'fiche de paie': 'fiches? de (salaire|paie|paye)',
   'releve (de compte|bancaire|de carte)': 'releves? (de comptes?\\b|bancaire|de carte)', 'arret de travail': 'arrets? de travail',
 };
+// An identity document without a type, or filed as a letter. Known by what is printed on it, never by its name alone: many letters ask for
+// « a copy of your identity card ». Not in the configuration, which would lack it on every box already installed.
+const IDENTITY = [
+  '(?:<[^\\S\\n]?){6}', // the lines for machines: P<FRAEXEMPLE<<CAMILLE<<<<<<
+  'republique francaise\\W{0,40}(?:carte nationale d.identite|passeport|titre de sejour|permis de conduire)',
+  'carte nationale d.identite\\W{0,10}(?:identity card|n[o0°º]?\\W{0,6}[0-9a-z]{0,4}\\d{4})',
+  'passeport\\W{0,10}passport', '(?:passport|identity card|driving licen[cs]e)\\W{0,5}(?:no|number)\\W{0,5}[0-9a-z]{0,5}\\d{4}',
+  'permis de conduire\\W{0,10}(?:republique francaise|driving licen[cs]e)', 'permis de conduire[\\s\\S]{0,300}\\b4 ?b\\b', 'titre de sejour\\W{0,10}residence permit',
+  '\\bvitale\\W{0,40}emise? le\\b',
+].map((x) => new RegExp(x, 'i'));
 const MAX_SCAN = 200000; // never run the patterns on more text than this at once
 /**
  * Does a text match one of the patterns? All of it is looked at, by overlapping slices, as it is and as a person reads it: a text layer cuts
@@ -114,6 +124,7 @@ export class Policy {
     const sp = p.documents.sensitive_patterns;
     if (!Array.isArray(sp) || sp.some((s) => typeof s !== 'string' || s.length > 300)) throw new Error('privacy.documents.sensitive_patterns: list of patterns (300 characters max)');
     try { this.sensitive = sp.map((s) => new RegExp(unaccent(Object.hasOwn(WIDER, s) ? WIDER[s] : s).trim(), 'i')); } catch (e) { throw new Error(`privacy.documents.sensitive_patterns: ${e.message}`); }
+    this.identity = sp.length ? IDENTITY : []; // a household that emptied the list wants no net
     this.blockers = p.block_patterns.map((s) => {
       if (typeof s !== 'string' || s.length > 300) throw new Error('privacy.block_patterns: each entry must be a string (300 chars max)');
       return new RegExp(s, 'i');
@@ -162,6 +173,7 @@ export class Policy {
       : this.allowed.has(type) ? { show: true } : this.dateOnly.has(type) ? { show: false, dateOnly: true, reason: 'date-only type' } : { show: false, reason: 'type not allowed' };
     // A misfiled payslip or bank statement: tested on what we have of it (title, text or search excerpt).
     if ((base.show || base.dateOnly) && !(base.show && this.trusted.has(type)) && this.isSensitive(text)) return { show: false, sensitive: true, reason: 'sensitive content' };
+    if (base.show && !this.trusted.has(type) && this.isIdentity(text)) return { show: false, sensitive: true, reason: 'identity document' }; // not for a « date only » type: it is where they belong
     return base;
   }
 
@@ -173,6 +185,9 @@ export class Policy {
 
   /** Does a text look like a payslip, a bank statement, a medical paper…? (accents and case ignored) */
   isSensitive(text) { return matches(this.sensitive, String(text ?? ''), unaccent); }
+
+  /** Is it an identity document itself, not a letter about one? */
+  isIdentity(text) { return matches(this.identity, String(text ?? ''), unaccent); }
 
   /** Mask identifiers in a text. The input is truncated first, so patterns never run on huge strings. */
   redact(text, max = MAX_SCAN) {
@@ -205,7 +220,7 @@ export class Policy {
       untyped_documents: d.untyped === 'allow' ? 'shown' : 'withheld',
       date_only_types: [...this.dateOnly].map((t) => `${t}: only its title and deadline date, never its content`),
       blocked_whatever_the_type: 'documents whose title or text looks like recovery codes, backup codes or seed phrases',
-      withheld_by_content: `${this.sensitive.length} patterns (payslip, bank statement, medical papers…): a misfiled document that matches is withheld whatever its type`
+      withheld_by_content: `${this.sensitive.length} patterns (payslip, bank statement, medical papers…)${this.identity.length ? ' and identity documents' : ''}: a misfiled document that matches is withheld whatever its type`
         + (this.trusted.size ? `, except for the types shared on purpose: ${[...this.trusted].join(', ')}` : ''),
       masked_in_text: REDACTION_ORDER.filter((k) => this.rules.redact[k]),
       max_characters_per_document: this.rules.max_chars,

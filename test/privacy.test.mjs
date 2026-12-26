@@ -93,3 +93,14 @@ test('masking stays fast on a hostile text', () => {
   for (const s of ['1 ', 'aa11 ', 'A1', '1\u00a0', '1   ', 'aa11   ', '0 1.']) new Policy({ redact: { phone: true, email: true } }).redact(s.repeat(100000));
   assert.ok(Date.now() - t < 5000, `${Date.now() - t} ms`);
 });
+
+test('identity documents: known by what is printed on them, without a type or misfiled; a letter about one stays visible', () => {
+  const p = new Policy({ documents: { allowed_types: ['Courrier', 'Identité', 'Permis'], trusted_types: ['Permis'], date_only_types: ['Pièce d\'identité'] } }), see = (content, type = 'Courrier') => p.classify({ title: 'scan_001', type, content });
+  for (const t of ['REPUBLIQUE FRANCAISE\nCARTE NATIONALE D IDENTITE\nNom: EXEMPLE', 'CARTE NATIONALE D’IDENTITÉ N° : 120175012345', 'P<FRAEXEMPLE<<CAMILLE<<<<<<<<<<<<', 'IDFRAEXEMPLE< < < < < < < <075012', 'PASSEPORT\nPASSPORT', 'PERMIS DE CONDUIRE RÉPUBLIQUE FRANÇAISE',
+    'Permis de conduire\n1. EXEMPLE 2. CAMILLE 4a. 01.01.2020 4b. 01.01.2035', 'TITRE DE SÉJOUR / RESIDENCE PERMIT', 'carte Vitale\némise le 01/01/2020', 'Driving Licence No: EXEMP901011']) for (const type of ['Courrier', null, 'Identité']) assert.equal(see(t, type).reason, 'identity document', t);
+  for (const t of ['Merci de joindre une copie de votre carte nationale d’identité ou passeport.', 'République française, préfecture du Rhône. Votre demande de passeport est prête.', 'Votre permis de conduire a perdu 4 points', 'Mettez à jour votre carte Vitale en pharmacie', 'if a < b then << c'])
+    assert.equal(see(t).show, true, t);
+  assert.equal(see('PASSEPORT PASSPORT', 'Permis').show, true, 'shown on purpose');
+  assert.deepEqual([see('PASSEPORT PASSPORT', 'Pièce d\'identité').dateOnly, see('PASSEPORT PASSPORT', 'Pièce d\'identité').sensitive], [true, undefined], 'its title and date stay useful');
+  assert.equal(new Policy({ documents: { sensitive_patterns: [] } }).classify({ title: 'x', type: null, content: 'PASSEPORT PASSPORT' }).show, true, 'no net, as asked');
+});
