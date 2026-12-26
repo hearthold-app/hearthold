@@ -72,7 +72,33 @@ const WIDER = {
   'bulletin de (salaire|paie)': 'bulletins? de (salaire|paie|paye)', 'fiche de paie': 'fiches? de (salaire|paie|paye)',
   'releve (de compte|bancaire|de carte)': 'releves? (de comptes?\\b|bancaire|de carte)', 'arret de travail': 'arrets? de travail',
 };
+// An identity document without a type, or filed as a letter. Known by what is printed on it, never by its name alone: many letters ask for
+// « a copy of your identity card ». Not in the configuration, which would lack it on every box already installed.
+const IDENTITY = [
+  '(?:<[^\\S\\n]?){6}', // the lines for machines: P<FRAEXEMPLE<<CAMILLE<<<<<<
+  'republique francaise\\W{0,40}(?:carte nationale d.identite|passeport|titre de sejour|permis de conduire)',
+  'carte nationale d.identite\\W{0,10}(?:identity card|n[o0°º]?\\W{0,6}[0-9a-z]{0,4}\\d{4})',
+  'passeport\\W{0,10}passport', '(?:passport|identity card|driving licen[cs]e)\\W{0,5}(?:no|number)\\W{0,5}[0-9a-z]{0,5}\\d{4}',
+  'permis de conduire\\W{0,10}(?:republique francaise|driving licen[cs]e)', 'permis de conduire[\\s\\S]{0,300}\\b4 ?b\\b', 'titre de sejour\\W{0,10}residence permit',
+  '\\bvitale\\W{0,40}emise? le\\b',
+  // Civil status, justice, end of a job: the same, by their own words.
+  'acte de (?:naissance|mariage|deces)[\\s\\S]{0,400}\\b(?:est|sont) (?:nee?s?|decedee?s?)\\b', '(?:extrait|copie integrale)\\W{1,5}(?:d.|de l.)?acte de (?:naissance|mariage|deces)\\W{0,10}(?:commune|ville|mairie|n[o°º]?\\W{0,4}\\d)',
+  'livret de famille\\W{0,20}(?:epou|mariage|extrait|delivre|republique|pere|mere|premier)', 'republique francaise\\W{0,40}livret de famille',
+  'casier judiciaire national', 'tribunal[\\s\\S]{0,200}\\bjugement d[eu]\\b', 'recu pour solde de tout compte',
+].map((x) => new RegExp(x, 'i'));
+const RIB = /(?<![a-z])rib(?![a-z])/i; // in a title only: an invoice says « RIB » too, and its numbers are masked
 const MAX_SCAN = 200000; // never run the patterns on more text than this at once
+let last = null; // several lists of patterns look at the same paper in a row; forgotten at once, no paper stays in memory
+/** A slice of text as it is, then as a person reads it. */
+function readings(raw) {
+  if (last?.raw === raw) return last.forms;
+  const end = /[-\u00ad\u2010-\u2015\u2212\u00ac\u0002][^\S\n]*\n\s*/g;
+  const words = (t) => t.normalize('NFKC').replace(/[\p{Cf}\p{Variation_Selector}\u034f]/gu, '').replace(/[^\p{L}\p{M}\p{N}'’]+/gu, ' ');
+  const spaced = (t) => t.replace(/(?<![\p{L}\p{N}])\p{L}(?: \p{L}(?![\p{L}\p{N}])){1,}/gu, (m) => m.replaceAll(' ', ''));
+  if (!last) queueMicrotask(() => { last = null; });
+  last = { raw, forms: [raw, words(raw.replace(end, '')), words(raw.replace(end, ' ')), words(spaced(raw))] };
+  return last.forms;
+}
 /**
  * Does a text match one of the patterns? All of it is looked at, by overlapping slices, as it is and as a person reads it: a text layer cuts
  * « bulletin / de paie » at the end of a line, hyphenates it, writes « fi » in one character or an accent apart, or hides characters in it.
@@ -82,10 +108,7 @@ export function matches(patterns, text, fold = (s) => s) {
   // Marks piled on one letter are cut first (ordering 200,000 of them takes a minute), and long blanks (they would hide a cut between two slices).
   text = text.replace(/(\p{M}{4})\p{M}+/gu, '$1').replace(/[^\S\n]{3,}/g, '   ').replace(/\s{20,}/g, '\n\n');
   for (let at = 0; at === 0 || at < text.length; at += MAX_SCAN - 1000) {
-    const raw = text.slice(at, at + MAX_SCAN), end = /[-\u00ad\u2010-\u2015\u2212\u00ac\u0002][^\S\n]*\n\s*/g;
-    const words = (t) => t.normalize('NFKC').replace(/[\p{Cf}\p{Variation_Selector}\u034f]/gu, '').replace(/[^\p{L}\p{M}\p{N}'’]+/gu, ' ');
-    const spaced = (t) => t.replace(/(?<![\p{L}\p{N}])\p{L}(?: \p{L}(?![\p{L}\p{N}])){1,}/gu, (m) => m.replaceAll(' ', ''));
-    for (const t of new Set([raw, words(raw.replace(end, '')), words(raw.replace(end, ' ')), words(spaced(raw))].map(fold))) if (patterns.some((re) => re.test(t))) return true;
+    for (const t of new Set(readings(text.slice(at, at + MAX_SCAN)).map(fold))) if (patterns.some((re) => re.test(t))) return true;
   }
   return false;
 }
@@ -114,6 +137,7 @@ export class Policy {
     const sp = p.documents.sensitive_patterns;
     if (!Array.isArray(sp) || sp.some((s) => typeof s !== 'string' || s.length > 300)) throw new Error('privacy.documents.sensitive_patterns: list of patterns (300 characters max)');
     try { this.sensitive = sp.map((s) => new RegExp(unaccent(Object.hasOwn(WIDER, s) ? WIDER[s] : s).trim(), 'i')); } catch (e) { throw new Error(`privacy.documents.sensitive_patterns: ${e.message}`); }
+    this.identity = sp.length ? IDENTITY : []; // a household that emptied the list wants no net
     this.blockers = p.block_patterns.map((s) => {
       if (typeof s !== 'string' || s.length > 300) throw new Error('privacy.block_patterns: each entry must be a string (300 chars max)');
       return new RegExp(s, 'i');
@@ -162,6 +186,7 @@ export class Policy {
       : this.allowed.has(type) ? { show: true } : this.dateOnly.has(type) ? { show: false, dateOnly: true, reason: 'date-only type' } : { show: false, reason: 'type not allowed' };
     // A misfiled payslip or bank statement: tested on what we have of it (title, text or search excerpt).
     if ((base.show || base.dateOnly) && !(base.show && this.trusted.has(type)) && this.isSensitive(text)) return { show: false, sensitive: true, reason: 'sensitive content' };
+    if (base.show && !this.trusted.has(type) && this.isIdentity(text, doc.title)) return { show: false, sensitive: true, reason: 'sensitive content' }; // not for a « date only » type: it is where they belong
     return base;
   }
 
@@ -173,6 +198,9 @@ export class Policy {
 
   /** Does a text look like a payslip, a bank statement, a medical paper…? (accents and case ignored) */
   isSensitive(text) { return matches(this.sensitive, String(text ?? ''), unaccent); }
+
+  /** Is it an identity document itself, not a letter about one? */
+  isIdentity(text, title = '') { return matches(this.identity, String(text ?? ''), unaccent) || (this.identity.length > 0 && RIB.test(unaccent(title ?? ''))); }
 
   /** Mask identifiers in a text. The input is truncated first, so patterns never run on huge strings. */
   redact(text, max = MAX_SCAN) {
@@ -205,7 +233,7 @@ export class Policy {
       untyped_documents: d.untyped === 'allow' ? 'shown' : 'withheld',
       date_only_types: [...this.dateOnly].map((t) => `${t}: only its title and deadline date, never its content`),
       blocked_whatever_the_type: 'documents whose title or text looks like recovery codes, backup codes or seed phrases',
-      withheld_by_content: `${this.sensitive.length} patterns (payslip, bank statement, medical papers…): a misfiled document that matches is withheld whatever its type`
+      withheld_by_content: `${this.sensitive.length} patterns (payslip, bank statement, medical papers…)${this.identity.length ? ' and identity, civil status or court documents' : ''}: a misfiled document that matches is withheld whatever its type`
         + (this.trusted.size ? `, except for the types shared on purpose: ${[...this.trusted].join(', ')}` : ''),
       masked_in_text: REDACTION_ORDER.filter((k) => this.rules.redact[k]),
       max_characters_per_document: this.rules.max_chars,

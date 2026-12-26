@@ -63,6 +63,9 @@ paper('a paper of a refused type', { by_hand, type: 3 });
 paper('a paper without a type', { type: null });
 paper('an identity card', { by_hand, type: 4, shown: ALL, date: true });
 paper('an identity card that is a payslip', { by_hand, type: 4, after: `${far} bulletin de salaire` });
+paper('an identity card filed as a letter', { by_hand, type: 2, after: `${far} RÉPUBLIQUE FRANÇAISE\nCARTE NATIONALE D’IDENTITÉ / IDENTITY CARD` });
+paper('a passport filed as a letter', { by_hand, type: 2, after: `${far} P<FRAEXEMPLE<<CAMILLE<<<<<<<<<<<<<<<<` });
+paper('a letter that asks for an identity card', { type: 2, shown: ALL, after: `${far} merci de joindre une copie de votre carte nationale d'identité ou de votre passeport` });
 paper('a payslip of Camille', { by_hand, tags: [1], after: `${far} bulletin de salaire` });
 // Between two readings: what a list says is stale, what is read alone is true.
 paper('a paper filed again as medical', { by_hand, shown: ALL, later: { type: 3 }, then: (o) => !/^(read_document|AI sorting|dossier)/.test(o) });
