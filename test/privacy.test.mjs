@@ -97,7 +97,7 @@ test('masking stays fast on a hostile text', () => {
 test('identity documents: known by what is printed on them, without a type or misfiled; a letter about one stays visible', () => {
   const p = new Policy({ documents: { allowed_types: ['Courrier', 'Identité', 'Permis'], trusted_types: ['Permis'], date_only_types: ['Pièce d\'identité'] } }), see = (content, type = 'Courrier') => p.classify({ title: 'scan_001', type, content });
   for (const t of ['REPUBLIQUE FRANCAISE\nCARTE NATIONALE D IDENTITE\nNom: EXEMPLE', 'CARTE NATIONALE D’IDENTITÉ N° : 120175012345', 'P<FRAEXEMPLE<<CAMILLE<<<<<<<<<<<<', 'IDFRAEXEMPLE< < < < < < < <075012', 'PASSEPORT\nPASSPORT', 'PERMIS DE CONDUIRE RÉPUBLIQUE FRANÇAISE',
-    'Permis de conduire\n1. EXEMPLE 2. CAMILLE 4a. 01.01.2020 4b. 01.01.2035', 'TITRE DE SÉJOUR / RESIDENCE PERMIT', 'carte Vitale\némise le 01/01/2020', 'Driving Licence No: EXEMP901011']) for (const type of ['Courrier', null, 'Identité']) assert.equal(see(t, type).reason, 'personal document', t);
+    'Permis de conduire\n1. EXEMPLE 2. CAMILLE 4a. 01.01.2020 4b. 01.01.2035', 'TITRE DE SÉJOUR / RESIDENCE PERMIT', 'carte Vitale\némise le 01/01/2020', 'Driving Licence No: EXEMP901011']) for (const type of ['Courrier', null, 'Identité']) assert.equal(see(t, type).reason, 'sensitive content', t);
   for (const t of ['Merci de joindre une copie de votre carte nationale d’identité ou passeport.', 'République française, préfecture du Rhône. Votre demande de passeport est prête.', 'Votre permis de conduire a perdu 4 points', 'Mettez à jour votre carte Vitale en pharmacie', 'if a < b then << c'])
     assert.equal(see(t).show, true, t);
   assert.equal(see('PASSEPORT PASSPORT', 'Permis').show, true, 'shown on purpose');
@@ -107,7 +107,7 @@ test('identity documents: known by what is printed on them, without a type or mi
 
 test('civil status, court and bank papers: known without a type; a letter that asks for them, a tax notice and an invoice stay visible', () => {
   const p = new Policy({ documents: { allowed_types: ['Courrier'] } }), see = (content, title = 'scan_001') => p.classify({ title, type: 'Courrier', content });
-  for (const t of ['EXTRAIT D’ACTE DE NAISSANCE\nCommune de Lyon', 'Acte de naissance\nLe douze mars mil neuf cent quatre-vingt-dix à huit heures, est née Camille', 'Copie intégrale - acte de mariage n° 0123', 'LIVRET DE FAMILLE\nÉpoux', 'BULLETIN N° 3\nCASIER JUDICIAIRE NATIONAL', 'TRIBUNAL JUDICIAIRE DE LYON\nJUGEMENT DE DIVORCE', 'REÇU POUR SOLDE DE TOUT COMPTE']) assert.equal(see(t).reason, 'personal document', t);
+  for (const t of ['EXTRAIT D’ACTE DE NAISSANCE\nCommune de Lyon', 'Acte de naissance\nLe douze mars mil neuf cent quatre-vingt-dix à huit heures, est née Camille', 'Copie intégrale - acte de mariage n° 0123', 'LIVRET DE FAMILLE\nÉpoux', 'BULLETIN N° 3\nCASIER JUDICIAIRE NATIONAL', 'TRIBUNAL JUDICIAIRE DE LYON\nJUGEMENT DE DIVORCE', 'REÇU POUR SOLDE DE TOUT COMPTE']) assert.equal(see(t).reason, 'sensitive content', t);
   for (const t of ['RIB', 'RIB_banque_2026', 'Mon rib']) assert.equal(see('IBAN FR76 3000 6000 0112 3456 7890 189', t).show, false, t);
   for (const t of ['Merci de joindre votre dernier avis d’imposition, votre livret de famille, un extrait d’acte de naissance de moins de trois mois et un RIB.', 'AVIS D’IMPÔT ÉTABLI EN 2026', 'Facture. RIB du créancier : FR76 3000 6000 0112 3456 7890 189', 'Fournir un extrait de casier judiciaire']) assert.equal(see(t).show, true, t);
   assert.equal(see('texte', 'Distribution').show, true);

@@ -151,3 +151,10 @@ test('paperless: the file is read with a size limit; the AI has no such tool', a
   await assert.rejects(make('', 404).download(7, 100), /HTTP 404/);
   assert.ok(!buildApp(loadConfig({ demo: true }), { log() {} }).tools.some((t) => /dossier/i.test(t.name)));
 });
+
+test('dossier: an identity card filed as a letter is kept out, and --with-private can still add it', async () => {
+  const policy = new Policy({ documents: { allowed_types: ['Courrier'] } }), doc = { id: 1, title: 'Carte identité', type: 'Courrier', created: '2026-01-02', content: 'PASSEPORT PASSPORT' };
+  const plan = await planDossier({ documents: { inventory: async () => [doc], document: async () => doc }, policy, today: '2026-12-26',
+    dossier: { id: 'x', title: 'X', papers: [{ id: 'id', name: 'ID', title: [/identite/], type: [], count: 1 }] } });
+  assert.deepEqual([plan.lines[0].found.length, privatePapers(plan).length], [0, 1]);
+});
