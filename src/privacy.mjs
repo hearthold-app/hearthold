@@ -74,6 +74,7 @@ const WIDER = {
 };
 // An identity document without a type, or filed as a letter. Known by what is printed on it, never by its name alone: many letters ask for
 // « a copy of your identity card ». Not in the configuration, which would lack it on every box already installed.
+const SICK_PAY = '(?:attestation|releve|decompte)s? (?:de paiement )?(?:des |de vos |d.)?indemnites journalieres'; // it tells a sick leave
 const IDENTITY = [
   '(?:<[^\\S\\n]?){6}', // the lines for machines: P<FRAEXEMPLE<<CAMILLE<<<<<<
   'republique francaise\\W{0,40}(?:carte nationale d.identite|passeport|titre de sejour|permis de conduire)',
@@ -85,8 +86,9 @@ const IDENTITY = [
   'acte de (?:naissance|mariage|deces)[\\s\\S]{0,400}\\b(?:est|sont) (?:nee?s?|decedee?s?)\\b', '(?:extrait|copie integrale)\\W{1,5}(?:d.|de l.)?acte de (?:naissance|mariage|deces)\\W{0,10}(?:commune|ville|mairie|n[o°º]?\\W{0,4}\\d)',
   'livret de famille\\W{0,20}(?:epou|mariage|extrait|delivre|republique|pere|mere|premier)', 'republique francaise\\W{0,40}livret de famille',
   'casier judiciaire national', 'tribunal[\\s\\S]{0,200}\\bjugement d[eu]\\b', 'recu pour solde de tout compte',
+  `(?:^|\\n)\\W{0,5}${SICK_PAY}\\W{0,5}(?:\\n|$)`, `${SICK_PAY}[\\s\\S]{0,800}?\\b\\d{1,2}\\W\\d{1,2}\\W\\d{4}\\W{1,12}(?:au\\W{1,3})?\\d{1,2}\\W\\d{1,2}\\W\\d{4}`, // a heading, or with its period
 ].map((x) => new RegExp(x, 'i'));
-const RIB = /(?<![a-z])rib(?![a-z])/i; // in a title only: an invoice says « RIB » too, and its numbers are masked
+const BY_TITLE = new RegExp(`(?<![a-z])rib(?![a-z])|${SICK_PAY}`, 'i'); // in a title only: an invoice says « RIB » too, and its numbers are masked
 const MAX_SCAN = 200000; // never run the patterns on more text than this at once
 let last = null; // several lists of patterns look at the same paper in a row; forgotten at once, no paper stays in memory
 /** A slice of text as it is, then as a person reads it. */
@@ -211,7 +213,7 @@ export class Policy {
   isSensitive(text) { return matches(this.sensitive, String(text ?? ''), unaccent); }
 
   /** Is it an identity document itself, not a letter about one? */
-  isIdentity(text, title = '') { return matches(this.identity, String(text ?? ''), unaccent) || (this.identity.length > 0 && RIB.test(unaccent(title ?? ''))); }
+  isIdentity(text, title = '') { return matches(this.identity, String(text ?? ''), unaccent) || (this.identity.length > 0 && BY_TITLE.test(unaccent(title ?? ''))); }
 
   /** Mask identifiers in a text. The input is truncated first, so patterns never run on huge strings. */
   redact(text, max = MAX_SCAN) {

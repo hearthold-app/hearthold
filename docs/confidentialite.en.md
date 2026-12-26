@@ -9,6 +9,8 @@ One file (for example `config/privacy.en.json`) decides what the AI may see. **T
 - **What the model is shown goes to your AI provider.** To keep everything at home, use a local model ([which model?](clients.en.md#which-model)).
 - **They rely on how your papers are filed.** A safety net catches the most common mistakes ([misfiled papers](#misfiled-papers)), not all of them.
 - **Masking looks for patterns.** A number written in an unusual way can get through. It is a net, not a guarantee.
+- **Masking is for the text given to the AI only.** A visible paper opens **whole** on the phone: a certificate of health cover or of benefits (CAF, France Travail) shows its number there. These papers stay visible because their deadlines are useful; to hide them, give them a type that is not in `allowed_types`.
+- **French bank details (RIB)** are known by their title, or by the heading "relevé d'identité bancaire". When only the text says "RIB", the paper stays visible, since invoices say it too: its IBAN is masked for the AI, but can be read on the paper opened on the phone. File it under a confidential type.
 
 ## Documents
 
@@ -37,7 +39,7 @@ A payslip filed as "Letter" by mistake would have an allowed type. `documents.se
 
 By default: payslips, bank and card statements, sick notes, medical reports and certificates, lab results, in French and in English. The English profile adds "prescription". If you set the list, it **replaces** the default one. AI triage uses the same list before sending anything to the model.
 
-An **identity document** without a type, or filed as "Letter" by mistake, is refused in the same way: cards, passports, driving licences, residence permits and the French health card are known by what is printed on them. So are French civil status certificates, family record books, criminal records, court rulings and end-of-contract receipts, and any paper whose title says "RIB" (French bank details). A tax notice stays visible: its type is allowed by default. A letter that asks for "a copy of your identity card" stays visible. To show these papers to the AI all the same, put their type in `allowed_types` **and** `trusted_types`. A badly read scan can escape this net.
+An **identity document** without a type, or filed as "Letter" by mistake, is refused in the same way: cards, passports, driving licences, residence permits and the French health card are known by what is printed on them. So are French civil status certificates, family record books, criminal records, court rulings, end-of-contract receipts and statements of sick pay (they tell a sick leave), and any paper whose title says "RIB" (French bank details). A tax notice stays visible: its type is allowed by default. A letter that asks for "a copy of your identity card" stays visible. To show these papers to the AI all the same, put their type in `allowed_types` **and** `trusted_types`. A badly read scan can escape this net.
 
 - In a search, Paperless only returns the beginning of the text and an extract: the net covers the title and those two. When a document is read, the whole text is tested.
 - A sensitive paper that contains none of these words gets through. File your documents, and keep confidential types out of `allowed_types`.
