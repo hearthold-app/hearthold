@@ -1,3 +1,6 @@
+<!-- One colour (themed icon, notification): the door is a hole. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF" android:pathData="M54,32 L76,51 L76,76 L62,76 L62,61 L46,61 L46,76 L32,76 L32,51 Z" />
+    <group android:scaleX="0.195" android:scaleY="0.195" android:translateX="4.08" android:translateY="3.89">
+        <path android:fillColor="#FFFFFF" android:strokeColor="#FFFFFF" android:strokeWidth="26" android:strokeLineJoin="round" android:pathData="M256,138 L390,258 H346 V376 H303 V326 a47,47 0 0 0 -94,0 V376 H166 V258 H122 Z" />
+    </group>
 </vector>
