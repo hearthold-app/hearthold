@@ -33,7 +33,7 @@ export function whoSaw(file, now = Date.now()) {
   for (const l of list) {
     let e;
     try { e = JSON.parse(l); } catch { doubt++; continue; }
-    if (!e || typeof e !== 'object') { doubt++; continue; }
+    if (typeof e?.tool !== 'string') { doubt++; continue; }
     const at = Date.parse(e.at), dated = at >= BEFORE && at <= now + 864e5;
     if (!dated) doubt++;
     else { first = first === null ? at : Math.min(first, at); if (at < from) continue; }

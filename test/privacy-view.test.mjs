@@ -65,6 +65,11 @@ test('privacy: a tool nobody listed is counted, and so is what was written while
   assert.equal(r.since, new Date(NOW - 3600e3).toISOString(), 'a wrong date is not where the log begins');
 });
 
+test('privacy: a line that does not say which tool is told', () => {
+  put({ tool: 'read_document', shown: [1] }, { shown: [2] }, { tool: 7, shown: [3] }, '[]', 'null');
+  assert.deepEqual([whoSaw(file, NOW).papers, whoSaw(file, NOW).doubt], [1, 4]);
+});
+
 test('privacy: one line longer than what is read is « cannot be told », never « nothing »', () => {
   fs.writeFileSync(file, JSON.stringify({ at: new Date(NOW).toISOString(), tool: 'read_document', shown: [1], args: { x: 'y'.repeat(5 * 1024 * 1024) } }) + '\n');
   const r = whoSaw(file, NOW);

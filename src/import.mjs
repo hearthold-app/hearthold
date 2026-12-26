@@ -26,7 +26,7 @@ function components(text, names) {
       else if (!m) head.push(folded);
       continue;
     }
-    if (begin && kind === now.kind && now.open.length === 1 && kind !== 'VCARD') { broken++; now = { kind, open: [kind], lines: [{ raw: folded, depth: 0 }] }; continue; } // the one before has no end
+    if (begin && kind === now.kind && now.open.length === 1 && !/^AGENT[;:]/i.test(now.lines.at(-1).raw[0])) { broken++; now = { kind, open: [kind], lines: [{ raw: folded, depth: 0 }] }; continue; } // the one before has no end
     now.lines.push({ raw: folded, depth: m ? 0 : now.open.length });
     if (begin) now.open.push(kind);
     else if (m) {
@@ -59,13 +59,36 @@ function repair(lines) {
 
 const write = (lines) => lines.flatMap((l) => l.raw).join('\r\n');
 
+const SPAN = 1200, HEAVY = 20 << 20; // the days that readable() asks for, and what one event may weigh once unfolded over them
+/**
+ * An event « every second », found in an unwanted invitation for instance: Radicale unfolds every repetition in memory, for each
+ * phone that asks, and the whole box goes down with it. Such an event is never sent to it.
+ */
+function tooOften(lines, size) {
+  const from = /^(\d{4})(\d{2})(\d{2})/.exec(prop(lines, 'DTSTART')?.value), old = from ? Math.max(0, (Date.now() - Date.UTC(2000, from[2] - 1, from[3])) / 864e5 + (2000 - from[1]) * 365) : 0; // they are counted from the first one
+  let times = 0;
+  for (const l of lines) {
+    const m = l.depth === 1 && /^(RRULE|EXRULE|RDATE)(?:;(?:"[^"]*"|[^":])*)?:(.*)$/is.exec(unfold(l.raw));
+    if (!m) continue;
+    if (m[1].toUpperCase() === 'RDATE') { times += m[2].split(',').length; continue; }
+    const r = Object.fromEntries(m[2].toUpperCase().split(';').map((x) => x.trim().split('='))), n = (k) => r[k]?.split(',').length ?? 1, by = Object.keys(r).filter((k) => k.startsWith('BY'));
+    if (!['HOURLY', 'DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].includes(r.FREQ) || (r.FREQ === 'HOURLY' && by.length)) return true; // some of these never fall on any date, and are looked for without end
+    const aDay = (r.FREQ === 'HOURLY' ? 24 : 1) * n('BYHOUR') * n('BYMINUTE') * n('BYSECOND');
+    if (aDay > 24 || aDay * old > 200_000) return true;
+    const days = { WEEKLY: 172 * n('BYDAY'), MONTHLY: 40 * n('BYMONTHDAY') * (r.BYDAY ? 5 * n('BYDAY') : 1), YEARLY: by.length ? SPAN : 4 }[r.FREQ] ?? SPAN;
+    times += Math.min(Number(r.COUNT) || Infinity, Math.min(days, SPAN) * aDay);
+  }
+  return times * size > HEAVY;
+}
+
 /** One .ics: its calendar, and one object for each event or task, with its exceptions and its time zones. */
 export function readCalendar(content, fallback) {
   const { found, head, broken } = components(content, ['VEVENT', 'VTODO', 'VJOURNAL', 'VTIMEZONE', 'VFREEBUSY']), zones = new Map(), groups = new Map();
-  let twice = 0, other = 0;
+  let twice = 0, other = 0, often = 0;
   for (const c of found) {
     if (c.kind === 'VTIMEZONE') { const id = prop(c.lines, 'TZID')?.value; if (id && !zones.has(id)) zones.set(id, c); continue; }
     if (c.kind === 'VFREEBUSY') { other++; continue; }
+    if (tooOften(c.lines, c.lines.reduce((n, l) => n + l.raw.reduce((k, x) => k + x.length, 0), 0))) { often++; continue; }
     repair(c.lines);
     let uid = prop(c.lines, 'UID')?.value;
     if (!uid) { // the same export always gives the same one
@@ -95,7 +118,7 @@ export function readCalendar(content, fallback) {
       data: ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//hearthold//import//EN', ...needed, body, 'END:VCALENDAR', ''].join('\r\n') };
   });
   const name = prop(head.map((raw) => ({ raw, depth: 1 })), 'X-WR-CALNAME');
-  return { name: (text(name) || clean(fallback) || 'Import').normalize('NFC'), items, broken, twice, other };
+  return { name: (text(name) || clean(fallback) || 'Import').normalize('NFC'), items, broken, twice, other, often };
 }
 
 /** One .vcf. Contacts of Google have no identity of their own: it is made from what they hold, without what changes at each export. */
@@ -119,7 +142,7 @@ export function readContacts(content) {
 
 /** What an export holds: { calendars: [{ name, items }], contacts, notes: [{ code, value }] }. Nothing left out is left unsaid. */
 export function readExport(buf, name, limits = LIMITS) {
-  const { files, notes } = openExport(buf, name, ['.ics', '.vcf'], limits), calendars = new Map(), contacts = new Map(), n = { twice: 0, broken: 0, busy: 0 };
+  const { files, notes } = openExport(buf, name, ['.ics', '.vcf'], limits), calendars = new Map(), contacts = new Map(), n = { twice: 0, broken: 0, busy: 0, 'too-often': 0 };
   let count = 0;
   const keep = (map, items) => {
     for (const i of items) { if (Buffer.byteLength(i.data) > limits.item) n.broken++; else if (map.has(i.href)) n.twice++; else { map.set(i.href, i); count++; } }
@@ -130,7 +153,7 @@ export function readExport(buf, name, limits = LIMITS) {
     if (what === 'VCALENDAR') {
       const c = readCalendar(content, f.name);
       if (!calendars.has(c.name)) calendars.set(c.name, new Map());
-      keep(calendars.get(c.name), c.items); n.broken += c.broken; n.twice += c.twice; n.busy += c.other;
+      keep(calendars.get(c.name), c.items); n.broken += c.broken; n.twice += c.twice; n.busy += c.other; n['too-often'] += c.often;
     } else if (what === 'VCARD') { const c = readContacts(content); keep(contacts, c.items); n.broken += c.broken; }
     else notes.push({ code: content.trim() ? 'not-an-export' : 'empty-file', value: clean(f.name, 100) });
   }
@@ -232,6 +255,7 @@ const NOTES = {
   'empty-file': (v) => tr('Empty: %s', v),
   twice: (v) => tr('Several times in the export, kept once: %s', v),
   broken: (v) => tr('NOT READ, damaged or too large: %s', v),
+  'too-often': (v) => tr('NOT READ, repeated too often (every minute, for instance) or too large to be repeated: %s', v),
   busy: (v) => tr('Left aside, busy times without any event: %s', v),
   'photo-links': (v) => tr('%s contact(s) have their photo as a link to the former service: the link is kept, the photo may disappear with that account', v),
 };
