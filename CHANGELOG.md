@@ -8,6 +8,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 - **Visite de la maison** : une lumière sur une chose à la fois, avec quelques mots, pour comprendre l'écran d'accueil en une minute. Proposée quand la maison est vide ou que l'appareil vient d'être relié, jamais imposée ; on peut la passer à tout moment et la refaire depuis Maison.
 
+### Modifié
+
+- **Accueil plus calme** : une carte « La maison est tranquille » quand rien n'attend, un seul souvenir en photo au lieu de trois bandeaux, « Posez une question » juste après ce qui attend, et de petits dessins en couleur.
+
 ## [0.15.1-alpha.1] - 2026-12-27
 
 ### Corrigé

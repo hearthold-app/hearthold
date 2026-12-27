@@ -2,10 +2,10 @@
 // each image is asked again, and the view goes away with the connection of the phone.
 import { capital, day, el, fr, icon, text } from './ui.mjs';
 const T = fr ? {
-  title: 'Photos', ago: (n) => (n === 1 ? 'Il y a un an' : `Il y a ${n} ans`), all: 'Toutes les photos', again: 'Photos : reliez de nouveau ce téléphone pour les voir', how: ['Sur la machine de la box, tapez : sudo box devices add', 'Ici, onglet Maison, touchez « Ne plus relier cet appareil ».', 'Scannez le code affiché par la box, ou tapez-le.'], none: 'Aucune photo pour le moment.', down: 'Les photos ne répondent pas pour le moment.', wait: 'Chargement…', close: 'Fermer', before: 'Photo précédente', after: 'Photo suivante', lost: 'Cette image n\'est pas disponible.',
+  title: 'Photos', count: (n) => `${n} photos`, ago: (n) => (n === 1 ? 'Il y a un an' : `Il y a ${n} ans`), all: 'Toutes les photos', again: 'Photos : reliez de nouveau ce téléphone pour les voir', how: ['Sur la machine de la box, tapez : sudo box devices add', 'Ici, onglet Maison, touchez « Ne plus relier cet appareil ».', 'Scannez le code affiché par la box, ou tapez-le.'], none: 'Aucune photo pour le moment.', down: 'Les photos ne répondent pas pour le moment.', wait: 'Chargement…', close: 'Fermer', before: 'Photo précédente', after: 'Photo suivante', lost: 'Cette image n\'est pas disponible.',
   photo: (d) => `Photo du ${d}`, video: (d) => `Vidéo du ${d}`, still: 'Vidéo : seule son image s\'affiche ici.',
 } : {
-  title: 'Photos', ago: (n) => (n === 1 ? 'One year ago' : `${n} years ago`), all: 'All photos', again: 'Photos: connect this phone again to see them', how: ['On the machine of the box, type: sudo box devices add', 'Here, in the House tab, tap "Disconnect this device".', 'Scan the code shown by the box, or type it.'], none: 'No photo yet.', down: 'The photos do not answer for now.', wait: 'Loading…', close: 'Close', before: 'Previous photo', after: 'Next photo', lost: 'This image is not available.',
+  title: 'Photos', count: (n) => `${n} photos`, ago: (n) => (n === 1 ? 'One year ago' : `${n} years ago`), all: 'All photos', again: 'Photos: connect this phone again to see them', how: ['On the machine of the box, type: sudo box devices add', 'Here, in the House tab, tap "Disconnect this device".', 'Scan the code shown by the box, or type it.'], none: 'No photo yet.', down: 'The photos do not answer for now.', wait: 'Loading…', close: 'Close', before: 'Previous photo', after: 'Next photo', lost: 'This image is not available.',
   photo: (d) => `Photo of ${d}`, video: (d) => `Video of ${d}`, still: 'Video: only its image shows here.',
 };
 export const title = T.title;
@@ -35,7 +35,10 @@ export function photosHome(d) {
   const box = s.home = el('section', { className: 'photos' }, el('div', { className: 'panel link' }, all()));
   s.answer.then(({ memories }) => {
     if (!memories.length) return;
-    box.replaceChildren(...memories.slice(0, 3).flatMap((m) => [text('h2', '', T.ago(m.years)), el('div', { className: 'reel' }, ...m.items.map((p, i) => thumb(p, m.items, i === 0)))]), el('div', { className: 'panel link' }, all()));
+    const m = memories[0], card = thumb(m.items[0], m.items, true); // one memory, not a wall: the others are a swipe away, the rest in the attic
+    card.classList.add('memory');
+    card.append(text('span', 'when', T.ago(m.years) + (m.items.length > 1 ? ` · ${T.count(m.items.length)}` : '')));
+    box.replaceChildren(card, el('div', { className: 'panel link' }, all()));
   }, () => {});
   return box;
 }

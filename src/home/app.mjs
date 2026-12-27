@@ -1,11 +1,11 @@
 // The household's screen: four tabs drawn from one answer of the box (« data »). Nothing is kept on the phone.
-import { capital, day, daysTo, el, fr, icon, inApp, money, plus, text } from './ui.mjs';
+import { capital, day, daysTo, el, fr, icon, inApp, money, picture, plus, text } from './ui.mjs';
 document.documentElement.lang = fr ? 'fr' : 'en';
 const ua = navigator.userAgent, apple = /iPhone|iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 document.documentElement.dataset.os = apple ? 'apple' : /Android/.test(ua) ? 'android' : 'other';
 const T = fr ? {
   tabs: { home: 'Accueil', week: 'Agenda', due: 'Échéances', more: 'Maison' }, nav: 'Écrans', add: 'Ajouter un papier', today: "Aujourd'hui", tomorrow: 'Demain',
-  next: 'Prochaine échéance', inDays: (n) => ['jour', 'jours'][+(n > 1)], calm: 'Rien à l\'horizon', calmWhy: 'Aucune échéance dans les 30 jours.', month: 'Les 30 jours à venir', lateN: (n) => `${n} en retard`, see: 'Voir',
+  next: 'Prochaine échéance', inDays: (n) => ['jour', 'jours'][+(n > 1)], calm: 'Rien à l\'horizon', calmWhy: 'Aucune échéance dans les 30 jours.', month: 'Les 30 jours à venir', lateN: (n) => `${n} en retard`, see: 'Voir', quiet: 'La maison est tranquille', saved: 'Rien n\'attend, et tout est sauvegardé.', rest: 'Rien n\'attend aujourd\'hui.',
   free: 'Rien de prévu aujourd\'hui.', nothing: 'Rien de prévu ces 7 prochains jours.', tasks: 'À faire', late: 'En retard', soon: 'Dans les 7 jours', later: 'Plus tard', none: 'Aucune échéance dans les 30 jours.', pay: 'À payer d\'ici 30 jours', payments: (n) => `${n} paiement${n > 1 ? 's' : ''} d'abonnement`,
   when: (n, d) => (n < -1 ? `En retard de ${-n} jours` : n === -1 ? 'En retard d\'un jour' : n === 0 ? 'Aujourd\'hui' : n === 1 ? 'Demain' : n <= 7 ? `Dans ${n} jours` : `Le ${day(d, { day: 'numeric', month: 'long' })}`), others: (n) => (n > 1 ? `Et ${n} autres` : 'Et une autre'), boxIll: 'La box a besoin d\'un coup d\'œil',
   papers: 'Papiers', photos: 'Photos', ask: 'Demander', roomPapers: 'Tout est rangé ici', roomPhotos: 'Vos souvenirs', roomSubs: 'Ce qui revient chaque mois', roomPays: (m) => `${m} d'ici 30 jours`, roomBudget: 'Vos comptes', roomKeys: 'Le coffre du foyer', roomAsk: 'Une question ? La maison répond', roomMoving: 'Apporter agendas et contacts', roomPrivacy: 'Ce que l\'IA a vu',
@@ -15,7 +15,7 @@ const T = fr ? {
   bad: 'Code refusé : il ne sert qu\'une fois et pendant 5 minutes. Demandez-en un nouveau sur la box.', leave: 'Ne plus relier cet appareil', sure: 'Toucher encore pour confirmer', demo: 'Démonstration : ce foyer est inventé.', close: 'Fermer',
 } : {
   tabs: { home: 'Home', week: 'Calendar', due: 'Deadlines', more: 'House' }, nav: 'Screens', add: 'Add a paper', today: 'Today', tomorrow: 'Tomorrow',
-  next: 'Next deadline', inDays: (n) => ['day', 'days'][+(n > 1)], calm: 'Nothing ahead', calmWhy: 'No deadline in the next 30 days.', month: 'The next 30 days', lateN: (n) => `${n} late`, see: 'See',
+  next: 'Next deadline', inDays: (n) => ['day', 'days'][+(n > 1)], calm: 'Nothing ahead', calmWhy: 'No deadline in the next 30 days.', month: 'The next 30 days', lateN: (n) => `${n} late`, see: 'See', quiet: 'The house is quiet', saved: 'Nothing is waiting, and all is backed up.', rest: 'Nothing is waiting today.',
   free: 'Nothing planned today.', nothing: 'Nothing planned in the next 7 days.', tasks: 'To do', late: 'Late', soon: 'Within 7 days', later: 'Later', none: 'No deadline in the next 30 days.', pay: 'To pay within 30 days', payments: (n) => `${n} subscription payment${n > 1 ? 's' : ''}`,
   when: (n, d) => (n < -1 ? `${-n} days late` : n === -1 ? 'One day late' : n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n <= 7 ? `In ${n} days` : `On ${day(d, { day: 'numeric', month: 'long' })}`), others: (n) => `And ${n} more`, boxIll: 'The box needs a look',
   papers: 'Papers', photos: 'Photos', ask: 'Ask', roomPapers: 'Everything is filed here', roomPhotos: 'Your memories', roomSubs: 'What comes back each month', roomPays: (m) => `${m} within 30 days`, roomBudget: 'Your accounts', roomKeys: 'The vault of the household', roomAsk: 'A question? The house answers', roomMoving: 'Bring calendars and contacts', roomPrivacy: 'What the AI saw',
@@ -62,8 +62,9 @@ const eventRow = (e, k) => el('li', { className: e.busy ? 'busy' : '' }, el('div
 const taskRow = (t, today) => el('li', { className: t.overdue ? 'late' : '' }, el('div', { className: 'row' }, text('span', 'dot', ''), text('span', 'name', t.busy ? T.busy : t.title), t.overdue ? text('span', 'tag', T.late) : t.due ? text('span', 'cost', t.due.slice(0, 10) === today ? T.today : day(t.due, { day: 'numeric', month: 'short' })) : null));
 const list = (rows) => el('ul', { className: 'list' }, ...rows);
 /** One thing to see on the first screen: its picture, its name, when. */
-const thing = (face, name, why, href, late) => open(href, `thing${late ? ' late' : ''}`, el('span', { className: `face ${face}` }, icon(face)), el('span', { className: 'what' }, text('span', 'name', name), why ? text('span', 'why', why) : null), href ? icon('go') : null);
-const vehicle = (e) => e.title !== null && /contr[oô]le technique|voiture|auto(mobile)?\b|\bcar\b|vehicle/i.test(e.name);
+const thing = (face, name, why, href, late) => open(href, `thing${late ? ' late' : ''}`, el('span', { className: `face ${face}` }, picture(face)), el('span', { className: 'what' }, text('span', 'name', name), why ? text('span', 'why', why) : null), href ? icon('go') : null);
+const birthday = (e) => !e.busy && /anniversaire|birthday/i.test(e.title);
+const vehicle = (e) => e.title !== null && /contr[oô]le technique|voiture|auto(mobile)?\b|\bcar\b|vehicle/i.test(`${e.label || ""} ${e.name}`);
 const dayName = (k, today) => (k === today ? T.today : k === plus(today, 1) ? T.tomorrow : capital(day(k, { weekday: 'long', day: 'numeric', month: 'long' })));
 
 /** The 30 days ahead, one bar a day, taller when several things fall together. The list says the same in words. */
@@ -83,11 +84,11 @@ const SCREENS = {
     const next = all.find((e) => e.days > 7 || !paper(e)), pays = near.filter((e) => !paper(e));
     const scene = house({ waiting: things.length + (d.box && !d.box.ok ? 1 : 0), unknown: d.deadlines === null || d.events === null, letters: near.some(paper), events: now.length, soon: near.length, car: near.some(vehicle), ill: d.box && !d.box.ok },
       { attic: d.photos ? '#/photos' : '', kitchen: '#/week', study: '#/due', car: '#/due', door: d.assistant ? '#/ask' : '#/more', post: d.papers ? '#/papers' : '#/due' });
-    const under = el('div', { className: 'under' }, d.box && !d.box.ok ? thing('due', T.boxIll, T.see, '#/more', true) : null, d.fresh ? startHome(d) : null, d.fresh || arrived ? offer(tour) : null, ...things.slice(0, 4), things.length > 4 ? el('a', { href: '#/due', className: 'more' }, T.others(things.length - 4)) : null,
-      ...now.slice(0, 3).map((e) => thing('calendar', e.busy ? T.busy : e.title, [T.today, e.time && e.date === d.today ? e.time : ''].filter(Boolean).join(' · '), '#/week')),
+    const under = el('div', { className: 'under' }, d.box && !d.box.ok ? thing('due', T.boxIll, T.see, '#/more', true) : null, d.fresh ? startHome(d) : null, !d.fresh && !things.length && !now.length && (!d.box || d.box.ok) && d.deadlines !== null && d.events !== null ? thing('check', T.quiet, d.box?.backup?.state === 'ok' ? T.saved : T.rest) : null, d.fresh || arrived ? offer(tour) : null, ...things.slice(0, 4), things.length > 4 ? el('a', { href: '#/due', className: 'more' }, T.others(things.length - 4)) : null,
+      ...now.slice(0, 3).map((e) => thing(birthday(e) ? 'cake' : 'calendar', e.busy ? T.busy : e.title, [T.today, e.time && e.date === d.today ? e.time : ''].filter(Boolean).join(' · '), '#/week')),
       ...pays.slice(0, 2).map((e) => thing('wallet', e.name, [T.when(e.days, e.date), cost(e)].filter(Boolean).join(' · '), '#/due')),
       !things.length && !pays.length && next ? thing(paper(next) ? 'paper' : 'wallet', next.name, [T.when(next.days, next.date), cost(next)].filter(Boolean).join(' · '), next.paper ? `#/paper/${next.paper}` : '#/due') : null,
-      d.deadlines === null || d.events === null ? empty(T.down) : null, d.photos === true ? photosHome(d) : null, d.assistant ? askBar() : null);
+      d.deadlines === null || d.events === null ? empty(T.down) : null, d.assistant ? askBar() : null, d.photos === true ? photosHome(d) : null);
     return [scene, under];
   },
   ask: (d) => (d.assistant ? askView(d) : []),
