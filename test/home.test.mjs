@@ -258,10 +258,13 @@ test('home: the budget page gives totals by category, to the whole household onl
   const mine = cookieOf(await pair(devices.newCode(null, false, false, true))), before = await connect(null), on = await open(true), off = await open(false);
   const r = await on.get(mine), text = await r.text(), b = JSON.parse(text);
   const refused = [(await on.get(await connect('camille'))).status, (await on.get()).status, (await off.get(mine)).status, (await on.get(before)).status];
+  const { port } = on.s.address();
   const cut = cookieOf(await pair(devices.newCode(null, false, false, true))), id = devices.find(cut.split('=')[1]).id;
   slow = () => devices.remove(id); refused.push((await on.get(cut)).status); slow = null;
+  const cut2 = cookieOf(await pair(devices.newCode(null, false, false, true))), id2 = devices.find(cut2.split('=')[1]).id;
+  slow = () => devices.remove(id2); refused.push((await fetch(`http://127.0.0.1:${port}/home/data`, { headers: { Cookie: cut2 } })).status); slow = null;
   on.s.close(); off.s.close();
-  assert.deepEqual(refused, [403, 401, 403, 403, 401], 'a member, nobody, turned off, connected before, cut while the budget was read');
+  assert.deepEqual(refused, [403, 401, 403, 403, 401, 401], 'a member, nobody, turned off, connected before, cut while the budget or the home page was read');
   assert.equal(b.months.length, 5, 'a month with nothing in it is left out');
   assert.equal(b.months[0].partial, true);
   assert.deepEqual(b.months[0].lines.map((l) => [l.name, l.masked, l.spent, l.left]), [['Courses', undefined, 450, -50], [undefined, true, 90, -40], [undefined, undefined, 10, undefined]]);
