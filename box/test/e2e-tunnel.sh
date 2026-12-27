@@ -103,17 +103,19 @@ id=$(grep -lF "$(wg pubkey < "$W/ph2.k")" "$DATA"/hearthold/home/devices/*.json 
 box devices remove "$id" >/dev/null || fail "box devices remove"; [ "$(page ph2)" = 000 ] || fail "the phone removed still comes in"; [ "$(page ph1)" = 200 ] || fail "the other phone lost"
 ok "a phone removed: gone when the command answers, the other one stays"
 # What Hearthold writes is read by root: taken over, it must neither hold the service nor open the tunnel.
-L="$DATA/hearthold/tunnel-peers"; pid=$(main); docker pause hearthold-box-hearthold-1 >/dev/null
+L="$DATA/hearthold/tunnel-peers"; pid=$(main)
 nobody() { for _ in $(seq 25); do [ "$(door wg show wg0 peers | wc -l)" != 0 ] || return 0; sleep 1; done; return 1; }
 for w in pipe link hole; do
+  back ph1 120 "a good list, before the $w" ; docker pause hearthold-box-hearthold-1 >/dev/null   # each trap starts with a phone inside
   rm -f "$L"; case $w in pipe) mkfifo "$L" ;; link) ln -s /dev/zero "$L" ;; hole) truncate -s 200G "$L" ;; esac
   nobody || fail "list made a $w: still open"
   timeout 30 bash "$BOX/lib/tunnel.sh" check || fail "list made a $w: check says no, or never ends"
+  sleep 35; [ "$(main)" = "$pid" ] || fail "list made a $w: the service was stuck, and killed after 30 s"
+  rm -f "$L"; docker unpause hearthold-box-hearthold-1 >/dev/null
 done
-[ "$(main)" = "$pid" ] || fail "a trapped list stops the service"
-rm -f "$L"; docker unpause hearthold-box-hearthold-1 >/dev/null; ok "a list made a pipe, a link or endless: nobody, and the service goes on"; back ph1 120 "a good list again"
+ok "a list made a pipe, a link or endless: nobody, and the service goes on"; back ph1 120 "a good list again"
 # A tool that fails must never make « removed » be said.
-broken() { printf '#!/bin/sh\nexit 1\n' > "/usr/local/sbin/$1"; chmod 755 "/usr/local/sbin/$1"; }
+broken() { printf '#!/bin/sh\necho "dial unix /var/run/docker.sock: connect: no such file or directory" >&2\nexit 1\n' > "/usr/local/sbin/$1"; chmod 755 "/usr/local/sbin/$1"; }
 for w in wg docker 'wg ip'; do   # « ip » alone: wg still tells who has a key, so the answer is known
   kill -STOP "$(main)"; for x in $w; do broken "$x"; done; hash -r; r=0; bash "$BOX/lib/tunnel.sh" check >/dev/null 2>&1 || r=$?; for x in $w; do rm -f "/usr/local/sbin/$x"; done; hash -r; kill -CONT "$(main)" 2>/dev/null || true
   [ "$r" != 0 ] || fail "$w fails, and the command says the phone is out"

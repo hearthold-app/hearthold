@@ -3,6 +3,7 @@
 # One certificate, for the address of the tunnel: made on demand, a phone could have thousands made and fill the disk.
 {
 	admin off
+	auto_https disable_redirects
 	default_sni 10.77.0.1
 	skip_install_trust
 }

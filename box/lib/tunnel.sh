@@ -90,7 +90,7 @@ case "${1:-status}" in
     [ -s "$KEY" ] || { echo "no key: $KEY" >&2; exit 1; }
     said="" last=-9 seen="" fd="" list=""
     # Never more than a look: the file belongs to Hearthold (see tunnel-keep.sh).
-    glance() { list=""; [ -f "$LIST" ] && [ ! -L "$LIST" ] || return 0; IFS= read -rN 20000 -t 2 list < "$LIST" || true; }
+    glance() { list=""; [ -f "$LIST" ] && [ ! -L "$LIST" ] || return 0; IFS= read -r -d '' -n 20000 list < "$LIST" || true; }   # ends at the first zero: « -N » goes through a hollow file without counting
     exec {fd}<> <(:)   # nothing ever comes there: « read -t » waits on it without starting a program each second
     while :; do
       # An update under way: the box stays closed until the new version is checked, and what is done meanwhile is lost if it is undone.
@@ -136,7 +136,7 @@ UNIT
     chmod 644 "$UNIT"; systemctl daemon-reload; systemctl enable "${UNIT##*/}"; systemctl restart "${UNIT##*/}" ;;   # restarted: after an update, the new program
   check) # yes only when it was seen: Docker, « ip » or « wg » that fails is a no
     if ! state=$(docker inspect -f '{{.State.Running}}' "$DOOR" 2>&1); then
-      case "$state" in *[Nn]'o such'*) exit 0 ;; esac   # no door, no tunnel
+      case "$state" in *[Nn]'o such object'*) exit 0 ;; esac   # no door, no tunnel
     elif [ "$state" = false ]; then exit 0
     elif find_door && TUNNEL_IF=$IF inside timeout 20 sh "$KEEP" "$LIST" check; then exit 0; fi
     shut || true
