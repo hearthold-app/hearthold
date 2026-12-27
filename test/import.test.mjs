@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { importCommand, importExport, inWords, readCalendar, readContacts, readExport } from '../src/import.mjs';
+import { vtimezone } from '../src/vtimezone.mjs';
 import zlib from 'node:zlib';
 
 /** An archive with compressed entries; `says`: the size it announces. */
@@ -137,7 +138,7 @@ test('box import: shows, asks, and says what did not arrive', { skip: process.pl
 
 test('import: an event repeated without end never reaches Radicale, the ordinary ones do', async () => {
   const x = radicale(), rule = (uid, ...l) => event(uid, uid, ...l), big = `DESCRIPTION:${'x'.repeat(100_000)}`;
-  const bad = [['RRULE:FREQ=SECONDLY'], ['rrule;x=y:freq=minutely;count=5'], ['RRULE:FREQ=DAI', ' LY;BYHOUR=1,2,3,4,5;BYMINUTE=1,2,3,4,5'], ['RRULE:FREQ=HOURLY;BYMONTH=2;BYMONTHDAY=30'], ['RRULE:FREQ=DAILY', 'EXRULE:FREQ=SECONDLY'], ['RRULE:FREQ=DAILY;INTERVAL=0'], ['RRULE:FREQ=YEARLY;interval=-1'], ['RRULE:FREQ=DAILY;INTERVAL=1.5'], ['RRULE:FREQ=DAILY;INTERVAL=0x10'], ['RRULE:FREQ=DAILY;INTERVAL='], ['RRULE:FREQ=DAILY', big], [`RDATE:${Array(5000).fill('20260105T180000').join(',')}`, big]];
+  const bad = [['RRULE:FREQ=SECONDLY'], ['rrule;x=y:freq=minutely;count=5'], ['RRULE:FREQ=DAI', ' LY;BYHOUR=1,2,3,4,5;BYMINUTE=1,2,3,4,5'], ['RRULE:FREQ=HOURLY;BYMONTH=2;BYMONTHDAY=30'], ['RRULE:FREQ=DAILY', 'EXRULE:FREQ=SECONDLY'], ['RRULE:FREQ=DAILY;INTERVAL=0'], ['RRULE:FREQ=DAILY;INTERVAL=0;INTERVAL=5'], ['RRULE:FREQ=SECONDLY;freq=DAILY'], ['RRULE:FREQ=YEARLY;interval=-1'], ['RRULE:FREQ=DAILY;INTERVAL=1.5'], ['RRULE:FREQ=DAILY;INTERVAL=0x10'], ['RRULE:FREQ=DAILY;INTERVAL='], ['RRULE:FREQ=DAILY', big], [`RDATE:${Array(5000).fill('20260105T180000').join(',')}`, big]];
   const ancient = ['BEGIN:VEVENT', 'UID:bad-old', 'DTSTART:00010101T100000Z', 'RRULE:FREQ=HOURLY', 'END:VEVENT'];
   const good = [['RRULE:FREQ=HOURLY'], ['RRULE:FREQ=DAILY;BYHOUR=8,12,20'], ['RRULE:FREQ=WEEKLY;INTERVAL=2'], ['RRULE:FREQ=WEEKLY;BYDAY=MO', big], ['RRULE:FREQ=YEARLY', big], ['RRULE:FREQ=DAILY;COUNT=5', big], ['RRULE:FREQ=MONTHLY;BYDAY=1MO'], [big]];
   const r = await x.run(cal('A', ancient, ...bad.map((l, i) => rule(`bad${i}`, ...l)), ...good.map((l, i) => rule(`good${i}`, ...l))), true, 'a.ics');
@@ -149,6 +150,24 @@ test('import: a huge time zone is not written again with each event', () => {
   const limits = { archive: 1e6, file: 1e6, total: 1e6, items: 1000, item: 1e6 }, of = (n) => Buffer.from(['BEGIN:VCALENDAR', 'BEGIN:VTIMEZONE', 'TZID:Big', ...Array(100).fill(`X-A:${'a'.repeat(1000)}`), 'END:VTIMEZONE', ...Array.from({ length: n }, (_, i) => ['BEGIN:VEVENT', `UID:${i}`, 'DTSTART;TZID=Big:20260105T180000', 'END:VEVENT']).flat(), 'END:VCALENDAR', ''].join('\r\n'));
   assert.equal(readExport(of(5), 'a.ics', limits).calendars[0].items.length, 5);
   assert.throws(() => readExport(of(20), 'a.ics', limits), { code: 'content-too-large' });
+});
+
+test('import: a repeated event without a time zone gets the one of the box, in all its dates; the others are left as they are', () => {
+  const ev = (uid, ...l) => ['BEGIN:VEVENT', `UID:${uid}`, ...l, 'END:VEVENT'], read = (zone, ...l) => readExport(Buffer.from(['BEGIN:VCALENDAR', ...l.flat(), 'END:VCALENDAR', ''].join('\r\n')), 'a.ics', undefined, zone).calendars[0].items;
+  const weekly = [ev('w', 'DTSTART:20260302T180000', 'DTEND:20260302T190000', 'RRULE:FREQ=WEEKLY;UNTIL=20260420T180000', 'EXDATE:20260309T180000,20260406T180000'), ev('w', 'RECURRENCE-ID:20260413T180000', 'DTSTART:20260414T200000', 'DTEND:20260414T210000')];
+  const [w] = read('Europe/Paris', ...weekly), t = w.data.replace(/\r\n /g, '');
+  for (const s of ['DTSTART;TZID=Europe/Paris:20260302T180000', 'DTEND;TZID=Europe/Paris:20260302T190000', 'RRULE:FREQ=WEEKLY;UNTIL=20260420T160000Z', 'EXDATE;TZID=Europe/Paris:20260309T180000,20260406T180000', 'RECURRENCE-ID;TZID=Europe/Paris:20260413T180000', 'DTSTART;TZID=Europe/Paris:20260414T200000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU']) assert.ok(t.split('\r\n').includes(s), s);
+  assert.equal(t.match(/BEGIN:VTIMEZONE/g).length, 1); assert.equal(w.href, read(null, ...weekly)[0].href, 'the same event, not a second one');
+  assert.match(read('Europe/Paris', ev('d', 'DTSTART:20260323T180000', 'RRULE:FREQ=WEEKLY;UNTIL=20260406'))[0].data, /UNTIL=20260406T215959Z/, 'the last day whole, in summer');
+  for (const l of [ev('day', 'DTSTART;VALUE=DATE:20260325', 'RRULE:FREQ=WEEKLY;COUNT=3', 'EXDATE;VALUE=DATE:20260401'), ev('utc', 'DTSTART:20260325T180000Z', 'RRULE:FREQ=WEEKLY'), ev('once', 'DTSTART:20260325T180000'), ev('ny', 'DTSTART;TZID=America/New_York:20260325T180000', 'RRULE:FREQ=WEEKLY')]) assert.equal(read('Europe/Paris', l)[0].data, read(null, l)[0].data);
+  assert.equal(read('Africa/Casablanca', ...weekly)[0].data, read(null, ...weekly)[0].data, 'a zone without a yearly rule: nothing is guessed');
+});
+
+test('time zones: what is written says the same hour as Node, every year', () => {
+  const at = (l, k) => l.join('\n').split(`BEGIN:${k}`).slice(1).map((x) => x.split('END:')[0]).map((x) => [/DTSTART:(\S+)/.exec(x)[1], /TZOFFSETTO:(\S+)/.exec(x)[1], /BYDAY=(\S+)/.exec(x)?.[1]]), now = new Date('2026-12-27');
+  assert.deepEqual(at(vtimezone('Europe/Paris', 2024, now), 'DAYLIGHT'), [['20240331T020000', '+0200', '-1SU']]); assert.deepEqual(at(vtimezone('Europe/Paris', 2024, now), 'STANDARD'), [['20231029T030000', '+0100', undefined], ['20241027T030000', '+0100', '-1SU']]);
+  assert.deepEqual(at(vtimezone('America/New_York', 2024, now), 'DAYLIGHT'), [['20240310T020000', '-0400', '2SU']]); assert.equal(at(vtimezone('Asia/Tokyo', 2024, now), 'DAYLIGHT').length, 0);
+  assert.ok(at(vtimezone('Europe/Paris', 1990, now), 'STANDARD').some(([d]) => d === '19950924T030000'), 'the former rule, year by year'); assert.equal(vtimezone('Africa/Casablanca', 2024, now), null);
 });
 
 test('import: a contact cut half-way takes no other with it', () => {

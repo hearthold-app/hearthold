@@ -203,7 +203,6 @@ export const FR = {
   'Left aside, busy times without any event: %s': 'Laissées de côté, plages occupées sans événement : %s',
   '%s contact(s) have their photo as a link to the former service: the link is kept, the photo may disappear with that account': '%s contact(s) ont leur photo en lien vers l’ancien service : le lien est gardé, la photo peut disparaître avec ce compte',
   'Radicale does not answer. What arrived stays: the same command goes on from there': 'Radicale ne répond pas. Ce qui est arrivé reste : la même commande reprend là',
-  'Radicale: could not create « %s » (HTTP %s)': 'Radicale : impossible de créer « %s » (HTTP %s)',
   'Radicale refused to write (HTTP %s). What arrived stays': 'Radicale a refusé d’écrire (HTTP %s). Ce qui est arrivé reste',
   'Contacts': 'Contacts',
   'Calendar « %s »': 'Agenda « %s »',

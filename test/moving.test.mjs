@@ -121,3 +121,12 @@ test('moving in: off by default; only phones of the whole household, from its ow
     assert.equal((await ask('moving/undo', member, JSON.stringify({ id }), { 'Content-Type': 'application/json' })).status, 403); assert.equal((await ask('moving/undo', mine, JSON.stringify({ id }), { 'Content-Type': 'application/json' })).status, 202); await until(() => r.count() === 0);
   } finally { s.close(); off.close(); r.close(); }
 });
+
+test('moving in: the name of a calendar never goes to the journal', async () => {
+  const said = [], s = http.createServer((q, a) => { q.resume(); a.writeHead(q.method === 'PROPFIND' ? 404 : 500).end(); }); await new Promise((r) => s.listen(0, '127.0.0.1', r));
+  try {
+    const m = make({ log: (l) => said.push(l), subjects: { calendars: { home: `http://127.0.0.1:${s.address().port}/famille/`, user: 'u', password: 'p' } } });
+    await m.bring(file(ics(2, 'Oncologie')), 'tel', 'calendars'); await done(m, 'stopped');
+    assert.equal(said.length, 1); assert.match(said[0], /HTTP 500/); assert.doesNotMatch(said[0], /Oncologie/);
+  } finally { s.closeAllConnections(); s.close(); }
+});

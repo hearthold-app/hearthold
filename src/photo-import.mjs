@@ -101,12 +101,12 @@ async function sizes(call, auth) {
   return seen;
 }
 
-/** The files that the log of immich-go sets apart. */
+/** The files that the log of immich-go sets apart. A name is free text: one that could pass for the end of a line proves nothing, and its photo is then said not to have arrived. */
 async function setApart(journal) {
   const binned = [], bare = [];
   if (fs.existsSync(journal)) for await (const l of readline.createInterface({ input: fs.createReadStream(journal) })) {
-    const m = /(discarded filtered|missing metadata) file=[^:]*:(.*?)(?: reason=(.*))?$/.exec(l);
-    if (m?.[1] === 'missing metadata') bare.push(nfc(m[2])); else if (m && /trash/i.test(m[3] ?? '')) binned.push(nfc(m[2]));
+    const m = /^(?:(?!file=).)*?(discarded filtered|missing metadata) file=[^:]*:(.*?)( reason=discarding trashed file)?$/.exec(l);
+    if (m?.[1] === 'missing metadata') bare.push(nfc(m[2])); else if (m?.[3] && !m[2].includes(' reason=')) binned.push(nfc(m[2]));
   }
   return { binned, bare: [...new Set(bare)] };
 }
@@ -170,7 +170,7 @@ export async function importPhotos({ mode, dir, url, user, password, key, work, 
       if (free != null && need > free) throw new Error(tr('not enough room for the photos: about %s needed, %s free. Nothing was added', room(need), room(free)));
       return { total: files.length, fresh: left.length, missing: 0 };
     }
-    const c = await verify(call, auth, files, log), { binned, bare } = await setApart(path.join(work, 'immich-go.log')), inBin = (n) => binned.some((b) => b === n || n.endsWith('/' + b));
+    const c = await verify(call, auth, files, log), { binned, bare } = await setApart(path.join(work, 'immich-go.log')), forged = files.some((f) => /[\u0000-\u001f]/.test(f.name)), inBin = (n) => !forged && binned.some((b) => b === n || n.endsWith('/' + b));
     const lists = [
       ['bin of Google Photos', c.missing.filter(inBin), (n) => tr('%s were in the bin of Google Photos, and were left there:', n)],
       ['bin of Immich', c.trashed, (n) => tr('%s are in the bin of Immich, where someone put them:', n)],

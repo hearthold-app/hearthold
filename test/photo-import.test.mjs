@@ -93,3 +93,13 @@ test('photos: each file is looked for by its content, whatever immich-go said', 
   const many = Array.from({ length: 1200 }, (_, i) => ({ name: `${Y}/${i}.jpg`, data: Buffer.from(`n${i}`) })), w2 = folder({}), m = await run('check', folder({ 'takeout-1-001.zip': zip(many) }), immich({ has: [many[0].data] }), { work: w2 });
   assert.equal(m.missing, 1199); assert.match(m.said, /and 1169 more/); assert.match(fs.readFileSync(path.join(w2, 'report.txt'), 'utf8'), /# NOT ARRIVED: 1199\n[^]*1199\.jpg/);
 });
+
+test('photos: a name that looks like a line of the log does not pass for the bin of Google', async () => {
+  const names = ['x reason=trash.jpg', 'y reason=discarding trashed file', 'z.jpg'], files = names.map((n, i) => ({ name: `${Y}/${n}`, data: Buffer.from(`p${i}`) }));
+  const log = `2026 WRN discarded filtered file=t:${Y}/x reason=trash.jpg\n2026 WRN discarded filtered file=t:${Y}/y reason=discarding trashed file reason=too small\n2026 INF uploaded file=t:discarded filtered file=t:${Y}/z.jpg reason=discarding trashed file\n`;
+  let r = await run('check', folder({ 'takeout-1-001.zip': zip(files) }), immich({}), { work: folder({ 'immich-go.log': log }) });
+  assert.equal(r.missing, 3); assert.doesNotMatch(r.said, /bin of Google/);
+  const line = `2026 WRN discarded filtered file=t:${Y}/z.jpg reason=discarding trashed file\n`;
+  r = await run('check', folder({ 'takeout-1-001.zip': zip([files[2], { name: `${Y}/a\nb.jpg`, data: Buffer.from('q') }]) }), immich({}), { work: folder({ 'immich-go.log': line }) });
+  assert.equal(r.missing, 2, 'a name over two lines: the log proves nothing any more');
+});

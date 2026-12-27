@@ -6,6 +6,7 @@ import { unescapeText, validZone, zonedToUtc } from './ical.mjs';
 import { fold } from './ics.mjs';
 import { clean, ImportError, LIMITS, openExport, runImport } from './importer.mjs';
 import { tr } from './lang.mjs';
+import { vtimezone } from './vtimezone.mjs';
 
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 
@@ -57,6 +58,23 @@ function repair(lines) {
   return true;
 }
 
+/**
+ * A repeated event at « 18:00 » without saying of which place: Radicale then cannot unfold the whole calendar any more. It gets the
+ * time zone of the box, in all of its dates, its exceptions included. Whole days are left alone, and so is what is not surely right.
+ */
+function settle(parts, zone, zones) {
+  const main = parts.find((c) => !prop(c.lines, 'RECURRENCE-ID')), start = main && prop(main.lines, 'DTSTART'), FLOATING = /^\d{8}T\d{6}$/;
+  if (!zone || !start || !FLOATING.test(start.value) || /;TZID=/i.test(start.params) || !parts.some((c) => prop(c.lines, 'RRULE') || prop(c.lines, 'RDATE'))) return;
+  if (!zones.has(zone)) { const z = vtimezone(zone, Math.max(1900, +start.value.slice(0, 4))); if (!z) return; zones.set(zone, { lines: z.map((raw) => ({ raw: [raw] })) }); }
+  for (const c of parts) for (const l of c.lines) {
+    if (l.depth !== 1) continue;
+    const s = unfold(l.raw), m = /^((?:[\w-]+\.)?(?:DTSTART|DTEND|DUE|RECURRENCE-ID|EXDATE|RDATE)(?:;(?:"[^"]*"|[^":])*)?):(.*)$/is.exec(s), until = /^(?:[\w-]+\.)?(?:RRULE|EXRULE)[;:].*?UNTIL=(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)(?=;|\s*$)/is.exec(s);
+    if (m && !/;TZID=/i.test(m[1]) && m[2].split(',').every((v) => FLOATING.test(v.trim().split('/')[0]))) l.raw = fold(`${m[1]};TZID=${zone}:${m[2]}`).split('\r\n');
+    // The end of a repetition is written in UTC as soon as its start has a time zone.
+    else if (until) l.raw = fold(s.replace(/UNTIL=\d{8}T\d{6}/i, `UNTIL=${new Date(zonedToUtc(...until.slice(1, 7).map(Number), zone)).toISOString().replace(/[-:]|\.\d+/g, '')}`)).split('\r\n');
+  }
+}
+
 const write = (lines) => lines.flatMap((l) => l.raw).join('\r\n');
 
 const SPAN = 1200, HEAVY = 20 << 20; // the days that readable() asks for, and what one event may weigh once unfolded over them
@@ -71,8 +89,9 @@ function tooOften(lines, size) {
     const m = l.depth === 1 && /^(RRULE|EXRULE|RDATE)(?:;(?:"[^"]*"|[^":])*)?:(.*)$/is.exec(unfold(l.raw));
     if (!m) continue;
     if (m[1].toUpperCase() === 'RDATE') { times += m[2].split(',').length; continue; }
-    const r = Object.fromEntries(m[2].toUpperCase().split(';').map((x) => x.trim().split('='))), n = (k) => r[k]?.split(',').length ?? 1, by = Object.keys(r).filter((k) => k.startsWith('BY'));
+    const given = m[2].toUpperCase().split(';').filter((x) => x.trim()).map((x) => x.trim().split('=').map((y) => y.trim())), r = Object.fromEntries(given), n = (k) => r[k]?.split(',').length ?? 1, by = Object.keys(r).filter((k) => k.startsWith('BY'));
     if (!['HOURLY', 'DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].includes(r.FREQ) || (r.FREQ === 'HOURLY' && by.length)) return true; // some of these never fall on any date, and are looked for without end
+    if (Object.keys(r).length !== given.length) return true; // said twice: which one Radicale keeps is not ours to guess
     if (r.INTERVAL !== undefined && !/^0*[1-9]\d{0,4}$/.test(r.INTERVAL)) return true; // « every 0 days »: Radicale takes it, then never stops counting
     const aDay = (r.FREQ === 'HOURLY' ? 24 : 1) * n('BYHOUR') * n('BYMINUTE') * n('BYSECOND');
     if (aDay > 24 || aDay * old > 200_000) return true;
@@ -83,7 +102,7 @@ function tooOften(lines, size) {
 }
 
 /** One .ics: its calendar, and one object for each event or task, with its exceptions and its time zones. */
-export function readCalendar(content, fallback) {
+export function readCalendar(content, fallback, zone = null) {
   const { found, head, broken } = components(content, ['VEVENT', 'VTODO', 'VJOURNAL', 'VTIMEZONE', 'VFREEBUSY']), zones = new Map(), groups = new Map();
   let twice = 0, other = 0, often = 0;
   for (const c of found) {
@@ -112,6 +131,7 @@ export function readCalendar(content, fallback) {
     }
   }
   const items = [...groups].map(([key, g]) => {
+    settle([...g.parts.values()], zone, zones);
     const parts = [...g.parts.values()], main = g.parts.get(''), body = parts.map((c) => write(c.lines)).join('\r\n');
     const used = new Set([...body.replace(/\r\n[ \t]/g, '').matchAll(/;TZID="?([^":;\r\n]+)/gi)].map((m) => m[1]));
     const needed = [...used].filter((z) => zones.has(z)).map((z) => write(zones.get(z).lines));
@@ -142,7 +162,7 @@ export function readContacts(content) {
 }
 
 /** What an export holds: { calendars: [{ name, items }], contacts, notes: [{ code, value }] }. Nothing left out is left unsaid. */
-export function readExport(buf, name, limits = LIMITS) {
+export function readExport(buf, name, limits = LIMITS, zone = null) {
   const { files, notes } = openExport(buf, name, ['.ics', '.vcf'], limits), calendars = new Map(), contacts = new Map(), n = { twice: 0, broken: 0, busy: 0, 'too-often': 0 };
   let count = 0, weight = 0;
   const keep = (map, items) => {
@@ -153,7 +173,7 @@ export function readExport(buf, name, limits = LIMITS) {
   for (const f of files) {
     const content = decode(f.data), what = /^\s*BEGIN:(VCALENDAR|VCARD)\s*$/im.exec(content.slice(0, 5000).replace(/^\uFEFF/, ''))?.[1].toUpperCase();
     if (what === 'VCALENDAR') {
-      const c = readCalendar(content, f.name);
+      const c = readCalendar(content, f.name, zone);
       if (!calendars.has(c.name)) calendars.set(c.name, new Map());
       keep(calendars.get(c.name), c.items); n.broken += c.broken; n.twice += c.twice; n.busy += c.other; n['too-often'] += c.often;
     } else if (what === 'VCARD') { const c = readContacts(content); keep(contacts, c.items); n.broken += c.broken; }
@@ -191,7 +211,7 @@ function radicale({ url, user, password, fetchImpl, added = () => {}, home = `${
       const r = kind === 'contacts'
         ? await ask('MKCOL', `${p}/`, `<?xml version="1.0"?><D:mkcol xmlns:D="DAV:" xmlns:R="urn:ietf:params:xml:ns:carddav"><D:set><D:prop><D:resourcetype><D:collection/><R:addressbook/></D:resourcetype><D:displayname>${xml(name)}</D:displayname></D:prop></D:set></D:mkcol>`, 'application/xml')
         : await ask('MKCALENDAR', `${p}/`, `<?xml version="1.0"?><C:mkcalendar xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:set><D:prop><D:displayname>${xml(name)}</D:displayname><C:supported-calendar-component-set>${kinds}</C:supported-calendar-component-set></D:prop></D:set></C:mkcalendar>`, 'application/xml');
-      if (r.status !== 201) throw new Error(tr('Radicale: could not create « %s » (HTTP %s)', name, r.status));
+      if (r.status !== 201) throw new Error(tr('Radicale: could not create the calendar (HTTP %s)', r.status)); // this goes to the journal: no name
     },
     /** True: there now. Only creates: something of that name, changed on a phone since, is left as it is. */
     async add(p, i) {
@@ -241,9 +261,9 @@ export async function undoExport({ items, url, home, user, password, fetchImpl =
   return out;
 }
 
-/** `home`: the folder of the household, when `user` is not the one it is named after. For a command or a screen: figures only, no words. Errors: ImportError (the file), or Error already in words (Radicale). */
-export async function importExport({ buf, name, go, url, home, user, password, fetchImpl = fetch, limits, progress, added }) {
-  const x = readExport(buf, name, limits), parts = places(x);
+/** `home`: the folder of the household, when `user` is not the one it is named after. `zone`: the time zone of the box. For a command or a screen: figures only, no words. Errors: ImportError (the file), or Error already in words (Radicale). */
+export async function importExport({ buf, name, go, url, home, user, password, fetchImpl = fetch, limits, zone, progress, added }) {
+  const x = readExport(buf, name, limits, zone && validZone(zone) ? zone : null), parts = places(x);
   if (!parts.some((p) => p.items.length)) return { total: 0, fresh: 0, missing: 0, parts: [], notes: x.notes };
   return { ...(await runImport({ parts, target: radicale({ url, home, user, password, fetchImpl, added }), go, progress })), notes: x.notes };
 }
