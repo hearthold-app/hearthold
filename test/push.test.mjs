@@ -166,3 +166,16 @@ test('push: over HTTP, off by default, from a paired phone only', async () => {
   } finally { off.close(); on.close(); }
   assert.throws(() => parseHome({ notifications_at: '8h' }), /notifications_at/);
 });
+
+test('push: a device cut off: the other phones of the household are told, not the one that did it, nor a member, nor the one cut', async () => {
+  const x = setup(), by = x.pair(null), web = x.pair(null), app = x.pair(null), member = x.pair('camille'), gone = x.pair(null);
+  for (const id of [by, web, gone]) x.push.subscribe(id, sub(x.p, `https://fcm.googleapis.com/fcm/send/${id}`), 'fr');
+  x.push.subscribe(app, null, 'fr'); x.push.subscribe(member, sub(phone(), 'https://fcm.googleapis.com/fcm/send/member'), 'fr');
+  x.devices.remove(gone);
+  assert.deepEqual(await x.push.cut('iPhone', { id: by, name: 'Android' }), { sent: 1, waiting: 1 });
+  assert.deepEqual(x.sent.map((s) => s.url.split('/').at(-1)), [web]);
+  const m = open(x.sent[0].body, x.p); assert.deepEqual([m.title, m.tag], ['Un appareil n\'a plus accès', 'cut']); assert.match(m.body, /^iPhone n'a plus accès à la maison\. .*\(Android\)/);
+  const night = new Date(`${DAY}T01:00:00Z`), n = await x.push.poll(app, night); assert.equal(n.title, 'Un appareil n\'a plus accès');
+  await x.push.alert('Le disque est plein'); const two = await x.push.poll(app, night);
+  assert.equal(two.title, 'La box a besoin de vous'); assert.match(two.body, /iPhone[^]*disque/, 'neither hides the other');
+});

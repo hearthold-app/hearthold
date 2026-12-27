@@ -1,11 +1,12 @@
 // The photos of the household: « N years ago » on the first screen, then a page by month and a full screen. Nothing is kept on the phone:
 // each image is asked again, and the view goes away with the connection of the phone.
+import { nothing } from './house.mjs';
 import { capital, day, el, fr, icon, text } from './ui.mjs';
 const T = fr ? {
-  title: 'Photos', ago: (n) => (n === 1 ? 'Il y a un an' : `Il y a ${n} ans`), all: 'Toutes les photos', again: 'Photos : reliez de nouveau ce téléphone pour les voir', how: ['Sur la machine de la box, tapez : sudo box devices add', 'Ici, onglet Maison, touchez « Ne plus relier cet appareil ».', 'Scannez le code affiché par la box, ou tapez-le.'], none: 'Aucune photo pour le moment.', down: 'Les photos ne répondent pas pour le moment.', wait: 'Chargement…', close: 'Fermer', before: 'Photo précédente', after: 'Photo suivante', lost: 'Cette image n\'est pas disponible.',
+  title: 'Photos', count: (n) => `${n} photos`, ago: (n) => (n === 1 ? 'Il y a un an' : `Il y a ${n} ans`), all: 'Toutes les photos', again: 'Photos : reliez de nouveau ce téléphone pour les voir', tech: 'La commande, pour les technos', command: 'Sur la machine de la box : sudo box devices add', how: ['Demandez un nouveau code à la personne qui s\'occupe de la box.', 'Ici, onglet Maison, touchez « Ne plus relier cet appareil ».', 'Scannez le code affiché par la box, ou tapez-le.'], none: 'Aucune photo pour le moment.', down: 'Les photos ne répondent pas pour le moment.', wait: 'Chargement…', close: 'Fermer', before: 'Photo précédente', after: 'Photo suivante', lost: 'Cette image n\'est pas disponible.',
   photo: (d) => `Photo du ${d}`, video: (d) => `Vidéo du ${d}`, still: 'Vidéo : seule son image s\'affiche ici.',
 } : {
-  title: 'Photos', ago: (n) => (n === 1 ? 'One year ago' : `${n} years ago`), all: 'All photos', again: 'Photos: connect this phone again to see them', how: ['On the machine of the box, type: sudo box devices add', 'Here, in the House tab, tap "Disconnect this device".', 'Scan the code shown by the box, or type it.'], none: 'No photo yet.', down: 'The photos do not answer for now.', wait: 'Loading…', close: 'Close', before: 'Previous photo', after: 'Next photo', lost: 'This image is not available.',
+  title: 'Photos', count: (n) => `${n} photos`, ago: (n) => (n === 1 ? 'One year ago' : `${n} years ago`), all: 'All photos', again: 'Photos: connect this phone again to see them', tech: 'The command, for the technical ones', command: 'On the machine of the box: sudo box devices add', how: ['Ask whoever looks after the box for a new code.', 'Here, in the House tab, tap "Disconnect this device".', 'Scan the code shown by the box, or type it.'], none: 'No photo yet.', down: 'The photos do not answer for now.', wait: 'Loading…', close: 'Close', before: 'Previous photo', after: 'Next photo', lost: 'This image is not available.',
   photo: (d) => `Photo of ${d}`, video: (d) => `Video of ${d}`, still: 'Video: only its image shows here.',
 };
 export const title = T.title;
@@ -35,13 +36,16 @@ export function photosHome(d) {
   const box = s.home = el('section', { className: 'photos' }, el('div', { className: 'panel link' }, all()));
   s.answer.then(({ memories }) => {
     if (!memories.length) return;
-    box.replaceChildren(...memories.slice(0, 3).flatMap((m) => [text('h2', '', T.ago(m.years)), el('div', { className: 'reel' }, ...m.items.map((p, i) => thumb(p, m.items, i === 0)))]), el('div', { className: 'panel link' }, all()));
+    const m = memories[0], card = thumb(m.items[0], m.items, true); // one memory, not a wall: the others are a swipe away, the rest in the attic
+    card.classList.add('memory');
+    card.append(text('span', 'when', T.ago(m.years) + (m.items.length > 1 ? ` · ${T.count(m.items.length)}` : '')));
+    box.replaceChildren(card, el('div', { className: 'panel link' }, all()));
   }, () => {});
   return box;
 }
 
 /** A phone connected before the photos came was not told that it would show them: what to do, not a silence. */
-export const photosAgain = () => el('section', { className: 'photos' }, el('details', { className: 'panel' }, el('summary', {}, T.again), el('ol', {}, ...T.how.map((t) => text('li', '', t)))));
+export const photosAgain = (title = T.again) => el('section', { className: 'photos' }, el('div', { className: 'panel' }, text('h2', '', title), el('ol', { className: 'plain' }, ...T.how.map((t) => text('li', '', t))), el('details', { className: 'tech' }, el('summary', {}, T.tech), text('p', 'why', T.command))));
 
 /** The page: the latest month at once, the next ones as they come near the screen. */
 export function photosView(d) {
@@ -54,7 +58,7 @@ export function photosView(d) {
   seen = new IntersectionObserver((entries, o) => entries.filter((e) => e.isIntersecting).forEach((e) => { o.unobserve(e.target); e.target.fill(); }), { rootMargin: '800px' });
   const watch = seen;
   s.answer.then(({ months }) => {
-    status.textContent = T.none; status.hidden = months.length > 0;
+    if (months.length) status.hidden = true; else status.replaceWith(page.nodes[1] = nothing(T.none));
     list.append(...months.map((m) => {
       const grid = el('div', { className: 'grid' }), head = text('h2', '', capital(day(`${m.month}-01`, { month: 'long', year: 'numeric' }))), sec = el('section', {}, head, grid);
       // Its height is known before its photos: the page does not jump, and only what is near is asked.

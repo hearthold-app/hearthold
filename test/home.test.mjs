@@ -7,7 +7,7 @@ import { loadConfig } from '../src/config.mjs';
 import { buildApp } from '../src/app.mjs';
 import { createHttpServer } from '../src/http.mjs';
 import { Policy } from '../src/privacy.mjs';
-import { today } from '../src/dates.mjs';
+import { addMonths, today } from '../src/dates.mjs';
 import { createHome, Devices, parseHome } from '../src/home.mjs';
 
 const TOKEN = 'x'.repeat(40);
@@ -32,14 +32,14 @@ const connect = async (member) => cookieOf(await pair(devices.newCode(member)));
 test('home: the page is open, holds no data and allows nothing foreign', async () => {
   const r = await fetch(base + '/home', { redirect: 'manual' });
   assert.equal(r.status, 308); assert.equal(r.headers.get('location'), '/home/');
-  for (const f of ['', 'app.mjs', 'sw.mjs', 'style.css', 'ask.mjs', 'push.mjs', 'ui.mjs', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png']) assert.equal((await fetch(`${base}/home/${f}`)).status, 200, f);
+  for (const f of ['', 'app.mjs', 'start.mjs', 'visit.mjs', 'sw.mjs', 'style.css', 'ask.mjs', 'push.mjs', 'ui.mjs', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png']) assert.equal((await fetch(`${base}/home/${f}`)).status, 200, f);
   const page = await fetch(base + '/home/');
   assert.match(page.headers.get('content-security-policy'), /^default-src 'none'; script-src 'self';/);
   assert.doesNotMatch(page.headers.get('content-security-policy'), /unsafe/);
   assert.equal((await fetch(base + '/home/../src/cli.mjs')).status, 404);
   assert.equal((await fetch(base + '/home/constructor')).status, 404);
   assert.equal((await fetch(base + '/home/data')).status, 401);
-  const app = fs.readFileSync(new URL('../src/home/app.mjs', import.meta.url), 'utf8');
+  const app = ['app', 'start', 'visit'].map((f) => fs.readFileSync(new URL(`../src/home/${f}.mjs`, import.meta.url), 'utf8')).join('\n');
   assert.doesNotMatch(app, /innerHTML|insertAdjacentHTML|document\.write|localStorage/);
   assert.doesNotMatch(fs.readFileSync(new URL('../src/home/sw.mjs', import.meta.url), 'utf8').match(/SHELL = \[.*\]/)[0], /data/);
 });
@@ -120,7 +120,7 @@ test('home: the budget only when asked for, hidden categories never named', asyn
   const s = createHttpServer({ server: app.server, token: TOKEN, sources: app.sources, cfg: { http: {} },
     home: createHome({ home, principals: [{ id: null, sources: { finances } }, { id: 'camille', sources: { finances } }], policy: new Policy({ finances: { hidden_categories: ['Santé'] } }), audit: app.audit }) });
   await new Promise((r) => s.listen(0, '127.0.0.1', r));
-  const text = await (await fetch(`http://127.0.0.1:${s.address().port}/home/data`, { headers: { Cookie: await connect(null) } })).text();
+  const text = await (await fetch(`http://127.0.0.1:${s.address().port}/home/data`, { headers: { Cookie: cookieOf(await pair(devices.newCode(null, false, false, true))) } })).text();
   const member = await (await fetch(`http://127.0.0.1:${s.address().port}/home/data`, { headers: { Cookie: await connect('camille') } })).json();
   s.close();
   assert.equal(member.budget, undefined, 'phones of the whole household only');
@@ -201,4 +201,101 @@ test('home: a confidential paper gives its date only, and the AI gets no new fie
   const { buildTools } = await import('../src/tools.mjs');
   const r = await buildTools({ ...app.sources, policy: loadConfig({ demo: true }).policy, audit: app.audit }).find((t) => t.name === 'upcoming_deadlines').run({ days: 30 });
   assert.ok(r.deadlines.some((e) => e.source === 'subscriptions') && r.deadlines.every((e) => !('pay' in e)));
+});
+
+test('home: a device is cut off from another one, by the whole household only', async () => {
+  for (const d of devices.list()) devices.remove(d.id);
+  const mine = await connect(null), me = devices.list()[0].id, lost = await connect(null), id = devices.list().map((d) => d.id).find((x) => x !== me), member = await connect('camille');
+  const post = (cookie, body, headers = {}) => fetch(base + '/home/unpair', { method: 'POST', headers: { Cookie: cookie, Origin: base, 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) }).then((r) => r.status);
+  const seen = await (await fetch(base + '/home/privacy', { headers: { Cookie: mine } })).json();
+  assert.equal(seen.devices.find((d) => d.me).id, undefined, 'this phone is not offered to cut itself off');
+  assert.ok(seen.devices.some((d) => d.id === id && d.since));
+  assert.equal(await post(member, { id }), 403);
+  assert.equal(await post('', { id }), 401);
+  assert.equal(await post(mine, { id }, { Origin: 'https://elsewhere.example' }), 403);
+  assert.equal((await fetch(`${base}/home/unpair?id=${id}`, { headers: { Cookie: mine } })).status, 405, 'a link cuts nothing');
+  for (const bad of [{ id: me }, { id: '../../etc' }, { id: 7 }, {}]) assert.equal(await post(mine, bad), 400);
+  assert.equal((await data(lost)).status, 200, 'nothing was cut so far');
+  assert.equal(await post(mine, { id }), 200);
+  assert.equal((await data(lost)).status, 401);
+  assert.equal((await data(mine)).status, 200);
+  assert.equal(await post(lost, { id: me }), 401, 'the lost phone cannot cut the others');
+});
+
+test('home: two phones that cut each other off at the same time: one of them stays', async () => {
+  for (let i = 0; i < 5; i++) {
+    for (const d of devices.list()) devices.remove(d.id);
+    const a = await connect(null), ida = devices.list()[0].id, b = await connect(null), idb = devices.list().map((d) => d.id).find((x) => x !== ida);
+    const cut = (cookie, id) => fetch(base + '/home/unpair', { method: 'POST', headers: { Cookie: cookie, Origin: base, 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }).then((r) => r.status);
+    assert.deepEqual((await Promise.all([cut(a, idb), cut(b, ida)])).sort(), [200, 401]);
+    assert.equal(devices.list().length, 1);
+  }
+});
+
+test('home: a phone cut off while its own request is still arriving cuts nobody', async () => {
+  for (const d of devices.list()) devices.remove(d.id);
+  const lost = await connect(null), id = devices.list()[0].id; await connect(null);
+  const other = devices.list().map((d) => d.id).find((x) => x !== id), { request } = await import('node:http'), body = JSON.stringify({ id: other });
+  const code = await new Promise((done, failed) => {
+    const r = request(base + '/home/unpair', { method: 'POST', headers: { Cookie: lost, Origin: base, 'Content-Type': 'application/json', 'Content-Length': body.length } }, (x) => { x.resume(); done(x.statusCode); });
+    r.on('error', failed); r.write(body.slice(0, 5)); setTimeout(() => { devices.remove(id); r.end(body.slice(5)); }, 200);
+  });
+  assert.equal(code, 401); assert.deepEqual(devices.list().map((d) => d.id), [other]);
+});
+
+test('home: the budget page gives totals by category, to the whole household only, and never names a hidden one', async () => {
+  const day = today(), months = [0, 1, 2, 3, 4].map((n) => addMonths(day.slice(0, 7) + '-01', -n).slice(0, 7));
+  const row = (month, category, amount, budgeted, group = null) => ({ month, category, group, income: amount > 0, account: 'J', account_id: 'j', amount: amount * 100, budgeted: budgeted && budgeted * 100, transactions: 1, payee: 'Boucher Durand' });
+  const rows = months.flatMap((m, i) => [row(m, 'Salaire', 2000), row(m, 'Courses', i ? -300 : -450, 400), row(m, 'Psy', -90, 50, 'Santé'), row(m, null, -10)]);
+  let slow = null;
+  const finances = { async snapshot() { slow?.(); return { budget: 'B', currency: 'EUR', updated: day, accounts: [], link: null, rows }; } };
+  const open = async (budget) => {
+    const s = createHttpServer({ server: app.server, token: TOKEN, sources: app.sources, cfg: { http: {} },
+      home: createHome({ home: { ...parseHome({ budget }), state_dir: dir }, principals: [{ id: null, sources: { finances } }, { id: 'camille', sources: { finances } }], policy: new Policy({ finances: { hidden_categories: ['Santé'] } }), audit: app.audit }) });
+    await new Promise((r) => s.listen(0, '127.0.0.1', r));
+    return { s, get: (cookie) => fetch(`http://127.0.0.1:${s.address().port}/home/budget`, { headers: cookie ? { Cookie: cookie } : {} }) };
+  };
+  const mine = cookieOf(await pair(devices.newCode(null, false, false, true))), before = await connect(null), on = await open(true), off = await open(false);
+  const r = await on.get(mine), text = await r.text(), b = JSON.parse(text);
+  const refused = [(await on.get(await connect('camille'))).status, (await on.get()).status, (await off.get(mine)).status, (await on.get(before)).status];
+  const { port } = on.s.address();
+  const cut = cookieOf(await pair(devices.newCode(null, false, false, true))), id = devices.find(cut.split('=')[1]).id;
+  slow = () => devices.remove(id); refused.push((await on.get(cut)).status); slow = null;
+  const cut2 = cookieOf(await pair(devices.newCode(null, false, false, true))), id2 = devices.find(cut2.split('=')[1]).id;
+  slow = () => devices.remove(id2); refused.push((await fetch(`http://127.0.0.1:${port}/home/data`, { headers: { Cookie: cut2 } })).status); slow = null;
+  on.s.close(); off.s.close();
+  assert.deepEqual(refused, [403, 401, 403, 403, 401, 401], 'a member, nobody, turned off, connected before, cut while the budget or the home page was read');
+  assert.equal(b.months.length, 5, 'a month with nothing in it is left out');
+  assert.equal(b.months[0].partial, true);
+  assert.deepEqual(b.months[0].lines.map((l) => [l.name, l.masked, l.spent, l.left]), [['Courses', undefined, 450, -50], [undefined, true, 90, -40], [undefined, undefined, 10, undefined]]);
+  assert.doesNotMatch(text, /Psy|Santé|masked\)|Boucher/);
+});
+
+test('home: a phone that only asks by itself falls asleep, then is forgotten; one that is used does not', async () => {
+  const state = fs.mkdtempSync(path.join(os.tmpdir(), 'home-')), own = new Devices(state), DAY = 864e5;
+  const s = createHttpServer({ server: app.server, token: TOKEN, sources: app.sources, cfg: { http: {} }, home: createHome({ home: { ...parseHome({ notifications: true }), state_dir: state }, principals: app.principals, policy: loadConfig({ demo: true }).policy, audit: app.audit }) });
+  await new Promise((r) => s.listen(0, '127.0.0.1', r));
+  try {
+    const at = `http://127.0.0.1:${s.address().port}`, headers = { Origin: at, 'Content-Type': 'application/json' };
+    const { id, cookie } = own.exchange(own.newCode(null), 'Android'), Cookie = `__Secure-hearthold_home=${cookie}`, file = path.join(state, 'devices', `${id}.json`);
+    const push = (body) => fetch(`${at}/home/push`, { method: 'POST', headers: { ...headers, Cookie }, body: JSON.stringify(body) }).then((r) => r.status);
+    const age = (days) => { const d = new Date(Date.now() - days * DAY); fs.utimesSync(file, d, d); }, days = () => Math.round((Date.now() - fs.statSync(file).mtimeMs) / DAY);
+    assert.equal(await push({ app: true, lang: 'fr' }), 200);
+    age(74); for (const body of [{ poll: true }, { seen: ['x'] }, { poll: true }]) assert.equal(await push(body), 200);
+    assert.equal(days(), 74, 'asleep, whatever it asks');
+    for (const [what, use] of [['the page', () => fetch(`${at}/home/data`, { headers: { Cookie } })], ['the choice of notifications', () => push({ app: true, lang: 'fr' })]]) { age(74); await use(); assert.equal(days(), 0, what); }
+    age(181); assert.equal(await push({ poll: true }), 401); assert.ok(!fs.existsSync(file), 'forgotten');
+  } finally { s.close(); fs.rmSync(state, { recursive: true, force: true }); }
+});
+
+test('home: with a full disk, a lost phone is cut off all the same, and the answer says so', async () => {
+  const state = fs.mkdtempSync(path.join(os.tmpdir(), 'home-')), own = new Devices(state), logs = [], full = { record() { throw new Error('ENOSPC: no space left on device'); }, tail: () => [] };
+  const s = createHttpServer({ server: app.server, token: TOKEN, sources: app.sources, cfg: { http: {} }, home: createHome({ home: { ...parseHome({}), state_dir: state }, principals: app.principals, policy: loadConfig({ demo: true }).policy, audit: { ...full, forClient: () => full }, log: (l) => logs.push(l) }) });
+  await new Promise((r) => s.listen(0, '127.0.0.1', r));
+  try {
+    const at = `http://127.0.0.1:${s.address().port}`, mine = own.exchange(own.newCode(null), 'Android'), lost = own.exchange(own.newCode(null), 'iPhone');
+    const r = await fetch(`${at}/home/unpair`, { method: 'POST', headers: { Origin: at, 'Content-Type': 'application/json', Cookie: `__Secure-hearthold_home=${mine.cookie}` }, body: JSON.stringify({ id: lost.id }) });
+    assert.equal(r.status, 200); assert.deepEqual(own.list().map((d) => d.id), [mine.id]);
+    assert.match(logs.join(), /cut off, but this could not be written down: ENOSPC/);
+  } finally { s.close(); fs.rmSync(state, { recursive: true, force: true }); }
 });

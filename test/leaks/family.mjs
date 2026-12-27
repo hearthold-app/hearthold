@@ -168,7 +168,7 @@ function immich(url, req, res) {
 }
 
 // --- subscriptions and budget: files, as Wallos and Actual keep them -------------------------------------------------------------
-const BILL = /^(list_subscriptions|check_subscriptions|upcoming_deadlines|home data|home poll|calendar\.ics|AI question|notify|push|member)/, SPENT = /^(spending_by_category|home data|AI question|notify)/;
+const BILL = /^(list_subscriptions|check_subscriptions|upcoming_deadlines|home data|home poll|calendar\.ics|AI question|notify|push|member)/, SPENT = /^(spending_by_category|home data|home budget|AI question|notify)/;
 export async function files(dir) {
   const { DatabaseSync } = await import('node:sqlite');
   const once = (what, who, where) => { for (const [m, x] of marks) if (x.what === what) return m; return mark(what, who, where); }; // several runs, the same marks
