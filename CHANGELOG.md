@@ -8,6 +8,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 - **Visite de la maison** : une lumière sur une chose à la fois, avec quelques mots, pour comprendre l'écran d'accueil en une minute. Proposée quand la maison est vide ou que l'appareil vient d'être relié, jamais imposée ; on peut la passer à tout moment et la refaire depuis Maison.
 
+- **Vigie** remplace Vie privée : « La maison est bien gardée », ou ce qu'il y a à faire, une carte par chose. Un appareil perdu, inconnu ou qui ne sert plus se coupe d'ici, en deux touches, depuis un téléphone de tout le foyer. L'état de la box y est aussi.
+
 ### Modifié
 
 - **Accueil plus calme** : une carte « La maison est tranquille » quand rien n'attend, un seul souvenir en photo au lieu de trois bandeaux, « Posez une question » juste après ce qui attend, et de petits dessins en couleur.

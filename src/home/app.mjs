@@ -1,5 +1,5 @@
 // The household's screen: four tabs drawn from one answer of the box (« data »). Nothing is kept on the phone.
-import { capital, day, daysTo, el, fr, icon, inApp, money, picture, plus, text } from './ui.mjs';
+import { button, capital, day, daysTo, el, fr, icon, inApp, money, picture, plus, post, text } from './ui.mjs';
 document.documentElement.lang = fr ? 'fr' : 'en';
 const ua = navigator.userAgent, apple = /iPhone|iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 document.documentElement.dataset.os = apple ? 'apple' : /Android/.test(ua) ? 'android' : 'other';
@@ -8,7 +8,7 @@ const T = fr ? {
   next: 'Prochaine échéance', inDays: (n) => ['jour', 'jours'][+(n > 1)], calm: 'Rien à l\'horizon', calmWhy: 'Aucune échéance dans les 30 jours.', month: 'Les 30 jours à venir', lateN: (n) => `${n} en retard`, see: 'Voir', at: { kitchen: 'Dans la cuisine', study: 'Au bureau', attic: 'Au grenier', door: 'À la porte', post: 'Dans la boîte aux lettres', cat: 'Le chat veille' }, quiet: 'La maison est tranquille', saved: 'Rien n\'attend, et tout est sauvegardé.', rest: 'Rien n\'attend aujourd\'hui.',
   free: 'Rien de prévu aujourd\'hui.', nothing: 'Rien de prévu ces 7 prochains jours.', tasks: 'À faire', late: 'En retard', soon: 'Dans les 7 jours', later: 'Plus tard', none: 'Aucune échéance dans les 30 jours.', pay: 'À payer d\'ici 30 jours', payments: (n) => `${n} paiement${n > 1 ? 's' : ''} d'abonnement`,
   when: (n, d) => (n < -1 ? `En retard de ${-n} jours` : n === -1 ? 'En retard d\'un jour' : n === 0 ? 'Aujourd\'hui' : n === 1 ? 'Demain' : n <= 7 ? `Dans ${n} jours` : `Le ${day(d, { day: 'numeric', month: 'long' })}`), others: (n) => (n > 1 ? `Et ${n} autres` : 'Et une autre'), boxIll: 'La box a besoin d\'un coup d\'œil',
-  papers: 'Papiers', photos: 'Photos', ask: 'Demander', roomPapers: 'Tout est rangé ici', roomPhotos: 'Vos souvenirs', roomSubs: 'Ce qui revient chaque mois', roomPays: (m) => `${m} d'ici 30 jours`, roomBudget: 'Vos comptes', roomKeys: 'Le coffre du foyer', roomAsk: 'Une question ? La maison répond', roomMoving: 'Apporter agendas et contacts', roomPrivacy: 'Ce que l\'IA a vu',
+  papers: 'Papiers', photos: 'Photos', ask: 'Demander', roomPapers: 'Tout est rangé ici', roomPhotos: 'Vos souvenirs', roomSubs: 'Ce qui revient chaque mois', roomPays: (m) => `${m} d'ici 30 jours`, roomBudget: 'Vos comptes', roomKeys: 'Le coffre du foyer', roomAsk: 'Une question ? La maison répond', roomMoving: 'Apporter agendas et contacts', roomPrivacy: 'Tout est bien gardé',
   secret: 'Papier confidentiel', busy: 'Occupé', all: 'Journée', end: 'Fin d\'abonnement', payment: 'Abonnement', budget: 'Budget du mois', spent: 'dépensés', received: (m) => `sur ${m} reçus`, over: 'Budgets dépassés', asof: 'Chiffres au', links: 'Applications', device: 'Cet appareil',
   down: 'Indisponible pour le moment.', away: 'La box est injoignable', offline: 'Rien n\'est perdu : tout est resté sur la box.', checks: ['Cet appareil est-il sur le Wi-Fi de la maison ?', 'La box est-elle allumée ? Après une coupure, laissez-lui quelques minutes.'], retry: 'Réessayer',
   pair: 'Bienvenue à la maison', how: 'Tapez le code affiché par la box pour relier cet appareil.', keep: 'Pour garder Hearthold comme une appli, ajoutez d\'abord cette page à votre écran d\'accueil (menu du navigateur), puis ouvrez-la.', code: 'Code', go: 'Relier cet appareil', other: 'Scanner le QR code d\'une box',
@@ -18,7 +18,7 @@ const T = fr ? {
   next: 'Next deadline', inDays: (n) => ['day', 'days'][+(n > 1)], calm: 'Nothing ahead', calmWhy: 'No deadline in the next 30 days.', month: 'The next 30 days', lateN: (n) => `${n} late`, see: 'See', at: { kitchen: 'In the kitchen', study: 'In the study', attic: 'In the attic', door: 'At the door', post: 'In the letter box', cat: 'The cat keeps watch' }, quiet: 'The house is quiet', saved: 'Nothing is waiting, and all is backed up.', rest: 'Nothing is waiting today.',
   free: 'Nothing planned today.', nothing: 'Nothing planned in the next 7 days.', tasks: 'To do', late: 'Late', soon: 'Within 7 days', later: 'Later', none: 'No deadline in the next 30 days.', pay: 'To pay within 30 days', payments: (n) => `${n} subscription payment${n > 1 ? 's' : ''}`,
   when: (n, d) => (n < -1 ? `${-n} days late` : n === -1 ? 'One day late' : n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n <= 7 ? `In ${n} days` : `On ${day(d, { day: 'numeric', month: 'long' })}`), others: (n) => `And ${n} more`, boxIll: 'The box needs a look',
-  papers: 'Papers', photos: 'Photos', ask: 'Ask', roomPapers: 'Everything is filed here', roomPhotos: 'Your memories', roomSubs: 'What comes back each month', roomPays: (m) => `${m} within 30 days`, roomBudget: 'Your accounts', roomKeys: 'The vault of the household', roomAsk: 'A question? The house answers', roomMoving: 'Bring calendars and contacts', roomPrivacy: 'What the AI saw',
+  papers: 'Papers', photos: 'Photos', ask: 'Ask', roomPapers: 'Everything is filed here', roomPhotos: 'Your memories', roomSubs: 'What comes back each month', roomPays: (m) => `${m} within 30 days`, roomBudget: 'Your accounts', roomKeys: 'The vault of the household', roomAsk: 'A question? The house answers', roomMoving: 'Bring calendars and contacts', roomPrivacy: 'All is well kept',
   secret: 'Confidential paper', busy: 'Busy', all: 'All day', end: 'Subscription ends', payment: 'Subscription', budget: 'Budget this month', spent: 'spent', received: (m) => `of ${m} received`, over: 'Budgets exceeded', asof: 'Figures as of', links: 'Applications', device: 'This device',
   down: 'Not available for now.', away: 'The box cannot be reached', offline: 'Nothing is lost: everything stayed on the box.', checks: ['Is this device on the home Wi-Fi?', 'Is the box switched on? After a power cut, give it a few minutes.'], retry: 'Try again',
   pair: 'Welcome home', how: 'Type the code shown by the box to connect this device.', keep: 'To keep Hearthold as an app, first add this page to your home screen (browser menu), then open it.', code: 'Code', go: 'Connect this device', other: 'Scan the QR code of a box',
@@ -32,17 +32,14 @@ const { forget: forgetMoving, movingView, title: movingTitle } = await import('.
 const { privacyView, title: privacyTitle } = await import('./privacy.mjs');
 const { startHome, startView, title: startTitle } = await import('./start.mjs');
 const { offer, title: visitTitle, visit } = await import('./visit.mjs');
-const { healthSection } = await import('./health.mjs');
 const { forget: forgetPhotos, photosAgain, photosHome, photosView, title: photosTitle } = await import('./photos.mjs');
 const { depositSection, dropShared } = await import('./deposit.mjs'); // after the language is known
 const main = document.getElementById('main'), nav = document.getElementById('nav');
-const post = (name, body = {}) => fetch(name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-const button = (className, onclick, ...kids) => { const b = el('button', { type: 'button', className }, ...kids); b.addEventListener('click', onclick); return b; };
 const web = (href) => /^https?:\/\//.test(href || '');
 const open = (href, className, ...kids) => (/^#\//.test(href || '') ? el('a', { href, className }, ...kids) : web(href) ? el('a', { href, className, target: '_blank', rel: 'noopener noreferrer' }, ...kids) : el('div', { className }, ...kids));
 const section = (title, ...kids) => el('section', {}, title ? text('h2', '', title) : null, ...kids);
 const empty = (t) => el('p', { className: 'empty' }, t);
-let data = null, sheet = null, arrived = false, touring = false; // just connected; the tour was asked for
+let data = null, sheet = null, arrived = location.search === '?arrived', touring = false; // just connected; the tour was asked for
 const tour = () => { touring = true; if (tab() === 'home') draw(); else location.hash = '#/home'; };
 
 // ---------------------------------------------------------------- pieces
@@ -84,7 +81,7 @@ const SCREENS = {
     const next = all.find((e) => e.days > 7 || !paper(e)), pays = near.filter((e) => !paper(e));
     const scene = house({ waiting: things.length + (d.box && !d.box.ok ? 1 : 0), unknown: d.deadlines === null || d.events === null, letters: near.some(paper), events: now.length, soon: near.length, car: near.some(vehicle), ill: d.box && !d.box.ok },
       { attic: d.photos ? '#/photos' : '', kitchen: '#/week', study: '#/due', car: '#/due', door: d.assistant ? '#/ask' : '#/more', post: d.papers ? '#/papers' : '#/due' });
-    const under = el('div', { className: 'under' }, d.box && !d.box.ok ? thing('due', T.boxIll, T.see, '#/more', true) : null, d.fresh ? startHome(d) : null, !d.fresh && !things.length && !now.length && (!d.box || d.box.ok) && d.deadlines !== null && d.events !== null ? thing('check', T.quiet, d.box?.backup?.state === 'ok' ? T.saved : T.rest) : null, d.fresh || arrived ? offer(tour) : null, ...things.slice(0, 4), things.length > 4 ? el('a', { href: '#/due', className: 'more' }, T.others(things.length - 4)) : null,
+    const under = el('div', { className: 'under' }, d.box && !d.box.ok ? thing('warn', T.boxIll, T.see, '#/privacy', true) : null, d.fresh ? startHome(d) : null, !d.fresh && !things.length && !now.length && (!d.box || d.box.ok) && d.deadlines !== null && d.events !== null ? thing('check', T.quiet, d.box?.backup?.state === 'ok' ? T.saved : T.rest) : null, d.fresh || arrived ? offer(tour) : null, ...things.slice(0, 4), things.length > 4 ? el('a', { href: '#/due', className: 'more' }, T.others(things.length - 4)) : null,
       ...now.slice(0, 3).map((e) => thing(birthday(e) ? 'cake' : 'calendar', e.busy ? T.busy : e.title, [T.today, e.time && e.date === d.today ? e.time : ''].filter(Boolean).join(' · '), '#/week')),
       ...pays.slice(0, 2).map((e) => thing('wallet', e.name, [T.when(e.days, e.date), cost(e)].filter(Boolean).join(' · '), '#/due')),
       !things.length && !pays.length && next ? thing(paper(next) ? 'paper' : 'wallet', next.name, [T.when(next.days, next.date), cost(next)].filter(Boolean).join(' · '), next.paper ? `#/paper/${next.paper}` : '#/due') : null,
@@ -117,8 +114,7 @@ const SCREENS = {
       part(T.late, isLate), part(T.soon, (e) => e.days >= 0 && e.days <= 7), part(T.later, (e) => e.days > 7), all.length ? null : nothing(T.none)];
   },
   more(d) {
-    const out = [], b = d.budget, box = d.box === undefined ? null : healthSection(d.box);
-    if (box && !d.box?.ok) out.push(box); // first when something is wrong
+    const out = [], b = d.budget;
     if (b === null) out.push(section(T.budget, empty(T.down)));
     else if (b) {
       const bar = el('progress', { max: Math.max(b.received, b.spent, 1), value: b.spent, className: b.spent > b.received && b.received ? 'over' : '' });
@@ -128,7 +124,6 @@ const SCREENS = {
       if (b.over.length) out.push(section(T.over, list(b.over.map((c) => el('li', { className: 'late' }, el('div', { className: 'row' }, text('span', 'name', c.name), text('span', 'cost', `+${money(c.by, b.currency)}`)))))));
     }
     out.push(el('section', { className: 'rooms' }, ...rooms(d)));
-    if (box && d.box?.ok) out.push(box);
     if (d.demo) return [...out, section('', button('quiet again', tour, visitTitle)), empty(T.demo)];
     if (d.push) out.push(pushSection(d.push, load));
     let armed = false;
@@ -153,7 +148,7 @@ function rooms(d) {
   };
   const linked = d.links.map((l) => { const k = linkIcon(l.name), [own, why] = inside[k] || []; return room(k, l.name, why, own || l.url); }), has = (k) => d.links.some((l) => linkIcon(l.name) === k);
   return [d.papers && !has('paper') ? room('paper', T.papers, inside.paper[1], '#/papers') : null, d.photos && !has('photo') ? room('photo', T.photos, T.roomPhotos, '#/photos') : null, ...linked,
-    d.assistant ? room('spark', T.ask, T.roomAsk, '#/ask') : null, d.moving ? room('home', movingTitle, T.roomMoving, '#/moving') : null, d.privacy ? room('shield', privacyTitle, T.roomPrivacy, '#/privacy') : null].filter(Boolean);
+    d.assistant ? room('spark', T.ask, T.roomAsk, '#/ask') : null, d.moving ? room('home', movingTitle, T.roomMoving, '#/moving') : null, d.privacy ? room(d.box === undefined || d.box?.ok ? 'shield' : 'warn', privacyTitle, d.box === undefined || d.box?.ok ? T.roomPrivacy : T.see, '#/privacy') : null].filter(Boolean);
 }
 
 // ---------------------------------------------------------------- the frame
@@ -212,6 +207,7 @@ async function load() {
   if (!r.ok) return offline();
   try { data = await r.json(); deposit(data); draw(); } catch { offline(); }
 }
+if (arrived) history.replaceState(null, '', location.pathname + location.hash); // said once by the Hearthold application, just after it was connected
 addEventListener('hashchange', () => draw(true));
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !document.getElementById('code')) load(); });
 load();

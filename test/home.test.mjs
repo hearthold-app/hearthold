@@ -202,3 +202,43 @@ test('home: a confidential paper gives its date only, and the AI gets no new fie
   const r = await buildTools({ ...app.sources, policy: loadConfig({ demo: true }).policy, audit: app.audit }).find((t) => t.name === 'upcoming_deadlines').run({ days: 30 });
   assert.ok(r.deadlines.some((e) => e.source === 'subscriptions') && r.deadlines.every((e) => !('pay' in e)));
 });
+
+test('home: a device is cut off from another one, by the whole household only', async () => {
+  for (const d of devices.list()) devices.remove(d.id);
+  const mine = await connect(null), me = devices.list()[0].id, lost = await connect(null), id = devices.list().map((d) => d.id).find((x) => x !== me), member = await connect('camille');
+  const post = (cookie, body, headers = {}) => fetch(base + '/home/unpair', { method: 'POST', headers: { Cookie: cookie, Origin: base, 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) }).then((r) => r.status);
+  const seen = await (await fetch(base + '/home/privacy', { headers: { Cookie: mine } })).json();
+  assert.equal(seen.devices.find((d) => d.me).id, undefined, 'this phone is not offered to cut itself off');
+  assert.ok(seen.devices.some((d) => d.id === id && d.since));
+  assert.equal(await post(member, { id }), 403);
+  assert.equal(await post('', { id }), 401);
+  assert.equal(await post(mine, { id }, { Origin: 'https://elsewhere.example' }), 403);
+  assert.equal((await fetch(`${base}/home/unpair?id=${id}`, { headers: { Cookie: mine } })).status, 405, 'a link cuts nothing');
+  for (const bad of [{ id: me }, { id: '../../etc' }, { id: 7 }, {}]) assert.equal(await post(mine, bad), 400);
+  assert.equal((await data(lost)).status, 200, 'nothing was cut so far');
+  assert.equal(await post(mine, { id }), 200);
+  assert.equal((await data(lost)).status, 401);
+  assert.equal((await data(mine)).status, 200);
+  assert.equal(await post(lost, { id: me }), 401, 'the lost phone cannot cut the others');
+});
+
+test('home: two phones that cut each other off at the same time: one of them stays', async () => {
+  for (let i = 0; i < 5; i++) {
+    for (const d of devices.list()) devices.remove(d.id);
+    const a = await connect(null), ida = devices.list()[0].id, b = await connect(null), idb = devices.list().map((d) => d.id).find((x) => x !== ida);
+    const cut = (cookie, id) => fetch(base + '/home/unpair', { method: 'POST', headers: { Cookie: cookie, Origin: base, 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }).then((r) => r.status);
+    assert.deepEqual((await Promise.all([cut(a, idb), cut(b, ida)])).sort(), [200, 401]);
+    assert.equal(devices.list().length, 1);
+  }
+});
+
+test('home: a phone cut off while its own request is still arriving cuts nobody', async () => {
+  for (const d of devices.list()) devices.remove(d.id);
+  const lost = await connect(null), id = devices.list()[0].id; await connect(null);
+  const other = devices.list().map((d) => d.id).find((x) => x !== id), { request } = await import('node:http'), body = JSON.stringify({ id: other });
+  const code = await new Promise((done, failed) => {
+    const r = request(base + '/home/unpair', { method: 'POST', headers: { Cookie: lost, Origin: base, 'Content-Type': 'application/json', 'Content-Length': body.length } }, (x) => { x.resume(); done(x.statusCode); });
+    r.on('error', failed); r.write(body.slice(0, 5)); setTimeout(() => { devices.remove(id); r.end(body.slice(5)); }, 200);
+  });
+  assert.equal(code, 401); assert.deepEqual(devices.list().map((d) => d.id), [other]);
+});
