@@ -86,6 +86,21 @@ test('scan: the corners are right beside a light table and with a band printed o
   for (const [what, o] of Object.entries(doubt)) { const l = locate(make(o)); assert.ok(!l?.sure || off(l) < 10, `${what}: not proposed as if it were right`); }
 });
 
+test('scan: a fold and a yellow light on one side leave no trace; what is printed keeps its colour', () => {
+  const w = 900, h = 1270, bell = (t, k) => Math.exp(-t * t / (2 * k * k)), NONE = () => null;
+  const page = ({ light = () => 1, tint = () => 1, print = NONE }) => { const data = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const text = x > 90 && x < 810 && y > 100 && y < 1170 && y % 20 < 9 && (x * 7 + (y / 20 | 0) * 13) % 11 < 4, p = text ? [0.2, 0.2, 0.2] : print(x, y) || [1, 1, 1], l = 205 * light(x, y); data.set([l * p[0], l * p[1], l * p[2] * tint(x, y), 255], (y * w + x) * 4); } return whiten({ data, width: w, height: h }).data; };
+  const at = (d, x, y) => [...d.slice((y * w + x) * 4, (y * w + x) * 4 + 3)], worst = (d, spots) => Math.min(...spots.flatMap(([x, y]) => at(d, x, y)));
+  const down = [40, 95, 575, 1015, 1235].flatMap((y) => [-8, -4, 0, 4, 8].map((x) => [450 + x, y])), across = [30, 60, 850, 880].flatMap((x) => [-8, -4, 0, 4, 8].map((y) => [x, 635 + y]));
+  for (const [what, o, spots] of [['from top to bottom', { light: (x) => 1 - 0.3 * bell(x - 450, 5) }, down], ['from side to side', { light: (x, y) => 1 - 0.3 * bell(y - 635, 5) }, across],
+    ['one half darker', { light: (x) => (1 - 0.25 * bell(x - 450, 4)) * (x > 450 ? 0.9 : 1) }, down], ['yellow light at the bottom left', { tint: (x, y) => 1 - 0.35 * Math.max(0, 1 - x / 250) * Math.max(0, Math.min(1, (y - 600) / 250)) }, [[5, 1200], [30, 1100], [60, 1235], [10, 1000]]]]) {
+    const v = worst(page(o), spots); assert.ok(v > 240, `${what}: ${v}`);
+  }
+  for (const [what, print, spots] of [['a grey bar', (x) => (x > 440 && x < 458 ? [0.8, 0.8, 0.8] : null), [[449, 60], [449, 1230]]], ['a thin grey rule', (x) => (x === 449 || x === 450 ? [0.8, 0.8, 0.8] : null), [[449, 60], [449, 1230]]], ['a rule that stops before the edge', (x, y) => (Math.abs(x - 450) < 20 && y > 150 && y < 1100 ? [0, 0, 0].map(() => 1 - 0.3 * bell(x - 450, 4)) : null), [[450, 195], [450, 1055]]],
+    ['a pink margin', (x) => (x > 60 && x < 66 ? [0.95, 0.7, 0.75] : null), [[62, 60], [62, 1230]]], ['a yellow box', (x, y) => (x < 250 && y > 1180 ? [1, 0.95, 0.65] : null), [[30, 1230], [200, 1200]]]]) {
+    const v = Math.max(...spots.map(([x, y]) => Math.min(...at(page({ print }), x, y)))); assert.ok(v < 236, `${what} keeps its colour: ${v}`);
+  }
+});
+
 test('scan: a photo of twelve million pixels takes seconds, not minutes', () => {
   const big = photo(SHEET.map(([x, y]) => [x * 3.33, y * 3.33]), { w: 3000, h: 4000 }), t = performance.now(), q = findSheet(big), page = whiten(straighten(big, q));
   assert.ok(Math.max(page.width, page.height) <= 2339); assert.ok(performance.now() - t < 8000, `${Math.round(performance.now() - t)} ms`); console.log(`scan: ${Math.round(performance.now() - t)} ms`);

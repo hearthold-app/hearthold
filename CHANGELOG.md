@@ -4,6 +4,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ## [Unreleased]
 
+### Corrigé
+
+- **Scan d'une feuille pliée** : la trace grise laissée par un pli est effacée, comme la teinte jaune d'une lampe placée d'un côté. Un trait ou un cadre imprimé garde sa couleur.
+
 ## [0.15.1-alpha.1] - 2026-12-27
 
 ### Corrigé
