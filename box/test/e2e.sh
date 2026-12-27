@@ -242,7 +242,8 @@ box alerts on --to http://127.0.0.1:18998/topic >"$OUT" 2>&1 && fail "an address
 box alerts on --to http://127.0.0.1:18999/topic >"$OUT" 2>&1 || fail "box alerts on"
 [ "$(messages)" = 1 ] || fail "no test message"
 systemctl is-active -q hearthold-box-alerts.timer || fail "the timer of the alerts does not run"
-systemctl stop hearthold-box-alerts.timer
+# The timer checks at once on a machine up for five minutes: that check must not see what is broken on purpose below.
+systemctl stop hearthold-box-alerts.timer hearthold-box-alerts.service; rm -f "$BOX/alerts.state"
 [ "$(stat -c %a "$BOX/secrets/alert_url")" = 600 ] || fail "the address of the alerts can be read by others ($(stat -c %A "$BOX/secrets/alert_url"))"
 docker stop "$(docker ps -q --filter label=com.docker.compose.project=hearthold-box --filter label=com.docker.compose.service=wallos)" >/dev/null
 box check >"$OUT" 2>&1 && fail "box check does not see a stopped application"
@@ -251,7 +252,7 @@ state > "$OUT"; grep -q '"wallos does not work' "$OUT" || fail "the home page do
 docker exec "$(docker ps -q --filter label=com.docker.compose.project=hearthold-box --filter label=com.docker.compose.service=hearthold)" cat /health/health.json > "$OUT" 2>&1 || true
 grep -q '"app-wallos"' "$OUT" || { cat "$OUT"; fail "the screen of the household does not learn about the stopped application"; }
 grep -q '"total_mb":[1-9]' "$OUT" || { cat "$OUT"; fail "the screen of the household does not know the free space"; }
-box alerts watch; [ "$(messages)" = 1 ] || fail "told at once, before it lasts"
+box alerts watch; [ "$(messages)" = 1 ] || { cat "$MSG"; journalctl -u hearthold-box-alerts.service --no-pager | tail -n 5; fail "told at once, before it lasts"; }
 box alerts watch; box alerts watch
 [ "$(messages)" = 2 ] || fail "a problem that lasts: $(messages) messages instead of 2"
 grep -q 'wallos does not work' "$MSG" || fail "the message does not name the application"
@@ -505,10 +506,10 @@ docker network create --subnet 203.0.113.0/24 e2e-outside >/dev/null
 CADDY_ID=$(docker ps -q --filter label=com.docker.compose.project=hearthold-box --filter label=com.docker.compose.service=caddy)
 docker network connect --ip 203.0.113.10 e2e-outside "$CADDY_ID"
 # Asked by its usual address (--resolve), so that only the source address differs from a family's request.
-out=$(docker run --rm --network e2e-outside --ip 203.0.113.20 curlimages/curl:8.11.1 -sk -o /dev/null -w '%{http_code}' \
+out=$(docker run --rm --network e2e-outside --ip 203.0.113.20 curlimages/curl:8.11.1@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377cdd33e90473c6f9f9a69 -sk -o /dev/null -w '%{http_code}' \
   --resolve "$IP:8443:203.0.113.10" "https://$IP:8443/api/" || true)
 case "$out" in 000) ;; *) fail "Paperless answered a client outside the local network ($out)" ;; esac
-out=$(docker run --rm --network e2e-outside --ip 203.0.113.20 curlimages/curl:8.11.1 -sk -o /dev/null -w '%{http_code}' \
+out=$(docker run --rm --network e2e-outside --ip 203.0.113.20 curlimages/curl:8.11.1@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377cdd33e90473c6f9f9a69 -sk -o /dev/null -w '%{http_code}' \
   --resolve "$IP:8444:203.0.113.10" -H 'Content-Type: application/json' -d '{}' "https://$IP:8444/mcp" || true)
 case "$out" in 000) ;; *) fail "Hearthold answered a client outside the local network ($out)" ;; esac
 docker network disconnect e2e-outside "$CADDY_ID"; docker network rm e2e-outside >/dev/null
@@ -528,7 +529,7 @@ outside() { # HTTP code a client outside the local network gets from Paperless (
   local id; id=$(docker ps -q --filter label=com.docker.compose.project=hearthold-box --filter label=com.docker.compose.service=caddy)
   docker network create --subnet 203.0.113.0/24 e2e-outside >/dev/null
   docker network connect --ip 203.0.113.10 e2e-outside "$id"
-  docker run --rm --network e2e-outside --ip 203.0.113.20 curlimages/curl:8.11.1 -sk -o /dev/null -w '%{http_code}' \
+  docker run --rm --network e2e-outside --ip 203.0.113.20 curlimages/curl:8.11.1@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377cdd33e90473c6f9f9a69 -sk -o /dev/null -w '%{http_code}' \
     --resolve "$IP:8443:203.0.113.10" "https://$IP:8443/api/" || true
   docker network disconnect e2e-outside "$id" >/dev/null; docker network rm e2e-outside >/dev/null
 }

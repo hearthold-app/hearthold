@@ -25,6 +25,8 @@ jobs:
         test: [e2e, e2e-backup]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: uname -m && . /etc/os-release && echo "$PRETTY_NAME" && free -m && df -h /
       - run: docker build -t hearthold:ci .
       - name: free the ports the box needs

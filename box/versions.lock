@@ -3,7 +3,7 @@
 CADDY      docker.io/library/caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0                 # https://hub.docker.com/_/caddy (official image)
 POSTGRES   docker.io/library/postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325             # https://hub.docker.com/_/postgres (official image)
 REDIS      docker.io/library/redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2                 # https://hub.docker.com/_/redis (official image)
-PAPERLESS  ghcr.io/paperless-ngx/paperless-ngx:3.6.2@sha256:c73251886e7a45378371a3995a8dd29868e2e0473b02caf8c1da40f24df52628        # https://github.com/paperless-ngx/paperless-ngx
+PAPERLESS  ghcr.io/paperless-ngx/paperless-ngx:3.6.3@sha256:51992fd0d2b070a52c55b389025ee13d80991f05828f3c07b360e15d6a58b517        # https://github.com/paperless-ngx/paperless-ngx
 TIKA       docker.io/apache/tika:3.3.3.0@sha256:326b238b37904c94ff61fed87afe0af72e6a29fa715933b10af97b7d56f1d4cb                    # https://hub.docker.com/r/apache/tika (Apache)
 GOTENBERG  docker.io/gotenberg/gotenberg:8@sha256:53073e798c8ef39ea2187e44cb67bab77894ea2509100b94c4fe3b461f7b2996                  # https://github.com/gotenberg/gotenberg
 RADICALE   docker.io/tomsquest/docker-radicale:3.9.3.1@sha256:8f25c3b88ec5993184590434d3c13f6c9f9717be96e386aa3b50b4feca8487d1        # https://github.com/tomsquest/docker-radicale (Radicale packaged, maintained)
@@ -16,6 +16,6 @@ IMMICH     ghcr.io/immich-app/immich-server:v4.0.1@sha256:f77527b0defb6cb2a03191
 IMMICHML   ghcr.io/immich-app/immich-machine-learning:v4.0.1@sha256:0d8d2f2fcb6da353f4b1ed033300f96748b4a22153bea0d7c47f95053637ccc5            # https://github.com/immich-app/immich (official image)
 IMMICHDB   ghcr.io/immich-app/postgres:19-vectorchord1.5.0@sha256:a1c18549fff597b92a7b7dbe25aac3f0a284195b2ca49d89a5fb15a1a226e0c3              # https://github.com/immich-app/base-images (the one of its compose file)
 VALKEY     docker.io/valkey/valkey:9@sha256:3add1a336a920ea54770a001ab6feb3da5fceea96a40373a3a2cd469b815f0b7                                    # https://hub.docker.com/r/valkey/valkey (the one of the Immich compose file)
-HEARTHOLD     ghcr.io/hearthold-app/hearthold:0.13.2-alpha.1@sha256:1504abd42422f5470c16bb0102c4c0c19527fe947f2ce7543372833b4e359165  # this repository
+HEARTHOLD     ghcr.io/hearthold-app/hearthold:0.14.0-alpha.1@sha256:0d2f3d12b7c67bfa2a56d8fcb5bc4698cb70672161525d9fc1f83abddcc1abab  # this repository
 RESTIC     docker.io/restic/restic:0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a                       # https://github.com/restic/restic (official image; « box backup », never stays running)
 COSIGN     ghcr.io/sigstore/cosign/cosign:v3.1.7@sha256:14c59b6bf8c81a92558aef3628978860e0ca4997797cff8d1bb363d61266134d               # https://github.com/sigstore/cosign (checks the archives of « box update »; never stays running)
