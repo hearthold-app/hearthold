@@ -9,24 +9,39 @@ import { clean } from './importer.mjs';
 import { tr } from './lang.mjs';
 import { openZipFile } from './zip-file.mjs';
 
-const GB = 1e9, KEY = 'hearthold-import', KEEP_FREE = 5 * GB, SHOWN = 30;
+const GB = 1e9, KEY = 'hearthold-import', KEEP_FREE = 5 * GB, SHOWN = 30, CARDS = 3000;
 // Without asset.delete nor anything of the administrator: tried with immich-go v0.32.0 and Immich 4.0.1.
 const PERMISSIONS = ['asset.read', 'asset.statistics', 'asset.update', 'asset.upload', 'asset.copy', 'asset.download', 'album.create', 'album.read', 'albumAsset.create', 'server.about', 'user.read', 'tag.create', 'tag.read', 'tag.asset', 'stack.create'];
 const nfc = (s) => s.normalize('NFC');
 const room = (n) => (n >= GB ? tr('%s GB', (n / GB).toFixed(1)) : tr('%s MB', Math.ceil(n / 1e6)));
 
+/** « a.jpg.supplemental-metadata(1).json », which Google may cut anywhere (« a.jpg.supp.json »), describes « a(1).jpg ». */
+function described(name) {
+  const m = /^(.*?)(?:\.(s[a-z-]*))?(\(\d+\))?\.json$/i.exec(nfc(name));
+  if (!m || (m[2] && !'supplemental-metadata'.startsWith(m[2].toLowerCase()))) return null;
+  return m[3] ? m[1].replace(/(\.[^./]*)?$/, (ext) => m[3] + ext) : m[1];
+}
+/** In the bin of Google Photos, says its description. Without one that can be read: no. */
+async function inGoogleBin(card) {
+  if (!card) return false;
+  try { const l = []; for await (const b of card()) l.push(b); return JSON.parse(Buffer.concat(l).toString('utf8')).trashed === true; } catch { return false; }
+}
+
 /**
- * What is in the folder: { sources: what immich-go is given, files: [{ name, size, same, stream }], others, gaps }.
- * same: equal for the copies of a photo, which Google puts in the folder of its year and in each album. Descriptions (.json) are left out.
+ * What is in the folder: { sources: what immich-go is given, files: [{ name, size, same, stream }], cards, others, gaps }.
+ * same: equal for the copies of a photo, which Google puts in the folder of its year and in each album. Descriptions (.json) are apart, in
+ * cards: name of the photo → its description.
  */
 export function scan(dir) {
   const list = fs.readdirSync(dir, { withFileTypes: true }), is = (re) => list.filter((d) => d.isFile() && re.test(d.name) && !d.name.startsWith('.')).map((d) => d.name).sort();
   if (is(/\.(tgz|tar\.gz)$/i).length) throw new Error(tr('.tgz is not read: ask for the export again as .zip'));
   const [cut] = is(/\.(crdownload|part|download)$/i);
   if (cut) throw new Error(tr('a download is not finished in this folder: %s', clean(cut, 100)));
-  const zips = is(/\.zip$/i), folders = list.filter((d) => d.isDirectory() && /^takeout/i.test(d.name)).map((d) => d.name), files = [], others = new Map();
+  const zips = is(/\.zip$/i), folders = list.filter((d) => d.isDirectory() && /^takeout/i.test(d.name)).map((d) => d.name), files = [], cards = new Map(), others = new Map();
   const take = (name, size, same, stream) => {
-    if (/(^|\/)(\.|__MACOSX\/)/.test(name) || /\.(json|html?)$/i.test(name)) return;
+    if (/(^|\/)(\.|__MACOSX\/)/.test(name)) return;
+    if (/\.json$/i.test(name)) { const of = described(name); if (of && size < 1e6) cards.set(of, stream); return; }
+    if (/\.html?$/i.test(name)) return;
     const product = /^Takeout\/([^/]+)\//i.exec(name)?.[1]; // another service of Google in the same export
     if (product && !/google.*(ph|f)oto/i.test(product)) others.set(product, (others.get(product) || 0) + 1);
     files.push({ name, size, same, stream });
@@ -48,7 +63,7 @@ export function scan(dir) {
   const series = new Map(), gaps = [];
   for (const z of zips) { const m = /^(.*-)(\d{3})\.zip$/i.exec(z); if (m) series.set(m[1], [...(series.get(m[1]) || []), Number(m[2])]); }
   for (const [s, numbers] of series) for (let i = 1; i < Math.max(...numbers); i++) if (!numbers.includes(i)) gaps.push(`${s}${String(i).padStart(3, '0')}.zip`);
-  return { sources: [...zips, ...folders].map((f) => path.join(dir, f)), files, others: [...others], gaps };
+  return { sources: [...zips, ...folders].map((f) => path.join(dir, f)), files, cards, others: [...others], gaps };
 }
 
 function immich({ url, fetchImpl }) {
@@ -136,10 +151,19 @@ export async function importPhotos({ mode, dir, url, user, password, key, work, 
     const x = scan(dir), files = [...new Map(x.files.map((f) => [f.same, f])).values()], sum = (l) => l.reduce((n, f) => n + f.size, 0);
     if (!files.length) throw new Error(tr('no photo of a Google export in this folder (takeout-….zip, or a folder Takeout)'));
     if (mode === 'show') {
-      const there = await sizes(call, auth), left = files.filter((f) => { const n = there.get(f.size) || 0; if (n) there.set(f.size, n - 1); return !n; });
+      const there = await sizes(call, auth), bySize = Map.groupBy(files, (f) => f.size), left = [];
+      // Those that immich-go leaves aside are not to be announced each time. Reading many descriptions from a disk is slow: not then.
+      const unsure = [...bySize].filter(([s, l]) => l.length > (there.get(s) || 0)), look = unsure.reduce((n, [, l]) => n + l.length, 0) <= CARDS;
+      let bin = 0;
+      for (const [s, l] of unsure) {
+        const more = l.length - (there.get(s) || 0); let out = 0;
+        if (look) for (const f of l) if (out < more && await inGoogleBin(x.cards.get(nfc(f.name)))) out++;
+        bin += out; left.push(...l.slice(0, more - out));
+      }
       const need = left.length ? sum(left) * 1.2 + KEEP_FREE : 0; // thumbnails and converted videos
       log(tr('%s photos and videos in %s archive(s) or folder(s), %s', files.length, x.sources.length, room(sum(files))));
       log(tr('About %s to add (%s); the others seem to be there already', left.length, room(sum(left))));
+      if (bin) log(tr('%s in the bin of Google Photos: they stay there', bin));
       for (const g of x.gaps) log(tr('MISSING ARCHIVE: %s. Its photos will not come', clean(g, 100)));
       if (x.others.length) log(tr('This export holds more than photos: %s. The pictures in there would come too', clean(x.others.map(([n, c]) => `${n} (${c})`).join(', '), 200)));
       if (free != null && need > free) throw new Error(tr('not enough room for the photos: about %s needed, %s free. Nothing was added', room(need), room(free)));

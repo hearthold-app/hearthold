@@ -231,6 +231,7 @@ export const FR = {
   'MISSING ARCHIVE: %s. Its photos will not come': 'ARCHIVE MANQUANTE : %s. Ses photos ne viendront pas',
   'This export holds more than photos: %s. The pictures in there would come too': 'Cet export contient autre chose que des photos : %s. Les images qui s’y trouvent viendraient aussi',
   'not enough room for the photos: about %s needed, %s free. Nothing was added': 'pas assez de place pour les photos : il faut environ %s, il reste %s. Rien n’a été ajouté',
+  '%s in the bin of Google Photos: they stay there': '%s dans la corbeille de Google Photos : elles y restent',
   '%s were in the bin of Google Photos, and were left there:': '%s étaient dans la corbeille de Google Photos, et y sont restées :',
   '%s are in the bin of Immich, where someone put them:': '%s sont dans la corbeille d’Immich, où quelqu’un les a mises :',
   '%s came without the description of Google, their date may be wrong:': '%s sont venues sans la fiche de Google, leur date peut être fausse :',
