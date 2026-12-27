@@ -168,7 +168,7 @@ if [ ${#FILES[@]} = 1 ] && [[ "${FILES[0]}" = on || "${FILES[0]}" = off ]]; then
 fi
 
 wire() { # show | go   FILE
-  compose run --rm --no-deps -T -e BOX_MESSAGES="$MSG_LANG" --user 0:0 -e BOX_IMPORT="$1" -e BOX_IMPORT_NAME="${2##*/}" -e BOX_RADICALE_USER="$CAL_USER" \
+  compose run --rm --no-deps -T -e BOX_MESSAGES="$MSG_LANG" --user 0:0 -e BOX_IMPORT="$1" -e BOX_IMPORT_NAME="${2##*/}" -e BOX_RADICALE_USER="$CAL_USER" -e BOX_TZ="$(sed -n 's/^TZ=//p' "$BOX_DIR/.env")" \
     -e BOX_RADICALE_PASSWORD_FILE=/run/box/pw -v "$BOX_DIR/secrets/radicale_family_password:/run/box/pw:ro" hearthold box-wire import < "$2"
 }
 fresh=0

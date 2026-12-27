@@ -434,7 +434,7 @@ export async function boxWire(app, { env = process.env, fetchImpl = fetch, log =
     case 'config':
       return mergeMissing({ configFile: env.BOX_CONFIG, extraFile: env.BOX_EXTRA, writtenFile: env.BOX_WRITTEN, log });
     case 'import': { // the export comes on standard input; for box/lib/import.sh, what remains to add and what did not arrive
-      const r = await importCommand({ buf: fs.readFileSync(0), name: env.BOX_IMPORT_NAME || 'import', go: env.BOX_IMPORT === 'go', url: env.BOX_RADICALE_URL || 'http://radicale:5232', user: env.BOX_RADICALE_USER, password: readSecret(env.BOX_RADICALE_PASSWORD_FILE, 'Radicale password'), fetchImpl, log });
+      const r = await importCommand({ buf: fs.readFileSync(0), name: env.BOX_IMPORT_NAME || 'import', go: env.BOX_IMPORT === 'go', url: env.BOX_RADICALE_URL || 'http://radicale:5232', user: env.BOX_RADICALE_USER, zone: env.BOX_TZ, password: readSecret(env.BOX_RADICALE_PASSWORD_FILE, 'Radicale password'), fetchImpl, log });
       return process.stdout.write(`${r.fresh} ${r.missing}\n`);
     }
     case 'moving':
