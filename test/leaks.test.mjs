@@ -24,7 +24,7 @@ test('leaks: every output, for the household and for each member', { timeout: 12
 
 // The list of the outputs comes from the code. Something new and not covered fails here: call it in leaks/run.mjs, or say below why it can tell nothing.
 const NOT_CALLED = {
-  commands: { init: 'writes a configuration, from the names of the types only', 'box-wire': 'sets the applications of the box up, before any paper; its imports are called on their own', 'box-qr': 'draws the text it is given' },
+  commands: { init: 'writes a configuration, from the names of the types only', 'box-wire': 'sets the applications of the box up, before any paper; its imports are called on their own', 'box-qr': 'draws the text it is given', 'close-tunnel': 'takes the keys of the phones away, prints nothing' },
   options: { away: 'home pair: a right of the phone, no paper', demo: 'the fictional household', pdf: 'the papers of the dossier already checked, stamped', for: 'chooses among them', year: 'chooses among them', recipient: 'the name stamped on them', 'paperless-url': 'init', 'accept-write-token': 'init', extra: 'init', force: 'init', 'no-env': 'init' },
 };
 // Every module that sends, prints, writes or logs, and what looks at it.
