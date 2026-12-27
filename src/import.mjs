@@ -73,7 +73,7 @@ function tooOften(lines, size) {
     if (m[1].toUpperCase() === 'RDATE') { times += m[2].split(',').length; continue; }
     const r = Object.fromEntries(m[2].toUpperCase().split(';').map((x) => x.trim().split('='))), n = (k) => r[k]?.split(',').length ?? 1, by = Object.keys(r).filter((k) => k.startsWith('BY'));
     if (!['HOURLY', 'DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].includes(r.FREQ) || (r.FREQ === 'HOURLY' && by.length)) return true; // some of these never fall on any date, and are looked for without end
-    if (r.INTERVAL !== undefined && !(Number(r.INTERVAL) >= 1)) return true; // « every 0 days »: Radicale takes it, then never stops counting
+    if (r.INTERVAL !== undefined && !/^0*[1-9]\d{0,4}$/.test(r.INTERVAL)) return true; // « every 0 days »: Radicale takes it, then never stops counting
     const aDay = (r.FREQ === 'HOURLY' ? 24 : 1) * n('BYHOUR') * n('BYMINUTE') * n('BYSECOND');
     if (aDay > 24 || aDay * old > 200_000) return true;
     const days = { WEEKLY: 172 * n('BYDAY'), MONTHLY: 40 * n('BYMONTHDAY') * (r.BYDAY ? 5 * n('BYDAY') : 1), YEARLY: by.length ? SPAN : 4 }[r.FREQ] ?? SPAN;

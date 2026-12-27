@@ -137,7 +137,7 @@ test('box import: shows, asks, and says what did not arrive', { skip: process.pl
 
 test('import: an event repeated without end never reaches Radicale, the ordinary ones do', async () => {
   const x = radicale(), rule = (uid, ...l) => event(uid, uid, ...l), big = `DESCRIPTION:${'x'.repeat(100_000)}`;
-  const bad = [['RRULE:FREQ=SECONDLY'], ['rrule;x=y:freq=minutely;count=5'], ['RRULE:FREQ=DAI', ' LY;BYHOUR=1,2,3,4,5;BYMINUTE=1,2,3,4,5'], ['RRULE:FREQ=HOURLY;BYMONTH=2;BYMONTHDAY=30'], ['RRULE:FREQ=DAILY', 'EXRULE:FREQ=SECONDLY'], ['RRULE:FREQ=DAILY;INTERVAL=0'], ['RRULE:FREQ=YEARLY;interval=-1'], ['RRULE:FREQ=DAILY', big], [`RDATE:${Array(5000).fill('20260105T180000').join(',')}`, big]];
+  const bad = [['RRULE:FREQ=SECONDLY'], ['rrule;x=y:freq=minutely;count=5'], ['RRULE:FREQ=DAI', ' LY;BYHOUR=1,2,3,4,5;BYMINUTE=1,2,3,4,5'], ['RRULE:FREQ=HOURLY;BYMONTH=2;BYMONTHDAY=30'], ['RRULE:FREQ=DAILY', 'EXRULE:FREQ=SECONDLY'], ['RRULE:FREQ=DAILY;INTERVAL=0'], ['RRULE:FREQ=YEARLY;interval=-1'], ['RRULE:FREQ=DAILY;INTERVAL=1.5'], ['RRULE:FREQ=DAILY;INTERVAL=0x10'], ['RRULE:FREQ=DAILY;INTERVAL='], ['RRULE:FREQ=DAILY', big], [`RDATE:${Array(5000).fill('20260105T180000').join(',')}`, big]];
   const ancient = ['BEGIN:VEVENT', 'UID:bad-old', 'DTSTART:00010101T100000Z', 'RRULE:FREQ=HOURLY', 'END:VEVENT'];
   const good = [['RRULE:FREQ=HOURLY'], ['RRULE:FREQ=DAILY;BYHOUR=8,12,20'], ['RRULE:FREQ=WEEKLY;INTERVAL=2'], ['RRULE:FREQ=WEEKLY;BYDAY=MO', big], ['RRULE:FREQ=YEARLY', big], ['RRULE:FREQ=DAILY;COUNT=5', big], ['RRULE:FREQ=MONTHLY;BYDAY=1MO'], [big]];
   const r = await x.run(cal('A', ancient, ...bad.map((l, i) => rule(`bad${i}`, ...l)), ...good.map((l, i) => rule(`good${i}`, ...l))), true, 'a.ics');
