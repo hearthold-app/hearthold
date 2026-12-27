@@ -4,11 +4,25 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ## [Unreleased]
 
+## [0.14.0-alpha.1] - 2026-12-27
+
 ### Ajouté
+
+- **Quitter Google ou Apple, premier morceau : agendas et contacts.** `sudo box import takeout.zip` lit l'export officiel (.zip, .ics, .vcf), montre ce qu'il contient, demande, l'ajoute à Radicale, puis recompte et nomme ce qui n'est pas arrivé. Relancer ne crée pas de doublon ; rien de ce qui était là n'est modifié ni supprimé. Essayé avec des exports inventés, pas encore avec un vrai compte : [docs/quitter.md](docs/quitter.md).
+- **Photos de Google vers Immich** : `sudo box import photos DOSSIER` lit les archives Takeout d'un dossier ou d'un disque USB, vérifie la place, reprend après une coupure, puis contrôle chaque fichier par son contenu et nomme ce qui manque. Essayé avec de petits exports inventés seulement.
+- **Emménager depuis le téléphone**, éteint par défaut (`sudo box import on`) : la page dit quoi demander à Google ou Apple, reçoit le fichier, range tout sans rien demander, puis nomme ce qui n'est pas arrivé. « Annuler » retire d'un coup ce qu'un fichier a apporté, pendant un mois, sauf ce qui a été modifié depuis. Coupé en route, le rangement reprend sans doublon.
+- Les papiers dans l'écran du foyer (`home.papers` : allumé par la mise à jour de la box, éteint par défaut ailleurs) : les derniers, une recherche, la première page et le fichier, sans ouvrir Paperless. Les papiers confidentiels, et ceux dont aucun texte n'a été lu, sont seulement comptés, et chaque membre ne voit que les siens.
+- Photos dans l'écran du foyer : « Il y a 3 ans » sur l'accueil, et une page par mois avec plein écran. Images réduites seulement, sans lieu, jamais montrées à l'IA, rien gardé sur le téléphone. Seulement pour les téléphones de tout le foyer : ceux déjà reliés doivent l'être de nouveau (`box devices add`), car on ne leur avait pas annoncé les photos.
+- « Ma box » dans l'onglet Maison de l'écran du foyer : tout va bien ou à regarder, puis la sauvegarde, les mises à jour, la place libre et les applications, sans mot technique. Seulement sur les téléphones reliés pour tout le foyer.
 - L'image Docker est signée, comme l'archive de la box. Pour la vérifier : [docs/installation.md](docs/installation.md).
 - La page de chaque version dit comment installer la box.
 
 ### Corrigé
+
+- **Confidentialité.** Un relevé d'indemnités journalières sans type, ou mal classé, est maintenant caché à l'IA.
+- `box import photos` : relancer n'annonce plus comme « à ajouter » les photos de la corbeille de Google, que l'import laisse de côté. Leur nombre est donné à part.
+- Sauvegarde : sur une machine qui avait déjà eu une box, `box backup setup` pouvait lancer une sauvegarde tout de suite au lieu d'attendre la nuit. Une box réinstallée, encore vide, devenait alors la dernière sauvegarde avant `box restore`. Celles des jours d'avant restaient dans la liste, mais une sauvegarde faite le même jour pouvait être remplacée.
+- Application Hearthold : activer de nouveau les notifications n'efface plus une alerte de la box pas encore lue.
 - Un papier envoyé avec un nom très long et piégé ne peut plus occuper la box pendant le nettoyage de ce nom.
 
 ## [0.13.2-alpha.1] - 2026-12-26

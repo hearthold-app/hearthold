@@ -34,8 +34,9 @@ function make({ says = '', code = 0 } = {}) {
   fs.cpSync(path.join(box, 'lib'), path.join(B, 'lib'), { recursive: true });
   // The nightly timer is written next to the test, never in the machine that runs it.
   const lib = path.join(B, 'lib/backup.sh'), sh = fs.readFileSync(lib, 'utf8'), unit = 'UNIT=/etc/systemd/system/';
-  assert.ok(sh.includes(unit)); fs.writeFileSync(lib, sh.replace(unit, `UNIT=${T}/`));
-  fs.writeFileSync(path.join(T, 'bin/systemctl'), '#!/bin/bash\n', { mode: 0o755 });
+  const stamp = 'STAMP=/var/lib/systemd/timers/';
+  assert.ok(sh.includes(unit)); assert.ok(sh.includes(stamp)); fs.writeFileSync(lib, sh.replace(unit, `UNIT=${T}/`).replace(stamp, `STAMP=${T}/timers/`).replace('/run/systemd/system', T));   // T: also where systemd does not run
+  fs.writeFileSync(path.join(T, 'bin/systemctl'), '#!/bin/bash\n[ "$1" != is-active ] || [ -e "$T/active" ]\n', { mode: 0o755 });
   fs.writeFileSync(path.join(T, 'bin/docker'), DOCKER, { mode: 0o755 });
   fs.writeFileSync(path.join(T, 'bin/id'), '#!/bin/bash\necho 0\n', { mode: 0o755 });
   fs.writeFileSync(path.join(D, '.hearthold-box'), '');
@@ -114,6 +115,17 @@ test('SFTP: another machine at the same address is never accepted without a pers
   typed('remplacer'); assert.match(fs.readFileSync(kept, 'utf8'), /AAAAOTHER/);
   host('nas2 ssh-ed25519 AAAATWO\n'); r = setup('nas2'); assert.equal(r.code, 0, r.said); assert.match(r.said, /Identity of this machine/);
   host('nas ssh-ed25519 AAAATHIRD\n'); r = setup(); assert.equal(r.code, 1, 'back to the first address: still known'); assert.match(r.said, /NOT the machine/);
+  x.end();
+});
+
+test('nightly backup: the last night of a box removed since is not caught up on, that of this box is', { skip }, () => {
+  const x = make(), stamp = path.join(x.T, 'timers/stamp-hearthold-box-backup.timer'), old = new Date(Date.now() - 3 * 86400e3);
+  const setup = () => { const r = x.run('backup.sh', 'setup', '--repo', 's3:https://s.example/box', '--yes'); assert.equal(r.code, 0, r.said); return Date.now() - fs.statSync(stamp).mtimeMs; };
+  assert.ok(setup() < 60e3, 'a machine that never had a box');
+  fs.utimesSync(stamp, old, old);
+  assert.ok(setup() < 60e3, 'systemd would back up at once, before « box restore »');
+  fs.utimesSync(stamp, old, old); fs.writeFileSync(path.join(x.T, 'active'), '');
+  assert.ok(setup() > 2 * 86400e3, 'a night missed by a box in service is still caught up on');
   x.end();
 });
 

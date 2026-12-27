@@ -220,6 +220,9 @@ Elle prévient si une application ne marche plus, si le disque est presque plein
 si la sauvegarde a plus de deux jours, si l'adresse de la machine a changé, ou si une mise à jour a échoué. **Un seul message** par
 problème, seulement s'il dure, puis un autre quand tout est rentré dans l'ordre. `sudo box check` fait le contrôle tout de suite.
 
+Sur les téléphones reliés pour tout le foyer, l'onglet Maison dit la même chose en mots simples (« Ma box ») : sauvegarde, mises à
+jour, place libre, applications, et quoi faire quand la box en est sûre. Une box sans sauvegarde y est « à regarder ».
+
 Les messages nomment des applications et des dossiers de la box, jamais un papier, une personne ou un montant. Si la machine
 entière s'arrête, elle ne peut plus prévenir : il faudrait qu'une autre la surveille.
 
@@ -296,7 +299,8 @@ La page d'accueil de la box commence par « Pour commencer » : le certificat, l
   Si l'adresse de la box change, supprimez l'ancien profil de l'iPhone avant d'installer le nouveau.
 - **Agendas** : sans QR code, sur Android, DAVx5 → « Connexion avec une URL et un nom d'utilisateur » ; sur iPhone, Réglages →
   Calendrier → Comptes → Autre → Compte CalDAV. Adresse, compte et mot de passe : `sudo box secrets show agenda`. Hearthold
-  lit tous les agendas du foyer et n'y écrit jamais.
+  lit tous les agendas du foyer et n'y écrit jamais. Reprendre ceux de Google ou d'Apple : [docs/quitter.md](quitter.md). Depuis un
+  téléphone, 60 Mo au plus (64 Mo une fois l'archive ouverte) ; au-dessus, `sudo box import FICHIER` sur la box.
 - **Budget** : ouvrez Actual, entrez le mot de passe du serveur, créez un budget (ou importez-en un). Hearthold le trouve
   tout seul ; jusque-là, il répond que la source n'est pas disponible. Un budget chiffré de bout en bout n'est pas lu.
 - **Abonnements** : ouvrez Wallos avec le compte du foyer (`sudo box secrets show subscriptions`). L'adresse e-mail du compte est

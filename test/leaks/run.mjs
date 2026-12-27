@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { addDays, today } from '../../src/dates.mjs';
-import { ALL, CALENDAR, SECRETS, TOKENS, byName, files, marks, papers, services } from './family.mjs';
+import { ALL, CALENDAR, SECRETS, TOKENS, brought, byName, exported, files, marks, papers, photoId, services } from './family.mjs';
 
 const NOBODY = 'nobody'; // logs, audit, errors: not even what the reader may see elsewhere
 const BY_HAND = 'by hand'; // --with-private: a person asked for confidential papers, and said yes
@@ -40,13 +40,15 @@ export async function run(src, { commands = true } = {}) {
     const write = (file, notify = {}) => fs.writeFileSync(file, JSON.stringify({ privacy, audit: { file: 'audit.jsonl' }, http: { port }, paperless: { url: s.url }, wallos: { db: f.wallos }, actual: { files: f.actual }, immich: { url: s.url },
       caldav: { url: `${s.url}/dav/foyer/`, username: 'hearthold', write: true, write_calendar: 'Famille' }, llm: { url: `${s.url}/v1`, model: 'm' }, notify: { enabled: true, monthly_recap: true, ...notify },
       triage: { enabled: true, write: true, generic_titles: ['.'], max_docs_per_day: 1000, max_tokens_per_day: 100000000 }, dossiers: { essai: { title: 'Essai', papers: [{ name: 'Tout', title: ['.'], all: true, optional: true }] } },
-      home: { enabled: true, budget: true, deposit: true, assistant: true, assistant_tokens_per_day: 100000000, notifications: true, notifications_at: '00:00' }, members: [person('camille', 'Camille'), person('alex', 'Alex')],
+      home: { enabled: true, budget: true, papers: true, photos: true, moving: true, deposit: true, assistant: true, assistant_tokens_per_day: 100000000, notifications: true, notifications_at: '00:00' }, members: [person('camille', 'Camille'), person('alex', 'Alex')],
       shared: { paperless_tags: ['Commun'], calendars: ['foyer/famille', 'foyer/prive'], accounts: [account('of everybody')], subscription_payers: ['Foyer'] } }));
     write(config);
     const settings = { HOME: dir, TMPDIR: os.tmpdir(), TEMP: os.tmpdir(), HEARTHOLD_CONFIG: config, HEARTHOLD_TOKEN: TOKENS.household, HEARTHOLD_CALENDAR_TOKEN: CALENDAR.household, HEARTHOLD_NOTIFY_URL: `${s.url}/${SECRETS.notify}` };
     for (const [name, k] of [['PAPERLESS', 'paperless'], ['PAPERLESS_DEPOSIT', 'deposit'], ['PAPERLESS_WRITE', 'paperless']]) settings[`HEARTHOLD_${name}_TOKEN`] = SECRETS[k];
-    for (const [name, k] of [['IMMICH_API_KEY', 'immich'], ['IMMICH_INVENTORY_KEY', 'album'], ['CALDAV_PASSWORD', 'caldav'], ['LLM_KEY', 'llm']]) settings[`HEARTHOLD_${name}`] = SECRETS[k];
+    for (const [name, k] of [['IMMICH_API_KEY', 'immich'], ['IMMICH_INVENTORY_KEY', 'album'], ['IMMICH_VIEW_KEY', 'view'], ['CALDAV_PASSWORD', 'caldav'], ['CALDAV_IMPORT_PASSWORD', 'moving'], ['LLM_KEY', 'llm']]) settings[`HEARTHOLD_${name}`] = SECRETS[k];
     for (const m of ['camille', 'alex']) { settings[`HEARTHOLD_TOKEN_${m.toUpperCase()}`] = TOKENS[m]; settings[`HEARTHOLD_CALENDAR_TOKEN_${m.toUpperCase()}`] = CALENDAR[m]; }
+    settings.HEARTHOLD_BOX_HEALTH = path.join(dir, 'health.json'); // a problem named after what no phone must read
+    fs.writeFileSync(settings.HEARTHOLD_BOX_HEALTH, JSON.stringify({ checked: Math.floor(Date.now() / 1000), problems: [`app-${papers[0].file}`, papers[0].file], backup: { set: true, last: 1, where: papers[0].file }, disk: {}, update: {} }));
     const start = (args) => {
       seen.commands.add(args[0]); if (['member', 'home'].includes(args[0])) seen.commands.add(`${args[0]} ${args[1]}`);
       for (const a of args) if (a.startsWith('--')) seen.options.add(a.slice(2));
@@ -62,7 +64,7 @@ export async function run(src, { commands = true } = {}) {
     child = start(['serve', '--http']); child.stdout.resume(); child.stderr.on('data', (d) => (stderr += d)); child.stdin.end();
     await until(() => { if (child.exitCode !== null) throw new Error(`the server stopped: ${stderr}`); return /ready on/.test(stderr); }, 'the start of the server');
     const at = `http://127.0.0.1:${port}`;
-    const route = async (p, o = {}) => { seen.routes.add(p.split('?')[0]); const r = await fetch(at + p, { redirect: 'manual', ...o }); return { code: r.status, text: await r.text(), cookie: r.headers.get('set-cookie')?.split(';')[0] }; };
+    const route = async (p, o = {}) => { seen.routes.add(p.split('?')[0]); const r = await fetch(at + p, { redirect: 'manual', ...o }); return { code: r.status, text: Buffer.from(await r.arrayBuffer()).toString('utf8'), cookie: r.headers.get('set-cookie')?.split(';')[0] }; };
     const mcp = async (who, method, params) => (await route('/mcp', { method: 'POST', headers: { Authorization: `Bearer ${TOKENS[who]}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })).text;
     const own = (who) => papers[ALL.indexOf(who)].t, sub = (who) => byName(`a subscription of ${who === 'household' ? 'nobody' : who}`), event = (who) => byName(`title of an event (PUBLIC) of ${who === 'household' ? 'famille' : who}`);
     /** How each tool is called, and what must then be seen. A tool that is not here makes the test fail. */
@@ -82,15 +84,27 @@ export async function run(src, { commands = true } = {}) {
       look('calendar.ics', who, (await route(`/calendar.ics?key=${CALENDAR[who]}`)).text, [own(who), sub(who)]);
     }));
     const { Devices } = await import(pathToFileURL(path.join(src, 'home.mjs'))), devices = new Devices(path.join(dir, 'home-state')), phones = {}; let sent = 0;
-    const post = (p, Cookie, body, type = 'application/json') => route(`/home/${p}`, { method: 'POST', headers: { Origin: at, 'Content-Type': type, 'X-File-Name': byName('file name of a paper of Alex'), ...(Cookie ? { Cookie } : {}) }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+    const post = (p, Cookie, body, type = 'application/json') => route(`/home/${p}`, { method: 'POST', headers: { Origin: at, 'Content-Type': type, 'X-File-Name': byName('file name of a paper of Alex'), ...(Cookie ? { Cookie } : {}) }, body: typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body) });
     for (const who of ALL) {
-      const Cookie = phones[who] = (await post('pair', null, { code: devices.newCode(who === 'household' ? null : who, true) })).cookie, get = async (p) => (await route(`/home/${p}`, { headers: { Cookie } })).text;
+      const Cookie = phones[who] = (await post('pair', null, { code: devices.newCode(who === 'household' ? null : who, true, true) })).cookie, get = async (p) => (await route(`/home/${p}`, { headers: { Cookie } })).text;
       look('home data', who, await get('data'), [own(who), sub(who), event(who)]);
+      const files = (JSON.parse(await get('data')).deadlines ?? []).map((d) => d.paper), long = papers.find((p) => p.name === 'a very long paper'); // the deadline opens the paper, when its file may be shown
+      if (!files.includes(papers[3].id) || files.includes(long.id)) empty.push(`home data (${who}): the papers a deadline opens`);
       look('home push', who, (await post('push', Cookie, { app: true })).text);
       const poll = (await post('push', Cookie, { poll: true })).text; look('home poll', who, poll, ['échéance']);
       look('home push', who, (await post('push', Cookie, { seen: JSON.parse(poll).notice?.keys ?? [] })).text);
       const added = (await post('deposit', Cookie, '%PDF-1.4', 'application/octet-stream')).text; look('home deposit', who, added, ['task']);
       look('home deposit', who, await get(`deposit?task=${JSON.parse(added).task}`), ['state']);
+      look('home papers', who, await get('papers'), [own(who)]); look('home papers', who, await get('papers?q=commun'), [own(who)]); look('home papers', who, await get('papers?q=bulletin'));
+      for (const [i, p] of papers.entries()) for (const n of ['paper', 'paper-thumb', 'paper-file']) look(`home ${n}`, who, await get(`${n}?id=${p.id}`), i === 3 ? [n === 'paper' ? p.t : p.inside] : []);
+      look('home privacy', who, await get('privacy'));
+      const month = await get(`photos?month=${today().slice(0, 7)}`), shown = JSON.parse(month).items ?? [], images = who === 'household' ? ['image of a photo of Camille', 'image of a photo of Alex'].map(byName) : [];
+      look('home photos', who, month); look('home photos', who, await get('photos'));
+      let all = ''; for (const k of [...shown.map((x) => x.k), ...[1, 2, 3, 4].map((n) => `${photoId(n)}.${(shown[0]?.k ?? '').slice(37) || 'x'.repeat(22)}`)]) for (const size of ['thumbnail', 'preview']) all += await get(`photo?k=${k}&size=${size}`);
+      look('home photo', who, all, images); // the last ones: the number of a photo with the seal of another
+      const mine = brought(who), idle = async () => { let t; do { await new Promise((r) => setTimeout(r, 30)); t = await get('moving'); } while (/"state":"(reading|adding|undoing)"/.test(t)); return t; };
+      const first = await post('moving?subject=calendars', Cookie, mine.zip, 'application/octet-stream'); look('home moving', who, first.text, who === 'household' ? ['state'] : ['error']); const told = await idle(); look('home moving', who, told, who === 'household' ? [mine.name, 'done'] : ['error']);
+      const { id } = JSON.parse(told); for (const n of ['resume', 'undo']) look(`home moving/${n}`, who, (await post(`moving/${n}`, Cookie, { id })).text); look('home moving', who, await idle(), who === 'household' ? ['undone'] : ['error']); look('home moving/drop', who, (await post('moving/drop', Cookie, { id })).text);
       // Every tool the assistant may use, a few at a time. What the model received is what left the house.
       const calls = Object.entries(CALLS(who)).flatMap(([name, l]) => l.map(([args]) => [name, args])).filter(([n]) => n !== 'create_reminder');
       for (let i = 0; i < calls.length; i += 5) { const r = await post('ask', Cookie, { turns: [{ role: 'user', content: `CALL ${JSON.stringify(calls.slice(i, i + 5))}` }] }); look('home ask', who, r.text); if (r.code !== 200) empty.push(`home ask (${who}): HTTP ${r.code}`); }
@@ -105,7 +119,9 @@ export async function run(src, { commands = true } = {}) {
         for (const name of tools[who].filter((n) => !/subscriptions|spending|balances/.test(n))) for (const [args] of (CALLS(who)[name] ?? []).slice(0, 1)) look(`${name}, source ${mode}`, name === 'privacy_rules' ? who : NOBODY, await mcp(who, 'tools/call', { name, arguments: args }));
         look(`calendar.ics, source ${mode}`, NOBODY, (await route(`/calendar.ics?key=${CALENDAR[who]}`)).text);
         look(`home ask, source ${mode}`, NOBODY, (await post('ask', phones[who], { turns: [{ role: 'user', content: 'Bonjour' }] })).text);
+        look(`home moving, source ${mode}`, NOBODY, (await post('moving?subject=calendars', phones[who], brought(`${mode} ${who}`).zip, 'application/octet-stream')).text);
         look(`home deposit, source ${mode}`, NOBODY, (await post('deposit', phones[who], '%PDF-1.4', 'application/octet-stream')).text);
+        for (const p of ['papers', 'papers?q=commun', `paper?id=${papers[3].id}`, `paper-thumb?id=${papers[3].id}`, `paper-file?id=${papers[3].id}`, 'photos', `photos?month=${today().slice(0, 7)}`]) look(`home ${p.split('?')[0]}, source ${mode}`, NOBODY, (await route(`/home/${p}`, { headers: { Cookie: phones[who] } })).text);
         look(`home data, source ${mode}`, who, (await route('/home/data', { headers: { Cookie: phones[who] } })).text);
       }
     }
@@ -126,6 +142,14 @@ export async function run(src, { commands = true } = {}) {
     await push.tick();
     for (const i of [0, 1, 2]) if (bodies.has(i)) look('push', ALL[i], open(bodies.get(i), phone[i]), ['échéance']); else empty.push(`push (${ALL[i]}): nothing sent`);
     look('push: logs', NOBODY, logs);
+
+    // --- box import photos: the screen of the machine, its report, and its errors -------------------------------------------------------
+    const { importPhotos } = await import(pathToFileURL(path.join(src, 'photo-import.mjs'))), takeout = exported(), from = path.join(dir, 'takeout'), work = path.join(dir, 'work');
+    fs.mkdirSync(from); fs.mkdirSync(work); fs.writeFileSync(path.join(from, 'takeout-1-001.zip'), takeout.zip);
+    const bring = async (mode) => { const said = []; try { said.push(await importPhotos({ mode, dir: from, work, free: 1e12, url: s.url, user: 'famille', password: takeout.secrets[0], log: (m) => said.push(m) })); } catch (e) { said.push(e.message); } return JSON.stringify(said); };
+    for (const [mode, expect] of [['show', ['"total":2']], ['open', ['"total":0']], ['check', ['"missing":1', takeout.names[1]]], ['done', ['"total":0']]]) look('box import photos', 'household', await bring(mode), expect);
+    for (const m of ['garbage', 'down']) { world.mode = m; for (const mode of ['show', 'open', 'check', 'done']) look(`box import photos, source ${m}`, NOBODY, await bring(mode)); }
+    world.mode = null;
 
     // --- the commands ---------------------------------------------------------------------------------------------------------------
     if (commands) {

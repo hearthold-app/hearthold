@@ -45,6 +45,19 @@ The code works **once, for 5 minutes**; five wrong tries cancel it. To keep Hear
 - Nothing leaves from "Share" until you press "Send".
 - In Paperless, a paper added through the API belongs to the account that sends it, so the reading account does not see it. Create a Paperless workflow (trigger: consumption started) that removes this owner. **A paper without an owner is visible to every Paperless account that may view documents**, until you give it one.
 
+## Reading your papers
+
+`"papers": true` adds the "Papers" page: the latest ones, a search, the first page and the file. The box sets it by itself. Elsewhere it is off by default.
+
+- **Same rules as for the AI**: a paper your [privacy rules](confidentialite.en.md) keep back does not show here, the page only says how many it hides. To read it, open Paperless.
+- A scan with no readable text and no known type, or a text too long to be judged whole, keeps its title but does not open its file.
+- A member sees only the papers that are theirs.
+- The file goes through the box without being copied there. Opened or saved on the phone, it follows the settings of the phone.
+
+## Privacy: what the AI saw
+
+On the phones of the whole household, the "Privacy" page counts, over 7 days, the papers shown to an AI and those kept from it, says where the AI of the app runs and lists the connected devices. It reads the audit log (`audit.file`): without a log, it says so instead of showing zero. No title and no question appear there.
+
 ## Asking the house a question (assistant)
 
 `"assistant": true` adds a field, "Ask the house a question". It is off by default, and Hearthold imposes no model:
@@ -64,6 +77,16 @@ The key, if any, goes in `HEARTHOLD_LLM_KEY`. The model must be able to call too
 - Under each answer: the papers shown to the AI. The conversation is kept neither on the phone nor on the box; the audit log records the tools called, with their search words.
 - An AI can be wrong: open the paper before paying or signing.
 
+## The photos
+
+`"photos": true` shows those of Immich: "3 years ago" on the first screen, then a page by month, with a full screen. The box sets it by itself when Immich is installed. Elsewhere, it needs `immich` in the configuration and an Immich key **of its own**, with the permissions `asset.read` and `asset.view`, in `HEARTHOLD_IMMICH_VIEW_KEY`.
+
+- Only phones connected for the **whole household**, never the one of a single member. The command that connects a phone says so; a phone connected before does not see them until it is connected again.
+- They are the photos of the Immich account of the key, without the archive, the bin and the locked folder.
+- The AI has no access to them: it keeps its own key, which opens no image.
+- Images reduced by Immich, never the original; no place, no name of a person, no file name. A video only shows its image.
+- Nothing is kept on the phone: once removed, it sees nothing more.
+
 ## Being told on the phone (notifications)
 
 `"notifications": true` adds "Turn on for this device" to the House tab. Each phone chooses for itself, and can turn them off at any time:
@@ -79,6 +102,10 @@ The key, if any, goes in `HEARTHOLD_LLM_KEY`. The model must be able to call too
 - It needs the HTTPS address and, on a box without a domain name, its certificate on the phone. On iPhone (iOS 16.4 or later), first add the page to the home screen. **Tried on Android with Chrome; not yet on a real iPhone.**
 - A device that is removed receives nothing more.
 - `hearthold home alert` sends the text on its standard input to the phones of the household (never to those of a member): a script can report a fault that way. These messages come on top of the daily one. If Hearthold itself is stopped, nothing goes out this way.
+
+## Moving in: bringing calendars and contacts
+
+`"moving": true` adds "Moving in" to the House tab of phones connected for the whole household. Off by default. On the box: `sudo box import on` ([quitter.en.md](quitter.en.md)). Without the box, it takes a CalDAV account of its own, `caldav.import_username` (`hearthold-import` by default), with its password in `HEARTHOLD_CALDAV_IMPORT_PASSWORD` (or `_FILE`): it must be able to write only in the `import-…` collections of the household. The AI is never given this account.
 
 ## What is protected
 

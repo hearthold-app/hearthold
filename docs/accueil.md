@@ -52,6 +52,29 @@ La clé éventuelle va dans `HEARTHOLD_LLM_KEY`. Le modèle doit savoir appeler 
 - Sous chaque réponse : les papiers montrés à l'IA. La conversation n'est gardée ni sur le téléphone ni sur la box ; le journal d'audit note les outils appelés, avec leurs mots de recherche.
 - Une IA peut se tromper : ouvrez le papier avant de payer ou de signer.
 
+## Lire ses papiers
+
+`"papers": true` ajoute la page « Papiers » : les derniers arrivés, une recherche, la première page et le fichier. La box le règle seule. Ailleurs, c'est éteint par défaut.
+
+- **Mêmes règles que pour l'IA** : un papier que vos [règles de confidentialité](confidentialite.md) gardent n'apparaît pas ici, la page dit seulement combien elle en cache. Pour le lire, ouvrez Paperless.
+- Un scan sans texte lisible et sans type reconnu, ou un texte trop long pour être jugé en entier, garde son titre mais n'ouvre pas son fichier.
+- Un membre ne voit que les papiers qui lui reviennent.
+- Le fichier passe par la box sans y être copié. S'il est ouvert ou enregistré sur le téléphone, il suit les réglages du téléphone.
+
+## Vie privée : ce que l'IA a vu
+
+Sur les téléphones de tout le foyer, la page « Vie privée » compte, sur 7 jours, les papiers montrés à une IA et ceux qui lui ont été cachés, dit où tourne l'IA de l'appli et liste les appareils reliés. Elle lit le journal d'audit (`audit.file`) : sans journal, elle le dit au lieu d'afficher zéro. Ni titre ni question n'y figurent.
+
+## Les photos
+
+`"photos": true` montre celles d'Immich : « Il y a 3 ans » sur l'accueil, puis une page par mois, avec plein écran. La box le règle seule quand Immich est installé. Ailleurs, il faut `immich` dans la configuration et une clé Immich **à part**, avec les permissions `asset.read` et `asset.view`, dans `HEARTHOLD_IMMICH_VIEW_KEY`.
+
+- Seulement les téléphones reliés pour **tout le foyer**, jamais celui d'un seul membre. La commande qui relie un téléphone l'annonce ; un téléphone relié avant ne les voit pas tant qu'il n'est pas relié de nouveau.
+- Ce sont les photos du compte Immich de la clé, sans l'archive, la corbeille ni le dossier verrouillé.
+- L'IA n'y a aucun accès : elle garde sa propre clé, qui n'ouvre pas d'image.
+- Images réduites par Immich, jamais l'original ; ni lieu, ni nom de personne, ni nom de fichier. Une vidéo ne montre que son image.
+- Rien n'est gardé sur le téléphone : retiré, il ne voit plus rien.
+
 ## Être prévenu sur le téléphone (notifications)
 
 `"notifications": true` ajoute « Activer sur cet appareil » dans l'onglet Maison. Chaque téléphone choisit pour lui, et peut couper à tout moment :
@@ -80,6 +103,10 @@ hearthold home remove 1a2b3c4d --config hearthold.json         # couper un tél�
 Le code affiché sert **une seule fois, pendant 5 minutes** ; cinq essais ratés l'annulent. Pour garder Hearthold comme une application, ajoutez d'abord la page à l'écran d'accueil, ouvrez-la, puis tapez le code.
 
 **Un téléphone relié avant d'avoir configuré des membres continue de voir tout le foyer.** `home devices` l'affiche (« TOUT LE FOYER », ou « THE WHOLE HOUSEHOLD » en anglais) : retirez-le, puis reliez-le avec `--member`.
+
+## Emménager : apporter ses agendas et ses contacts
+
+`"moving": true` ajoute « Emménager » dans l'onglet Maison des téléphones reliés pour tout le foyer. Éteint par défaut. Sur la box : `sudo box import on` ([quitter.md](quitter.md)). Sans la box, il faut un compte CalDAV à part, `caldav.import_username` (`hearthold-import` par défaut), et son mot de passe dans `HEARTHOLD_CALDAV_IMPORT_PASSWORD` (ou `_FILE`) : il ne doit pouvoir écrire que dans les collections `import-…` du foyer. L'IA ne reçoit jamais ce compte.
 
 ## Ce qui est protégé
 

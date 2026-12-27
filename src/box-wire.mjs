@@ -3,6 +3,8 @@
 // something sensible. Secrets are read from files (never from arguments, which `ps` shows) and never printed.
 import { claudeDesktopExtension } from './claude-desktop.mjs';
 import { calendarProfile } from './apple.mjs';
+import { importCommand } from './import.mjs';
+import { importPhotos } from './photo-import.mjs';
 import fs from 'node:fs';
 import dns from 'node:dns/promises';
 import { qrTerminal } from './qr.mjs';
@@ -54,8 +56,8 @@ export async function wirePaperless({ url, adminTokenFile, lang, reader = 'chat-
   await waitFor(api + '/', { fetchImpl, ...wait });
   const token = readSecret(adminTokenFile, 'Paperless administrator token');
   const h = { Authorization: 'Token ' + token, Accept: 'application/json', 'Content-Type': 'application/json' };
-  const list = async (p) => { const r = await fetchImpl(api + p, { headers: h }); if (!r.ok) throw new Error(tr('Paperless HTTP %s on %s', r.status, p)); return (await r.json()).results; };
-  const create = async (p, body) => { const r = await fetchImpl(api + p, { method: 'POST', headers: h, body: JSON.stringify(body) }); if (!r.ok) throw new Error(tr('Paperless HTTP %s creating %s: %s', r.status, body.name, (await r.text()).slice(0, 300))); };
+  const list = async (p) => { const r = await fetchImpl(api + p, { redirect: 'error', headers: h }); if (!r.ok) throw new Error(tr('Paperless HTTP %s on %s', r.status, p)); return (await r.json()).results; };
+  const create = async (p, body) => { const r = await fetchImpl(api + p, { redirect: 'error', method: 'POST', headers: h, body: JSON.stringify(body) }); if (!r.ok) throw new Error(tr('Paperless HTTP %s creating %s: %s', r.status, body.name, (await r.text()).slice(0, 300))); };
   const seed = seedFor(lang);
   const types = new Set((await list('/document_types/?page_size=1000')).map((x) => x.name));
   let created = 0;
@@ -94,12 +96,12 @@ export async function wireRadicale({ url, user, passwordFile, lang, fetchImpl = 
   await waitFor(base + '/.web/', { fetchImpl, ...wait });
   const auth = 'Basic ' + Buffer.from(`${user}:${readSecret(passwordFile, 'Radicale password')}`).toString('base64');
   const home = `${base}/${encodeURIComponent(user)}/`;
-  const r = await fetchImpl(home, { method: 'PROPFIND', headers: { Authorization: auth, Depth: '1', 'Content-Type': 'application/xml' },
+  const r = await fetchImpl(home, { redirect: 'error', method: 'PROPFIND', headers: { Authorization: auth, Depth: '1', 'Content-Type': 'application/xml' },
     body: '<?xml version="1.0"?><D:propfind xmlns:D="DAV:"><D:prop><D:resourcetype/></D:prop></D:propfind>' });
   if (r.status !== 207) throw new Error(tr('Radicale refused the household account (HTTP %s)', r.status));
   if (/<[^>]*:?calendar\s*\/>/i.test(await r.text())) { log(tr('radicale: calendar already there')); return { created: 0 }; }
   const name = seedFor(lang).calendar;
-  const m = await fetchImpl(`${home}${encodeURIComponent(name.toLowerCase())}/`, { method: 'MKCALENDAR', headers: { Authorization: auth, 'Content-Type': 'application/xml' },
+  const m = await fetchImpl(`${home}${encodeURIComponent(name.toLowerCase())}/`, { redirect: 'error', method: 'MKCALENDAR', headers: { Authorization: auth, 'Content-Type': 'application/xml' },
     body: `<?xml version="1.0"?><C:mkcalendar xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:set><D:prop><D:displayname>${name}</D:displayname>`
       + '<C:supported-calendar-component-set><C:comp name="VEVENT"/><C:comp name="VTODO"/></C:supported-calendar-component-set></D:prop></D:set></C:mkcalendar>' });
   if (m.status !== 201) throw new Error(tr('Radicale: could not create the calendar (HTTP %s)', m.status));
@@ -111,10 +113,10 @@ export async function wireRadicale({ url, user, passwordFile, lang, fetchImpl = 
 export async function wireActual({ url, passwordFile, fetchImpl = fetch, log = () => {}, wait = {} }) {
   const base = url.replace(/\/+$/, '');
   await waitFor(base + '/', { fetchImpl, ...wait });
-  const r = await fetchImpl(base + '/account/needs-bootstrap', { headers: { Accept: 'application/json' } });
+  const r = await fetchImpl(base + '/account/needs-bootstrap', { redirect: 'error', headers: { Accept: 'application/json' } });
   if (!r.ok) throw new Error(tr('Actual HTTP %s on /account/needs-bootstrap', r.status));
   if ((await r.json())?.data?.bootstrapped) { log(tr('actual: server password already set')); return { created: 0 }; }
-  const b = await fetchImpl(base + '/account/bootstrap', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+  const b = await fetchImpl(base + '/account/bootstrap', { redirect: 'error', method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ password: readSecret(passwordFile, 'Actual password') }) });
   const body = await b.json().catch(() => ({}));
   if (!b.ok || body.status !== 'ok') throw new Error(tr('Actual refused the server password (HTTP %s)', b.status));
@@ -124,9 +126,9 @@ export async function wireActual({ url, passwordFile, fetchImpl = fetch, log = (
 
 /**
  * Immich: create the household account the first time (the first account is the administrator), then a key that can only
- * read assets, for Hearthold. Returns the key to store, or null: already there, or an account the box did not make.
+ * read assets, for Hearthold; `view`: another one, which opens reduced images, for the phones of the household. Returns the key to store, or null: already there, or an account the box did not make.
  */
-export async function wireImmich({ url, user, passwordFile, haveKey, fetchImpl = fetch, log = () => {}, wait = {} }) {
+export async function wireImmich({ url, user, passwordFile, haveKey, view = false, fetchImpl = fetch, log = () => {}, wait = {} }) {
   const api = url.replace(/\/+$/, '') + '/api';
   await waitFor(api + '/server/ping', { fetchImpl, ...wait });
   const call = async (path, { body, token } = {}) => {
@@ -144,15 +146,15 @@ export async function wireImmich({ url, user, passwordFile, haveKey, fetchImpl =
   } else if (haveKey) { log(tr('immich: account and key already there')); return null; }
   const login = await call('/auth/login', { body: { email, password } });
   if (config.isInitialized && !login.ok) { // the password was changed, or the account made by someone else: not ours to touch
-    log(tr('immich: WARNING: the box cannot sign in, so Hearthold will not read the photos. Make a key with the permission asset.read in Immich, put it in secrets/immich_api_key and run install.sh again'));
+    log(view ? tr('immich: the box cannot sign in, so the phones will not show the photos. Make a key with the permissions asset.read and asset.view in Immich, put it in secrets/immich_view_key and run install.sh again') : tr('immich: WARNING: the box cannot sign in, so Hearthold will not read the photos. Make a key with the permission asset.read in Immich, put it in secrets/immich_api_key and run install.sh again'));
     return null;
   }
   const token = must(login, tr('refused to sign in')).accessToken;
   if (!config.isOnboarded) must(await call('/system-metadata/admin-onboarding', { token, body: { isOnboarded: true } }), tr('could not finish its setup'));
-  const key = must(await call('/api-keys', { token, body: { name: 'hearthold', permissions: ['asset.read'] } }), tr('refused the read-only key')).secret;
+  const key = must(await call('/api-keys', { token, body: { name: view ? 'hearthold-photos' : 'hearthold', permissions: view ? ['asset.read', 'asset.view'] : ['asset.read'] } }), tr('refused the read-only key')).secret;
   if (!key) throw new Error(tr('Immich: no key in its answer'));
   await call('/auth/logout', { token, body: {} });
-  log(tr('immich: read-only key for Hearthold created'));
+  log(view ? tr('immich: read-only key for the photos on the phones created') : tr('immich: read-only key for Hearthold created'));
   return key;
 }
 
@@ -201,7 +203,7 @@ export async function inviteToVault({ url, email, tokenFile, fetchImpl = fetch, 
   const cookie = (login.headers.get('set-cookie') || '').split(';')[0];
   if (login.status === 429) throw new Error(tr('Vaultwarden: too many invitations in a row, try again in 5 minutes'));
   if (!cookie) throw new Error(tr('Vaultwarden refused the administration token of the box (HTTP %s)', login.status));
-  const r = await fetchImpl(base + '/admin/invite', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify({ email: address }) });
+  const r = await fetchImpl(base + '/admin/invite', { redirect: 'error', method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify({ email: address }) });
   if (r.status === 409) throw new Error(tr('%s is already invited, or already has an account', address));
   if (!r.ok) throw new Error(tr('Vaultwarden did not accept the invitation (HTTP %s)', r.status));
   log(tr('vaultwarden: %s invited', address));
@@ -239,13 +241,13 @@ export async function wireAdguard({ url, user, passwordFile, fetchImpl = fetch, 
   }
   if (first === null) throw new Error(tr('AdGuard did not answer'));
   if (first) {
-    const r = await fetchImpl(setup + '/control/install/configure', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    const r = await fetchImpl(setup + '/control/install/configure', { redirect: 'error', method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ web: { ip: '0.0.0.0', port: 80 }, dns: { ip: '0.0.0.0', port: 53 }, username: user, password }) });
     if (!r.ok) throw new Error(tr('AdGuard refused its first configuration (HTTP %s)', r.status));
     await waitFor(base + '/control/status', { fetchImpl, ...wait });
   }
   const call = async (p, method, body) => {
-    const r = await fetchImpl(base + '/control' + p, { method, headers, body: body && JSON.stringify(body) });
+    const r = await fetchImpl(base + '/control' + p, { redirect: 'error', method, headers, body: body && JSON.stringify(body) });
     if (!r.ok) throw Object.assign(new Error(tr('AdGuard HTTP %s on %s', r.status, p)), { status: r.status });
     return r;
   };
@@ -321,6 +323,10 @@ export function mergeMissing({ configFile, extraFile, writtenFile, log = () => {
     cfg.home.notifications = true; cfg.home.timezone ??= extra.home.timezone;
     added.push('home.notifications');
   }
+  // The photos too: only a phone connected after that, and told so, shows them.
+  if (!added.includes('home') && cfg.home && extra.home?.photos && !('photos' in cfg.home)) { cfg.home.photos = true; added.push('home.photos'); }
+  // Reading the papers: every phone was already told that it sees them, within the privacy rules. A « false » written by hand stays.
+  if (!added.includes('home') && cfg.home && extra.home?.papers && !('papers' in cfg.home)) { cfg.home.papers = true; added.push('home.papers'); }
   if (added.length || moved.length) save(configFile, cfg);
   if (writtenFile) save(writtenFile, extra);
   if (!added.length && !moved.length) log(tr('hearthold: configuration already there, kept'));
@@ -337,6 +343,17 @@ export function setDeposit({ configFile, on, log = () => {} }) {
   cfg.home.deposit = on;
   fs.writeFileSync(configFile + '.tmp', JSON.stringify(cfg, null, 2) + '\n', { mode: 0o644 }); fs.renameSync(configFile + '.tmp', configFile);
   log(tr('hearthold: papers added from a phone: %s', on ? tr('allowed, phone by phone') : tr('off')));
+  return { changed: true };
+}
+
+/** « box import on »: bring calendars and contacts from a phone (or not any more), in a configuration already there. */
+export function setMoving({ configFile, on }) {
+  const cfg = JSON.parse(fs.readFileSync(configFile, 'utf8'));
+  if (on && !cfg.home?.enabled) throw new Error(tr('the screen of the household (home) is off in hearthold.json'));
+  if (on && !cfg.caldav) throw new Error(tr('the calendars (caldav) are not in hearthold.json'));
+  if (!!cfg.home?.moving === on) return { changed: false };
+  cfg.home.moving = on;
+  fs.writeFileSync(configFile + '.tmp', JSON.stringify(cfg, null, 2) + '\n', { mode: 0o644 }); fs.renameSync(configFile + '.tmp', configFile);
   return { changed: true };
 }
 
@@ -394,8 +411,8 @@ export async function boxWire(app, { env = process.env, fetchImpl = fetch, log =
       return wireRadicale({ url: env.BOX_RADICALE_URL || 'http://radicale:5232', user: env.BOX_RADICALE_USER, passwordFile: env.BOX_RADICALE_PASSWORD_FILE, lang: env.BOX_LANG, fetchImpl, log });
     case 'actual':
       return wireActual({ url: env.BOX_ACTUAL_URL || 'http://actual:5006', passwordFile: env.BOX_ACTUAL_PASSWORD_FILE, fetchImpl, log });
-    case 'immich': {
-      const key = await wireImmich({ url: env.BOX_IMMICH_URL || 'http://immich:2283', user: env.BOX_IMMICH_USER, passwordFile: env.BOX_IMMICH_PASSWORD_FILE, haveKey: env.BOX_IMMICH_HAVE_KEY === '1', fetchImpl, log });
+    case 'immich': case 'immich-view': {
+      const key = await wireImmich({ url: env.BOX_IMMICH_URL || 'http://immich:2283', user: env.BOX_IMMICH_USER, passwordFile: env.BOX_IMMICH_PASSWORD_FILE, haveKey: env.BOX_IMMICH_HAVE_KEY === '1', view: app === 'immich-view', fetchImpl, log });
       if (key) process.stdout.write(`HEARTHOLD_BOX_IMMICH_KEY ${key}\n`); // read by install.sh, never shown
       return key;
     }
@@ -416,6 +433,18 @@ export async function boxWire(app, { env = process.env, fetchImpl = fetch, log =
       return inviteToVault({ url: env.BOX_VAULTWARDEN_URL || 'http://vaultwarden:80', email: env.BOX_VAULT_EMAIL, tokenFile: env.BOX_VAULT_TOKEN_FILE, fetchImpl, log });
     case 'config':
       return mergeMissing({ configFile: env.BOX_CONFIG, extraFile: env.BOX_EXTRA, writtenFile: env.BOX_WRITTEN, log });
+    case 'import': { // the export comes on standard input; for box/lib/import.sh, what remains to add and what did not arrive
+      const r = await importCommand({ buf: fs.readFileSync(0), name: env.BOX_IMPORT_NAME || 'import', go: env.BOX_IMPORT === 'go', url: env.BOX_RADICALE_URL || 'http://radicale:5232', user: env.BOX_RADICALE_USER, zone: env.BOX_TZ, password: readSecret(env.BOX_RADICALE_PASSWORD_FILE, 'Radicale password'), fetchImpl, log });
+      return process.stdout.write(`${r.fresh} ${r.missing}\n`);
+    }
+    case 'moving':
+      return setMoving({ configFile: env.BOX_CONFIG, on: env.BOX_MOVING === 'on' });
+    case 'photos': { // the folder of the export in /in (read-only), a folder to work in at /work
+      const key = env.BOX_IMMICH_KEY_FILE ? readSecret(env.BOX_IMMICH_KEY_FILE, 'Immich key') : null;
+      const r = await importPhotos({ mode: env.BOX_PHOTOS, dir: '/in', work: '/work', free: env.BOX_FREE ? Number(env.BOX_FREE) : null, url: env.BOX_IMMICH_URL || 'http://immich:2283',
+        user: env.BOX_IMMICH_USER, password: key ? null : readSecret(env.BOX_IMMICH_PASSWORD_FILE, 'Immich password'), key, fetchImpl, log });
+      return process.stdout.write(`${r.fresh} ${r.missing}\n`);
+    }
     case 'deposit':
       return setDeposit({ configFile: env.BOX_CONFIG, on: env.BOX_DEPOSIT === 'on', log });
     case 'ai': {

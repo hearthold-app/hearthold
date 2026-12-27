@@ -159,7 +159,13 @@ test('caps and cursor: a limit of 2 on 5 documents leaves 3 for the next run; re
   // Audit: identifiers only; values and titles stay in the run file.
   const lines = fs.readFileSync(path.join(dir, 'audit.jsonl'), 'utf8');
   assert.ok(!lines.includes('Facture électricité') && !lines.includes('Volt'));
-  assert.deepEqual(JSON.parse(lines.split('\n')[0]).shown, [docs[1].id, docs[2].id]);
+  const log = lines.trim().split('\n').map((l) => JSON.parse(l));
+  assert.deepEqual(log.slice(0, 3).map((l) => [l.tool, l.shown]), [['triage.sent', [docs[1].id]], ['triage.sent', [docs[2].id]], ['triage', [docs[1].id, docs[2].id]]]);
+  // A model that never answers has received the paper all the same: it is in the log.
+  const mute = fs.mkdtempSync(path.join(os.tmpdir(), 'hh-mute-')), mlog = new Audit(path.join(mute, 'a.jsonl'), policy);
+  assert.match((await runTriage({ documents: src, policy, triage: t, llm: { complete: async () => { throw new Error('timed out'); } }, stateDir: mute, audit: mlog })).stopped, /timed out/);
+  assert.deepEqual(mlog.tail(5).find((l) => l.tool === 'triage.sent').shown, [docs[1].id]);
+  fs.rmSync(mute, { recursive: true, force: true });
   assert.ok(JSON.parse(fs.readFileSync(r1.file, 'utf8')).proposals[0].changes.title);
   fs.rmSync(dir, { recursive: true, force: true });
 });

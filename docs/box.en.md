@@ -209,6 +209,9 @@ It tells you if an application no longer works, if the disk is almost full or mi
 the backup is more than two days old, if the address of the machine has changed, or if an update failed. **One message** per
 problem, only if it lasts, then another when all is well again. `sudo box check` runs the check at once.
 
+On the phones connected for the whole household, the House tab says the same in plain words ("My box"): backup, updates, free
+space, applications, and what to do when the box is sure of it. A box without a backup "needs a look".
+
 Messages name applications and folders of the box, never a paper, a person or an amount. If the whole machine stops, it can no
 longer tell you: another machine would have to watch it.
 
@@ -285,7 +288,8 @@ The home page of the box starts with "To begin": the certificate, the passwords,
   If the address of the box changes, remove the former profile from the iPhone before installing the new one.
 - **Calendars**: without the QR code, on Android, DAVx5 → "Login with URL and user name"; on iPhone, Settings → Calendar →
   Accounts → Other → Add CalDAV Account. Address, account and password: `sudo box secrets show agenda`. Hearthold reads all the
-  calendars of the household and never writes to them.
+  calendars of the household and never writes to them. To bring those of Google or Apple: [docs/quitter.en.md](quitter.en.md). From a
+  phone, 60 MB at most (64 MB once the archive is opened); above that, `sudo box import FILE` on the box.
 - **Budget**: open Actual, enter the server password, create a budget (or import one). Hearthold finds it by itself; until then,
   it answers that the source is not available. An end-to-end encrypted budget is not read.
 - **Subscriptions**: open Wallos with the household account (`sudo box secrets show subscriptions`). The e-mail address of the account

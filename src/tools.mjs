@@ -268,7 +268,7 @@ export function buildTools({ documents, subscriptions, finances, calendar, photo
         const from = addDays(today(), -7), to = addDays(today(), n);
         const ev = await collectDeadlines({ documents, subscriptions, policy }, from, to);
         audit.record({ tool: 'upcoming_deadlines', args: { days: n }, shown: ev.filter((e) => e.document_id).map((e) => e.document_id) });
-        return { from: today(), to, overdue_since: from, deadlines: ev.map(({ uid, reminder, pay, ...e }) => e) };
+        return { from: today(), to, overdue_since: from, deadlines: ev.map(({ uid, reminder, pay, file, ...e }) => e) };
       },
     });
   }
@@ -297,7 +297,7 @@ export async function collectDeadlines({ documents, subscriptions, policy }, fro
         ev.push({ uid: `doc-${d.id}-${d.deadline}`, date: d.deadline, title: 'Deadline : confidential document', source: 'documents (confidential)', document_id: d.id, link: d.link, reminder: policy.reminderDays(null) });
       } else if (c.show) {
         ev.push({ uid: `doc-${d.id}-${d.deadline}`, date: d.deadline, title: d.deadline_label ? `${d.deadline_label} : ${d.title}` : d.title,
-          correspondent: d.correspondent, source: 'documents', document_id: d.id, link: d.link, reminder: policy.reminderDays(d.type) });
+          correspondent: d.correspondent, source: 'documents', document_id: d.id, file: policy.showsFile(d), link: d.link, reminder: policy.reminderDays(d.type) });
       } else if (c.dateOnly) {
         ev.push({ uid: `doc-${d.id}-${d.deadline}`, date: d.deadline, title: `${d.deadline_label || 'Deadline'} : ${d.title}`,
           source: 'documents (date only)', document_id: d.id, link: d.link, reminder: policy.reminderDays(d.type) });

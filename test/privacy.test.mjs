@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { Policy } from '../src/privacy.mjs';
+import { matches, Policy } from '../src/privacy.mjs';
 
 const fr = new Policy(JSON.parse(fs.readFileSync(new URL('../config/privacy.fr.json', import.meta.url), 'utf8')));
 
@@ -111,4 +111,23 @@ test('civil status, court and bank papers: known without a type; a letter that a
   for (const t of ['RIB', 'RIB_banque_2026', 'Mon rib']) assert.equal(see('IBAN FR76 3000 6000 0112 3456 7890 189', t).show, false, t);
   for (const t of ['Merci de joindre votre dernier avis d’imposition, votre livret de famille, un extrait d’acte de naissance de moins de trois mois et un RIB.', 'AVIS D’IMPÔT ÉTABLI EN 2026', 'Facture. RIB du créancier : FR76 3000 6000 0112 3456 7890 189', 'Fournir un extrait de casier judiciaire']) assert.equal(see(t).show, true, t);
   assert.equal(see('texte', 'Distribution').show, true);
+});
+
+test('sick pay: its statement is known without a type or misfiled; a contract or a letter that names it stays visible, so do benefits', () => {
+  const p = new Policy({ documents: { allowed_types: ['Attestation'] } }), see = (content, title = 'scan_001') => p.classify({ title, type: 'Attestation', content }).show;
+  const real = 'l’Assurance Maladie\nAttestation de paiement des indemnités journalières\nNature : maladie\nPériode du 03/11/2026 au 28/11/2026';
+  for (const t of [real, 'RELEVÉ DE VOS INDEMNITÉS JOURNALIÈRES\nMontant net', 'Décompte d’indemnités journalières 03.11.2026 28.11.2026 40,12 €', real.replaceAll('\n', ' ')]) assert.equal(see(t), false, t);
+  assert.equal(see('texte', 'Attestation de paiement des indemnités journalières novembre'), false);
+  for (const t of ['Votre contrat prévoit des indemnités journalières en cas d’hospitalisation, du 01/01/2026 au 31/12/2026.', 'Merci de nous envoyer votre attestation de paiement des indemnités journalières dès réception.',
+    'ATTESTATION DE DROITS assurance maladie', 'Attestation de paiement CAF', 'France Travail : attestation de situation']) assert.equal(see(t), true, t);
+});
+
+test('patterns: one text prepared for several lists is never taken for another, nor kept', async () => {
+  const p = new Policy({ documents: { allowed_types: ['Courrier'] } }), hide = (content) => !p.classify({ title: 'x', type: 'Courrier', content }).show;
+  const pad = 'mot '.repeat(60_000), secret = `${pad}PASSEPORT PASSPORT`, plain = `${pad}rien du tout ici`; // two slices, the first one the same
+  for (let i = 0; i < 3; i++) assert.deepEqual([hide(secret), hide(plain), hide('PASSEPORT PASSPORT'), hide('bonjour')], [true, false, true, false]);
+  assert.throws(() => matches([/a/], 'texte', () => { throw new Error('stop'); }), /stop/);
+  assert.deepEqual([hide('bonjour'), hide('PASSEPORT PASSPORT')], [false, true]);
+  await null;
+  assert.deepEqual([hide('PASSEPORT PASSPORT'), hide('bonjour')], [true, false]);
 });

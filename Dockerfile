@@ -26,7 +26,7 @@ USER node
 VOLUME ["/data"]
 EXPOSE 8765
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --start-interval=1s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.HEARTHOLD_PORT||8765)+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
 
 ENTRYPOINT ["node", "/app/src/cli.mjs"]

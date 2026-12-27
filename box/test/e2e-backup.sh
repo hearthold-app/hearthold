@@ -68,6 +68,15 @@ intact() { # the box holds what was backed up, opened with the first passwords a
   if [ -e "$DATA_DIR/.backup" ] || [ -e "$DATA_DIR/.restore" ]; then fail "$1: exports left in the data folder"; fi
 }
 
+# What a box removed from this machine leaves to systemd: a last night three days ago, to catch up on. Then: is the next one at night?
+old_night() { mkdir -p /var/lib/systemd/timers; touch -d '3 days ago' /var/lib/systemd/timers/stamp-hearthold-box-backup.timer; }
+at_night() {
+  local at; at=$(systemctl show -p NextElapseUSecRealtime --value hearthold-box-backup.timer)
+  [ -n "$at" ] || fail "$1: no next backup, or one running already"
+  at=$(date -d "$at" +%H%M) || fail "$1: next backup not understood"
+  if [ "$((10#$at))" -lt 330 ] || [ "$((10#$at))" -gt 400 ]; then fail "$1: the next backup is at $at, not at night"; fi
+}
+
 # 1. Nothing configured, then a destination.
 [ "$(code_of box backup)" = 3 ] || fail "without configuration, box backup must answer 3"
 box status 2>&1 | cat > "$T/st"; grep -q 'no backup configured' "$T/st" || fail "box status does not say that nothing is backed up"
@@ -77,7 +86,9 @@ mkdir -p "$DISK/other"; echo x > "$DISK/other/x"
 [ "$(code_of box backup setup --yes --to "$DISK/other")" = 1 ] || fail "backups accepted among other files"
 echo "rights of the folders of this machine:"; getfacl -p "$BOX" "$BOX/secrets" "$DATA_DIR" 2>/dev/null || true
 if command -v setfacl >/dev/null; then setfacl -d -m u::rwx,g::rwx,o::rwx "$BOX/secrets" "$DATA_DIR"; fi   # inherited rights, which win over umask
+old_night
 box backup setup --yes --to "$REPO" >"$T/out" 2>&1 || fail "box backup setup"
+at_night "setup"
 grep -q 'WRITE IT DOWN' "$T/out" || fail "setup does not insist on the password"
 cp "$BOX/secrets/backup_password" "$T/password"
 [ "$(stat -c %a "$BOX/secrets/backup_password")" = 600 ] || fail "password of the backups in mode $(stat -c %a "$BOX/secrets/backup_password"), not 600"
@@ -141,6 +152,7 @@ box uninstall >"$T/out" 2>&1 || fail "uninstall"
 systemctl is-active -q hearthold-box-backup.timer && fail "uninstall leaves the nightly backup"
 install_box
 systemctl is-active -q hearthold-box-backup.timer || fail "installing again does not bring the nightly backup back"
+at_night "installed again"
 # A paper still waiting to be read when the backup is made: it comes in after the restoration, which is not a failure.
 docker stop hearthold-box-paperless-1 >/dev/null
 echo 'Papier en attente' > "$DATA_DIR/paperless/consume/e2e-waiting.txt"; chmod 666 "$DATA_DIR/paperless/consume/e2e-waiting.txt"
@@ -173,13 +185,16 @@ ok "restore on a running box: back to the backup, the rest set aside, papers can
 # 5. The machine is lost: another installation, with other passwords, takes the backup with its password only.
 echo supprimer | box uninstall --purge >"$T/out" 2>&1 || fail "purge"
 [ ! -e /etc/systemd/system/hearthold-box-backup.timer ] || fail "purge leaves the nightly backup"
+[ ! -e /var/lib/systemd/timers/stamp-hearthold-box-backup.timer ] || fail "purge leaves the last night to systemd"
 [ -f "$REPO/config" ] || fail "purge deleted the backups"
 install_box
 cmp -s "$BOX/secrets/paperless_admin_password" "$T/secrets/paperless_admin_password" && fail "the new box has the old secrets: this test proves nothing"
 [ "$(curl -sk -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"email":"lea@example.org","name":"e2e"}' "https://$IP:8449/identity/accounts/register/send-verification-email")" = 400 ] || fail "the new box knows the invited address: this test proves nothing"
 echo wrong > "$T/wrong"
 [ "$(code_of box backup setup --yes --to "$REPO" --password-file "$T/wrong")" = 1 ] || fail "a wrong password is accepted"
+old_night   # as a box up to 0.13 left it
 box backup setup --yes --to "$REPO" --password-file "$T/password" >"$T/out" 2>&1 || fail "setup on existing backups"
+at_night "setup before a restoration"
 box backup list >"$T/out" 2>&1 || fail "box backup list"
 box restore --yes >"$T/out" 2>&1 || fail "box restore on a new box"
 intact "restore on a new box"

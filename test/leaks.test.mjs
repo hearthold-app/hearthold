@@ -24,13 +24,13 @@ test('leaks: every output, for the household and for each member', { timeout: 12
 
 // The list of the outputs comes from the code. Something new and not covered fails here: call it in leaks/run.mjs, or say below why it can tell nothing.
 const NOT_CALLED = {
-  commands: { init: 'writes a configuration, from the names of the types only', 'box-wire': 'sets the applications of the box up, before any paper', 'box-qr': 'draws the text it is given' },
+  commands: { init: 'writes a configuration, from the names of the types only', 'box-wire': 'sets the applications of the box up, before any paper; its imports are called on their own', 'box-qr': 'draws the text it is given' },
   options: { demo: 'the fictional household', pdf: 'the papers of the dossier already checked, stamped', for: 'chooses among them', year: 'chooses among them', recipient: 'the name stamped on them', 'paperless-url': 'init', 'accept-write-token': 'init', extra: 'init', force: 'init', 'no-env': 'init' },
 };
 // Every module that sends, prints, writes or logs, and what looks at it.
 const WAYS_OUT = {
-  'app.mjs': 'logs', 'ask.mjs': 'AI question, home ask', 'audit.mjs': 'audit log', 'box-wire.mjs': 'not a paper: it sets the applications up', 'cli.mjs': 'the commands', 'connectors/actual.mjs': 'logs', 'connectors/caldav.mjs': 'reads; the reminder',
-  'connectors/immich-album.mjs': 'reads', 'connectors/immich.mjs': 'reads', 'connectors/paperless.mjs': 'reads; triage --apply', 'deposit.mjs': 'home deposit', 'dossier.mjs': 'dossier', 'home.mjs': 'home', 'home/app.mjs': 'the phone: home data', 'home/ask.mjs': 'the phone: home ask',
+  'app.mjs': 'logs', 'ask.mjs': 'AI question, home ask', 'audit.mjs': 'audit log', 'box-wire.mjs': 'it sets the applications up; its imports: home moving, box import photos', 'cli.mjs': 'the commands', 'connectors/actual.mjs': 'logs', 'connectors/caldav.mjs': 'reads; the reminder',
+  'connectors/immich-album.mjs': 'reads', 'connectors/immich.mjs': 'reads', 'connectors/immich-view.mjs': 'reads', 'import.mjs': 'home moving; box import, on the terminal of the box', 'photo-import.mjs': 'box import photos', 'moving.mjs': 'home moving, logs', 'home/moving.mjs': 'the phone: home moving', 'papers.mjs': 'home papers, paper, paper-thumb, paper-file', 'photos.mjs': 'home photos, photo', 'home/papers.mjs': 'the phone: home papers', 'home/photos.mjs': 'the phone: home photos', 'home/privacy.mjs': 'the phone: home privacy', 'home/health.mjs': 'the phone: home data', 'connectors/paperless.mjs': 'reads; triage --apply', 'deposit.mjs': 'home deposit', 'dossier.mjs': 'dossier', 'home.mjs': 'home', 'home/app.mjs': 'the phone: home data', 'home/ask.mjs': 'the phone: home ask',
   'home/deposit.mjs': 'the phone: home deposit', 'home/push.mjs': 'the phone: home push', 'home/sw.mjs': 'the phone: push', 'http.mjs': 'the server', 'init.mjs': 'not a paper: a configuration', 'llm.mjs': 'AI question, AI sorting', 'mcp.mjs': 'the tools', 'members.mjs': 'logs',
   'notify.mjs': 'notify', 'pdf.mjs': 'the dossier in one PDF', 'push.mjs': 'push', 'stdio.mjs': 'upcoming_deadlines by serve --stdio', 'triage-apply.mjs': 'triage --apply, --undo', 'triage-schedule.mjs': 'logs: numbers only', 'triage.mjs': 'triage, AI sorting', 'zip-write.mjs': 'dossier: the file',
 };
@@ -45,6 +45,7 @@ test('leaks: nothing Hearthold can give out is left aside', () => {
   need('tools', modules.flatMap((f) => all(read(f), /name: '([a-z_]+)',\s+title: /g)), seen.tools, 11);
   need('routes', modules.filter((f) => !f.startsWith('home/')).flatMap((f) => all(read(f), /pathname === '([^']+)'/g)), seen.routes, 3);
   need('routes', all(home, /\bname === '([a-z-]+)'/g).map((n) => `/home/${n}`), seen.routes, 7);
+  need('routes', /\^moving\\\/\(([a-z|]+)\)/.exec(home)[1].split('|').map((n) => `/home/moving/${n}`), seen.routes, 3);
   need('commands', all(cli, /\bcmd === '([a-z-]+)'/g), seen.commands, 11);
   need('commands', all(cli, /\baction === '([a-z-]+)'/g), new Set([...seen.commands].map((c) => c.split(' ').at(-1))), 4);
   need('options', all(cli.slice(cli.indexOf('parseArgs('), cli.indexOf('const cmd = ')), /'?([a-z][a-z-]*)'?: \{ type: /g), seen.options, 20);
@@ -53,7 +54,7 @@ test('leaks: nothing Hearthold can give out is left aside', () => {
   assert.deepEqual(missing, [], 'new, and not covered by the leak test: see NOT_CALLED and WAYS_OUT');
   // The error of a damaged JSON quotes the answer: sources are read with readJson (privacy.mjs), or inside a try that tells nothing.
   const direct = modules.filter((f) => !f.startsWith('home/') && /\.json\(\)/.test(read(f)));
-  assert.deepEqual(direct, ['box-wire.mjs', 'deposit.mjs', 'init.mjs', 'privacy.mjs'], 'read the answers of the sources with readJson');
+  assert.deepEqual(direct, ['box-wire.mjs', 'deposit.mjs', 'init.mjs', 'photo-import.mjs', 'privacy.mjs'], 'read the answers of the sources with readJson');
 });
 
 /** A copy of the program with known bugs put back. A text that is no longer there fails: the proof must follow the code. */
@@ -89,10 +90,14 @@ test('leaks: the other bugs this test found are caught when put back', { timeout
     ['privacy.mjs', 'at === 0 || at < text.length', 'at === 0'], // only the first 200,000 characters
     ['privacy.mjs', 'throw e instanceof SyntaxError ? new Error(`${app}: the answer is damaged or is not JSON`) : e', 'throw e'],
     ['connectors/paperless.mjs', 'd && d.type === type ? d.content : null', 'd ? d.content : null'], // filed again between two readings
+    ['privacy.mjs', 'if (!this.classify(doc).show) return false;\n    if (doc.judged) return !!doc.judged.file;', 'return true;'], // the screen shows the file of any paper
+    ['connectors/immich-view.mjs', "&& [undefined, 'timeline'].includes(b.visibility?.[i])", ''],
+    ['moving.mjs', 'const { id, subject, state, progress, report } = job;\n    return { id,', 'const { id, subject, state, progress, report } = job;\n    return { name: job.name, id,'],
+    ['photo-import.mjs', "r.json().catch(() => ({}))", 'r.text().then((t) => { try { return JSON.parse(t); } catch { throw new Error(t); } })'],
     ['dossier.mjs', 'now && sees(now) ? now : null', 'now'],
   ]);
   for (const l of ['member report (camille): title of a payslip of Camille', 'notify without titles (nobody): title of an ordinary paper of the household', 'privacy_rules (camille): a hidden category', 'privacy_rules (alex): the name of a private calendar',
     'read_document (household): text of a payslip whose words are cut by a line break', 'AI sorting (household): text of recovery codes with their accents apart', 'dossier: the file (household): the file of a payslip whose words are cut by a hyphen',
     'upcoming_deadlines (alex): title of a bank statement betrayed after 250,000 characters', 'logs of the server (nobody): text of a payslip filed as an invoice, betrayed far into its text',
-    'AI sorting (household): text of a paper filed again as medical', 'dossier: the file (camille): the file of a paper given to Alex']) assert.ok(leaks.includes(l), `not caught: ${l}`);
+    'AI sorting (household): text of a paper filed again as medical', 'home papers (camille): title of a payslip of Camille', 'home paper-file (alex): the file of an identity card', 'home paper-thumb (household): the file of a very long paper', 'home photo (household): image of a locked photo', 'home moving (household): file name of a paper of Alex', 'box import photos, source garbage (nobody): title of a payslip filed as an invoice, betrayed far into its text', 'dossier: the file (camille): the file of a paper given to Alex']) assert.ok(leaks.includes(l), `not caught: ${l}`);
 });

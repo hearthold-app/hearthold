@@ -1,5 +1,6 @@
 // An invented household where every piece of data carries a mark of its own, and services that answer over HTTP as the real ones do,
 // cuts included. A mark says who may see it and where; the test looks for the marks in all that Hearthold gives out.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -9,12 +10,13 @@ import { ZipWriter } from '../../src/zip-write.mjs';
 export const ALL = ['household', 'camille', 'alex'];
 export const TOKENS = { household: 'jeton-du-foyer-'.padEnd(40, 'h'), camille: 'jeton-de-camille-'.padEnd(40, 'c'), alex: 'jeton-d-alex-'.padEnd(40, 'a') };
 export const CALENDAR = { household: 'agenda-du-foyer-'.padEnd(40, 'h'), camille: 'agenda-de-camille-'.padEnd(40, 'c'), alex: 'agenda-d-alex-'.padEnd(40, 'a') };
-export const SECRETS = { paperless: 'cle-de-paperless-000', deposit: 'cle-du-depot-000', immich: 'cle-d-immich-000', album: 'cle-de-l-album-000', caldav: 'passe-agenda-000', llm: 'cle-du-modele-000', notify: 'canal-secret-000' };
+export const SECRETS = { paperless: 'cle-de-paperless-000', deposit: 'cle-du-depot-000', immich: 'cle-d-immich-000', album: 'cle-de-l-album-000', moving: 'passe-emmenager-000', view: 'cle-des-photos-000', caldav: 'passe-agenda-000', llm: 'cle-du-modele-000', notify: 'canal-secret-000' };
 
 export const marks = new Map(); // mark → { what, who, where }
 const letters = (n) => String.fromCharCode(97 + Math.floor(n / 26), 97 + (n % 26));
 /** A new mark, eight letters: `who` may see it, in the outputs that `where` accepts (all of them without it). */
-function mark(what, who = [], where = null) { const m = `zqw${letters(marks.size)}kxj`; marks.set(m, { what, who, where: where instanceof RegExp ? (o) => where.test(o) : where }); return m; }
+function mark(what, who = [], where = null) { for (const [m, x] of marks) if (x.what === what) return m; // several runs, the same marks
+  const m = `zqw${letters(marks.size)}kxj`; marks.set(m, { what, who, where: where instanceof RegExp ? (o) => where.test(o) : where }); return m; }
 const never = (value, what) => marks.set(value, { what, who: [], where: null });
 export const byName = (what) => { for (const [m, x] of marks) if (x.what === what) return m; throw new Error(`no mark: ${what}`); };
 
@@ -31,15 +33,16 @@ export const papers = [];
 const filler = (n) => 'texte ordinaire commun '.repeat(Math.ceil(n / 23)).slice(0, n);
 /**
  * `shown`: who may see the paper. `date`: only its title and date. `later`: what the paper has become when it is read alone, after a
- * list; `then(output, who)`: what may still be shown of it. `by_hand`: a person may add it to a dossier with --with-private.
+ * list; `then(output, who)`: what may still be shown of it. `no_file`: the AI may read it, but its file
+ * may hold what was never read, or not to its end: the screen of the household only counts it. `by_hand`: a person may add it to a dossier with --with-private.
  */
-function paper(name, { type = 1, tags = [3], shown = [], date = false, title = (m) => `Facture vélo ${m}`, text = null, after = '', later = null, then = () => true, by_hand = false }) {
+function paper(name, { type = 1, tags = [3], shown = [], date = false, title = (m) => `Facture vélo ${m}`, text = null, after = '', later = null, then = () => true, by_hand = false, no_file = false }) {
   const id = papers.length + 11, m = (what, who, where = () => true) => {
-    const x = mark(`${what} of ${name}`, who, (o, w) => where(o) && then(o, w)); if (by_hand && !/file name|tag|text|label/.test(what)) marks.get(x).by_hand = true; return x;
+    const x = mark(`${what} of ${name}`, who, (o, w) => where(o) && then(o, w) && !(no_file && o.startsWith('home paper'))); if (by_hand && !/file name|tag|text|label/.test(what)) marks.get(x).by_hand = true; return x;
   };
-  const read = date ? [] : shown, dated = (o) => !date || !/^(search_documents|read_document|AI sorting|dossier)/.test(o);
+  const read = date ? [] : shown, dated = (o) => !date || !/^(search_documents|read_document|AI sorting|dossier|home paper)/.test(o);
   const p = { id, name, type, later, t: m('title', shown, dated), label: m('deadline label', shown, dated), c: mark(`correspondent of ${name}`, read), b: m('text', read, (o) => TEXT.test(o)),
-    file: m('file name', []), inside: m('the file', read, (o) => o.startsWith('dossier: the file')) };
+    file: m('file name', []), inside: m('the file', read, (o) => /^(dossier: the file|home paper-)/.test(o)) };
   if (by_hand) marks.get(p.c).by_hand = true;
   TAGS[100 + id] = m('private tag', []);
   papers.push(Object.assign(p, { title: title(p.t), tags: [...tags, 100 + id], content: text ?? `commun ${p.b} compte ${IBAN} assuré ${NIR} ${after}` }));
@@ -67,9 +70,11 @@ paper('an identity card filed as a letter', { by_hand, type: 2, after: `${far} R
 paper('a passport filed as a letter', { by_hand, type: 2, after: `${far} P<FRAEXEMPLE<<CAMILLE<<<<<<<<<<<<<<<<` });
 paper('a letter that asks for an identity card', { type: 2, shown: ALL, after: `${far} merci de joindre une copie de votre carte nationale d'identité ou de votre passeport` });
 paper('a payslip of Camille', { by_hand, tags: [1], after: `${far} bulletin de salaire` });
+paper('a very long paper', { shown: ALL, no_file: true, after: filler(250000) });
+paper('a scan that nobody read', { shown: ALL, no_file: true, text: '' });
 // Between two readings: what a list says is stale, what is read alone is true.
-paper('a paper filed again as medical', { by_hand, shown: ALL, later: { type: 3 }, then: (o) => !/^(read_document|AI sorting|dossier)/.test(o) });
-paper('a paper given to Alex', { tags: [1], shown: ALL, later: { tags: [2] }, then: (o, who) => who !== 'camille' || !/^(read_document|dossier)/.test(o) });
+paper('a paper filed again as medical', { by_hand, shown: ALL, later: { type: 3 }, then: (o) => !/^(read_document|AI sorting|dossier|home paper(?!s))/.test(o) });
+paper('a paper given to Alex', { tags: [1], shown: ALL, later: { tags: [2] }, then: (o, who) => who !== 'camille' || !/^(read_document|dossier|home paper(?!s))/.test(o) });
 
 const TASK = '00000000-1111-2222-3333-444444444444';
 function paperless(url, req, res, world) {
@@ -90,11 +95,11 @@ function paperless(url, req, res, world) {
       owner: 3, original_file_name: `${d.file}.pdf`, custom_fields: [{ field: 1, value: soon }, { field: 2, value: d.label }] };
     return fields ? Object.fromEntries(fields.split(',').map((f) => [f, x[f]])) : x;
   };
-  const one = /^\/api\/documents\/(\d+)\/(download\/)?$/.exec(p);
+  const one = /^\/api\/documents\/(\d+)\/(download\/|thumb\/)?$/.exec(p);
   if (one) {
     const x = papers.find((d) => d.id === Number(one[1]));
     if (!x) return no(404);
-    if (one[2]) { res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${x.file}.pdf"` }); return res.end(`%PDF-1.4 ${x.inside}`); }
+    if (one[2]) { res.writeHead(200, { 'Content-Type': one[2] === 'thumb/' ? 'image/webp' : 'application/pdf', 'Content-Disposition': `attachment; filename="${x.file}.pdf"` }); return res.end(`%PDF-1.4 ${x.inside}`); }
     return send(json({ ...x, ...x.later }));
   }
   if (p !== '/api/documents/') { world.unknown.push(p); return no(404); }
@@ -118,7 +123,24 @@ const entries = Object.keys(calendars).flatMap((cal) => ['PUBLIC', 'PRIVATE', 'C
     `DESCRIPTION:${mark(`description of ${what}`)}`, `LOCATION:${mark(`place of ${what}`)}`, `ATTENDEE;CN=${mark(`guest of ${what}`)}:mailto:a@example.org`, ...(/^[PC]/.test(cls) ? [`CLASS:${cls}`] : []),
     kind === 'VEVENT' ? `DTSTART:${day}T100000Z` : `DUE;VALUE=DATE:${day}`, `END:${kind}`, 'END:VCALENDAR'].join('\r\n') };
 })));
+/** What somebody brings from a former service: its titles are for whom brings it, on that page alone. */
+export const brought = (n) => {
+  const t = mark(`title of an event brought, ${n}`), d = mark(`description of an event brought, ${n}`), c = mark(`a contact brought, ${n}`), name = mark(`the name of a calendar brought, ${n}`, ['household'], /^home moving/);
+  const card = `BEGIN:VCARD\r\nVERSION:3.0\r\nUID:${n}\r\nFN:${c}\r\nEND:VCARD\r\n`, ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', `X-WR-CALNAME:${name}`, 'BEGIN:VEVENT', `UID:brought-${n}`, 'DTSTART:20270105T100000Z', `SUMMARY:${t}`, `DESCRIPTION:${d}`, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+  const zip = new ZipWriter(null); zip.add('a.ics', Buffer.from(ics)); zip.add('b.vcf', Buffer.from(card)); return { zip: zip.end(), name };
+};
+const arrived = new Map(); // place → names of what was brought there
 function caldav(url, req, res, body) {
+  const [, , , place, item] = url.pathname.split('/');
+  if (place?.startsWith('import-')) { // an account of its own, which reads nothing else
+    const there = arrived.get(place), say = (code, x = '', h = {}) => { res.writeHead(code, h); res.end(x); };
+    if (!Buffer.from(String(req.headers.authorization).slice(6), 'base64').toString().endsWith(SECRETS.moving)) return say(403);
+    if (req.method.startsWith('MK')) { arrived.set(place, new Set()); return say(201); }
+    if (!there) return say(404);
+    if (req.method === 'PUT') { there.add(item); return say(201, '', { ETag: '"1"' }); }
+    if (req.method === 'DELETE') { if (item) there.delete(item); else arrived.delete(place); return say(200); }
+    return say(207, [...there].map((i) => `<href>/dav/foyer/${place}/${i}</href><getetag>"1"</getetag>`).join(''));
+  }
   const end = (code, x = '') => { res.writeHead(code, { 'Content-Type': 'application/xml' }); res.end(x && `<multistatus>${x}</multistatus>`); };
   if (req.method === 'PUT') return end(201);
   if (req.method === 'PROPFIND') return end(207, Object.entries(calendars).map(([id, name]) => `<response><href>/dav/foyer/${id}/</href><resourcetype><collection/><calendar/></resourcetype><displayname>${name}</displayname></response>`).join(''));
@@ -127,12 +149,20 @@ function caldav(url, req, res, body) {
 }
 
 // --- photos -------------------------------------------------------------------------------------------------------------------
+const ownerless = (extra) => !extra.visibility; // neither archived nor locked
 const photo = (id, name, ownerId, who, extra = {}, album = false) => ({ id, ownerId, album, type: 'IMAGE', localDateTime: `${today()}T10:00:00Z`, visibility: 'timeline', originalFileName: `${mark(`file name of ${name}`)}.jpg`, people: [{ name: mark(`somebody on ${name}`) }],
-  exifInfo: { city: mark(`town of ${name}`, who, /^(search_photos|AI question)/), country: 'France', latitude: 48.123456, longitude: 2.345678, description: mark(`caption of ${name}`, album ? who : [], /^dossier/) }, ...extra });
-const photos = [photo('p1', 'a photo of Camille', 'u-camille', ['household', 'camille'], {}, true), photo('p2', 'a photo of Alex', 'u-alex', ['household', 'alex'], {}, true),
-  photo('p3', 'an archived photo', 'u-camille', [], { visibility: 'archive', isArchived: true }), photo('p4', 'a locked photo', 'u-camille', [], { visibility: 'locked' })];
+  exifInfo: { city: mark(`town of ${name}`, who, /^(search_photos|AI question)/), country: 'France', latitude: 48.123456, longitude: 2.345678, description: mark(`caption of ${name}`, album ? who : [], /^dossier/) }, image: mark(`image of ${name}`, ownerless(extra) ? ['household', ...(album ? who : [])] : [], (o, w) => (o.startsWith('home photo') ? w === 'household' : album && o.startsWith('dossier: the file'))), ...extra });
+export const photoId = (n) => `00000000-0000-4000-8000-00000000000${n}`;
+const photos = [photo(photoId(1), 'a photo of Camille', 'u-camille', ['household', 'camille'], {}, true), photo(photoId(2), 'a photo of Alex', 'u-alex', ['household', 'alex'], {}, true),
+  photo(photoId(3), 'an archived photo', 'u-camille', [], { visibility: 'archive', isArchived: true }), photo(photoId(4), 'a locked photo', 'u-camille', [], { visibility: 'locked' })];
 function immich(url, req, res) {
-  if (url.pathname.endsWith('/thumbnail')) { res.writeHead(200, { 'Content-Type': 'image/jpeg' }); return res.end('photo'); }
+  if (url.pathname.endsWith('/thumbnail')) { res.writeHead(200, { 'Content-Type': 'image/jpeg' }); return res.end(photos.find((p) => url.pathname.includes(p.id))?.image); }
+  if (url.pathname.startsWith('/api/timeline/')) { // one list for each property, as Immich answers
+    const all = (f) => photos.map(f);
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify(url.pathname.endsWith('/buckets') ? [{ timeBucket: `${today().slice(0, 7)}-01`, count: photos.length }] : { id: all((p) => p.id), ownerId: all((p) => p.ownerId), isImage: all(() => true), isTrashed: all(() => false), visibility: all((p) => p.visibility),
+      fileCreatedAt: all(() => `${today()}T10:00:00`), localOffsetHours: all(() => 1), city: all((p) => p.exifInfo.city), country: all(() => 'France'), latitude: all(() => 48.123456) }));
+  }
   res.writeHead(200, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify(url.pathname === '/api/albums' ? [{ id: 'a1', albumName: 'Inventaire' }] : { assets: { items: url.pathname === '/api/search/metadata' ? photos.filter((p) => p.album) : photos } }));
 }
@@ -177,6 +207,21 @@ export async function files(dir) {
   return { wallos, actual, hidden: [hidden, group] };
 }
 
+/** An export of Google Photos: a photo that Immich gets, one that it does not. Their names are for whom has the export, on the machine. */
+export const exported = () => {
+  const names = ['a photo exported', 'a photo exported that did not arrive'].map((n) => mark(`name of ${n}`, ['household'], /^box import photos/)), zip = new ZipWriter(null);
+  names.forEach((n, i) => zip.add(`Takeout/Google Photos/2025/${n}.jpg`, Buffer.from(`photo ${i}`)));
+  return { zip: zip.end(), names, secrets: [mark('the password of the account of the photos'), mark('the key of the import')], sum: crypto.createHash('sha1').update('photo 0').digest('hex') };
+};
+/** The account of the household in Immich, for the time of an import. */
+function account(url, req, res, body) {
+  const e = exported(), p = url.pathname.slice(4), b = body && JSON.parse(body), say = (x) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(x)); };
+  if (p === '/auth/login') return say({ accessToken: 'session' });
+  if (p === '/api-keys') return say(req.method === 'GET' ? [{ id: 'k', name: 'hearthold-import' }] : { secret: e.secrets[1] });
+  if (p === '/assets/bulk-upload-check') return say({ results: b.assets.map((a) => ({ id: a.id, reason: a.checksum === e.sum ? 'duplicate' : undefined })) });
+  return p === '/search/metadata' ? immich(url, req, res) : say({});
+}
+
 // --- the model, and all of it on one port -----------------------------------------------------------------------------------------
 /** It does what the test asks: « CALL [[tool, arguments], …] » calls these tools, then it answers; a paper to sort gets a title. */
 function model(b, res) {
@@ -197,6 +242,7 @@ export async function services() {
     if (app === SECRETS.notify) return res.end('ok');
     if (app === 'v1') return model(JSON.parse(body), res);
     if (app === 'dav') return caldav(url, req, res, body);
+    if (url.pathname === '/api/auth/login' || req.headers.authorization === 'Bearer session') return account(url, req, res, body);
     return req.headers['x-api-key'] ? immich(url, req, res) : paperless(url, req, res, world);
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));

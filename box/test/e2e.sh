@@ -180,6 +180,13 @@ done
 [[ "$seen" == *'"count":1,'* ]] || fail "Hearthold's key does not read the photos"
 code=$(curl -s "${CA[@]}" -o /dev/null -w '%{http_code}' -H "x-api-key: $IMKEY" -F assetData=@/tmp/e2e.png -F fileCreatedAt=2026-01-02T03:04:05.000Z -F fileModifiedAt=2026-01-02T03:04:05.000Z "$IM/assets")
 [ "$code" = 403 ] || fail "Hearthold's key can add photos ($code)"
+# The phones of the household have a key of their own: reduced images, never the original. The one of the AI opens none.
+PHOTO=$(curl -fsS "${CA[@]}" -H "x-api-key: $IMKEY" -H 'Content-Type: application/json' -d '{}' "$IM/search/metadata" | grep -oE '"id":"[0-9a-f-]{36}"' | head -n 1 | cut -d'"' -f4) || PHOTO=""
+opens() { curl -s "${CA[@]}" -o /dev/null -w '%{http_code}' -H "x-api-key: $(cat "$BOX/secrets/$1")" "$IM/assets/$PHOTO/$2"; }
+for _ in $(seq 30); do code=$(opens immich_view_key thumbnail); [ "$code" = 200 ] && break; sleep 1; done
+[ "$code" = 200 ] || fail "the key of the phones does not open a photo ($code)"
+[ "$(opens immich_view_key original)" = 403 ] || fail "the key of the phones opens the originals"
+[ "$(opens immich_api_key thumbnail)" = 403 ] || fail "the key of the AI opens the photos"
 PAGE=$(curl -fsS "${CA[@]}" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' "https://$IP:8444/mcp") || fail "the list of tools"
 grep -q 'find_photos\|search_photos' <<<"$PAGE" || fail "Hearthold has no photo tool"
 # The search model runs in « immich-ml »: Immich is told where it is, and reaches it (no search here: 2 GB to download).
@@ -241,6 +248,9 @@ docker stop "$(docker ps -q --filter label=com.docker.compose.project=hearthold-
 box check >"$OUT" 2>&1 && fail "box check does not see a stopped application"
 grep -q 'wallos does not work' "$OUT" || fail "box check: unexpected message"
 state > "$OUT"; grep -q '"wallos does not work' "$OUT" || fail "the home page does not tell about the stopped application"
+docker exec "$(docker ps -q --filter label=com.docker.compose.project=hearthold-box --filter label=com.docker.compose.service=hearthold)" cat /health/health.json > "$OUT" 2>&1 || true
+grep -q '"app-wallos"' "$OUT" || { cat "$OUT"; fail "the screen of the household does not learn about the stopped application"; }
+grep -q '"total_mb":[1-9]' "$OUT" || { cat "$OUT"; fail "the screen of the household does not know the free space"; }
 box alerts watch; [ "$(messages)" = 1 ] || fail "told at once, before it lasts"
 box alerts watch; box alerts watch
 [ "$(messages)" = 2 ] || fail "a problem that lasts: $(messages) messages instead of 2"
@@ -441,6 +451,22 @@ grep -q 'disabled or was changed' "$OUT.err" || fail "a disabled workflow is not
 printf 'from documents.models import Workflow\nfrom django.contrib.auth.models import User\nWorkflow.objects.filter(name__contains="added from a phone").delete()\nUser.objects.filter(username="depot").delete()\n' | paperless_py >/dev/null 2>&1
 [ -n "$(deposit_code)" ] || fail "not repaired after a restoration without the account: $(cat "$OUT.err")"
 [ "$DEP" != "$(cat "$BOX/secrets/paperless_deposit")" ] || fail "the token of the deleted account was kept"
+
+# Moving in from that phone: refused until asked for, then calendars arrive, once, by an account that cannot touch the rest.
+moving() { curl -s "${CA[@]}" -b "$JAR" -H "Origin: https://$IP:8444" "$@"; }
+printf 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nX-WR-CALNAME:E2E\r\nBEGIN:VEVENT\r\nUID:e2e-moving\r\nDTSTART:20260105T100000Z\r\nSUMMARY:Moving\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' > "$OUT.ics"
+bring() { moving -H 'Content-Type: application/octet-stream' -H 'X-File-Name: e2e.ics' --data-binary "@$OUT.ics" "$HOME_URL/moving?subject=calendars"; }
+bring | grep -q 'not on this phone' || fail "moving in is open before anyone asked"
+box import on > "$OUT" 2>&1 || fail "box import on: $(cat "$OUT")"
+r=$(bring); ID=$(sed -n 's/.*"id":"\([^"]*\)".*/\1/p' <<< "$r"); [ -n "$ID" ] || fail "moving in: $r"
+moved() { for _ in $(seq 30); do r=$(moving "$HOME_URL/moving"); case "$r" in *"\"state\":\"$1\""*) break ;; esac; sleep 1; done; }
+moved "done"
+case "$r" in *'"state":"done"'*'"missing":0'*) ;; *) fail "moving in, the end: $r" ;; esac
+bring | grep -q '"fresh":0' || fail "moving in: the same file would arrive twice"
+moving -H 'Content-Type: application/json' -d "{\"id\":\"$ID\"}" "$HOME_URL/moving/undo" > /dev/null; moved undone
+case "$r" in *'"removed":1,"kept":0'*) ;; *) fail "moving in, undone: $r" ;; esac
+box import off > "$OUT" 2>&1 || fail "box import off: $(cat "$OUT")"
+bring | grep -q 'not on this phone' || fail "moving in is still open after « off »"
 box devices </dev/null | awk '{print $1}' | while read -r d; do box devices remove "$d" </dev/null >/dev/null || true; done
 rm -f "$JAR" "$OUT.home" "$OUT.pdf" "$OUT.err"
 ok "papers added from a phone: seen by Hearthold, unreadable with the token that adds them, one workflow, a disabled one noticed"
@@ -455,7 +481,7 @@ case "$st" in *--skip-backup*) ;; *) fail "an ordinary account cannot read the h
 ok "box status"
 # Installed with --lang fr, and not told to speak English this time.
 said=$(env -u BOX_MESSAGES box apps); echo "$said" | grep -Eq '^adguard +pas installé$' || fail "a box installed in French does not speak French: $said"
-said=$(env -u BOX_MESSAGES box check || true); [ "$said" = "Tout va bien." ] || fail "box check in French: $said"
+said=$(env -u BOX_MESSAGES box check || true); [ "$said" = "Tout marche, mais rien n’est encore sauvegardé : sudo box backup setup" ] || fail "box check in French: $said"   # no backup is set up in this test
 ok "messages in the language of the box"
 
 # The router gave the machine another address: box status says so, and the command it shows repairs the box.

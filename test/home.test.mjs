@@ -129,6 +129,20 @@ test('home: the budget only when asked for, hidden categories never named', asyn
   assert.throws(() => parseHome({ budget: 'yes' }), /home.budget/);
 });
 
+test('home: the state of the box, for the phones of the whole household only', async () => {
+  const file = path.join(dir, 'health.json'), at = Math.floor(Date.now() / 1000);
+  fs.writeFileSync(file, JSON.stringify({ checked: at, problems: ['app-wallos'], backup: { set: true, waiting: false, last: at }, update: { auto: true, last: at }, disk: { total_mb: 2048, free_mb: 1024 } }));
+  const get = async (member, health_file) => {
+    const s = createHttpServer({ server: app.server, token: TOKEN, sources: app.sources, cfg: { http: {} }, home: createHome({ home: { ...parseHome({}), state_dir: dir, health_file }, principals: [{ id: null, sources: {} }, { id: 'camille', sources: {} }], policy: new Policy({}), audit: app.audit }) });
+    await new Promise((r) => s.listen(0, '127.0.0.1', r));
+    try { return await (await fetch(`http://127.0.0.1:${s.address().port}/home/data`, { headers: { Cookie: await connect(member) } })).json(); } finally { s.close(); }
+  };
+  assert.deepEqual((await get(null, file)).box.apps, { state: 'down', down: ['subscriptions'] });
+  assert.ok(!('box' in await get('camille', file)), 'never the phone of one member');
+  assert.ok(!('box' in await get(null, null)), 'Hearthold without a box says nothing of it');
+  assert.equal((await get(null, path.join(dir, 'none.json'))).box, null, 'not checked yet');
+});
+
 test('home: off by default, settings checked', () => {
   const file = path.join(dir, 'real.json');
   fs.writeFileSync(file, JSON.stringify({ wallos: { db: 'wallos.db' } }));
