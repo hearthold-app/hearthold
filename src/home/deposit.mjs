@@ -1,9 +1,10 @@
-// Add papers: photos of the pages made into one PDF on the phone, or files already there. Shown to the phones allowed to.
+// Add papers: photos of the pages, made clean and put into one PDF on the phone, or files already there. Shown to the phones allowed to.
+import { convex, findSheet, straighten, whiten } from './scan.mjs';
 const T = document.documentElement.lang === 'fr' ? {
-  title: 'Ajouter un papier', scan: 'Photographier un papier', pick: 'Choisir un fichier', frame: 'Cadrez la page', focus: 'Mise au point…', page: (n) => `${n} page${n > 1 ? 's' : ''}`, undo: 'Retirer', cancel: 'Annuler', shared: 'Envoyer ces fichiers à Paperless ?', send: 'Envoyer', shoot: 'Prendre la page',
+  title: 'Ajouter un papier', scan: 'Photographier un papier', pick: 'Choisir un fichier', frame: 'Cadrez la page', focus: 'Mise au point…', page: (n) => `${n} page${n > 1 ? 's' : ''}`, undo: 'Retirer', cancel: 'Annuler', shared: 'Envoyer ces fichiers à Paperless ?', send: 'Envoyer', shoot: 'Prendre la page', clean: 'Mise au propre…', keep: 'Garder', again: 'Reprendre', edges: 'Ajuster les bords', next: 'Valider', drag: 'Placez les quatre coins sur ceux de la feuille.', lost: 'Feuille non trouvée : placez les quatre coins.', looks: { colour: 'Couleur', grey: 'Noir et blanc', photo: 'Photo' }, look: 'Aspect de la page',
   sending: 'envoi', pending: 'en cours', added: 'reçu, à classer', received: 'reçu', duplicate: 'déjà envoyé', failed: 'refusé', later: 'à vérifier', big: 'trop gros (30 Mo au plus)', type: 'type refusé', off: 'échec', many: 'trop d\'envois, attendez', denied: 'L\'appareil photo est refusé ou absent : autorisez-le pour cette page, ou choisissez un fichier.', scanned: 'Papier', kb: 'Ko', mb: 'Mo', member: 'Un papier envoyé n\'apparaît pas tout de suite ici : une personne du foyer doit d\'abord le classer. Inutile de le renvoyer.',
 } : {
-  title: 'Add a paper', scan: 'Photograph a paper', pick: 'Choose a file', frame: 'Frame the page', focus: 'Focusing…', page: (n) => `${n} page${n > 1 ? 's' : ''}`, undo: 'Remove', cancel: 'Cancel', shared: 'Send these files to Paperless?', send: 'Send', shoot: 'Take the page',
+  title: 'Add a paper', scan: 'Photograph a paper', pick: 'Choose a file', frame: 'Frame the page', focus: 'Focusing…', page: (n) => `${n} page${n > 1 ? 's' : ''}`, undo: 'Remove', cancel: 'Cancel', shared: 'Send these files to Paperless?', send: 'Send', shoot: 'Take the page', clean: 'Cleaning…', keep: 'Keep', again: 'Take again', edges: 'Adjust the edges', next: 'Confirm', drag: 'Put the four corners on those of the sheet.', lost: 'Sheet not found: place the four corners.', looks: { colour: 'Colour', grey: 'Black and white', photo: 'Photo' }, look: 'Look of the page',
   sending: 'sending', pending: 'in progress', added: 'received, to be filed', received: 'received', duplicate: 'already sent', failed: 'refused', later: 'to check', big: 'too large (30 MB at most)', type: 'type refused', off: 'failed', many: 'too many files, wait', denied: 'The camera is refused or missing: allow it for this page, or choose a file.', scanned: 'Paper', kb: 'KB', mb: 'MB', member: 'A paper you send does not show here at once: someone of the household files it first. No need to send it again.',
 };
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -56,9 +57,9 @@ async function shared(found) {
 /** This phone may not add papers: what was shared to it does not stay. */
 export function dropShared() { globalThis.caches?.delete('hearthold-shared').catch(() => {}); return []; }
 
-/** A minimal PDF, one JPEG per page, A4 wide. */
+/** A minimal PDF, one JPEG per page, as wide as an A4 sheet, upright or on its side. */
 export function toPdf(pages) {
-  const enc = new TextEncoder(), parts = [], at = [], W = 595.28, total = 3 + pages.length * 3;
+  const enc = new TextEncoder(), parts = [], at = [], total = 3 + pages.length * 3;
   let len = 0;
   const push = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
   const obj = (n, ...body) => { at[n] = len; push(`${n} 0 obj\n`); body.forEach(push); push('\nendobj\n'); };
@@ -66,7 +67,7 @@ export function toPdf(pages) {
   obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
   obj(2, `<< /Type /Pages /Kids [${pages.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}] /Count ${pages.length} >>`);
   pages.forEach(({ jpeg, w, h }, i) => {
-    const n = 3 + i * 3, H = +(W * h / w).toFixed(2), draw = `q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+    const n = 3 + i * 3, W = w > h ? 841.89 : 595.28, H = +(W * h / w).toFixed(2), draw = `q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
     obj(n, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${n + 1} 0 R >> >> /Contents ${n + 2} 0 R >>`);
     obj(n + 1, `<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`, jpeg, '\nendstream');
     obj(n + 2, `<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`);
@@ -74,6 +75,46 @@ export function toPdf(pages) {
   const xref = len;
   push(`xref\n0 ${total}\n0000000000 65535 f \n${at.slice(1).map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
   return new Blob(parts, { type: 'application/pdf' });
+}
+
+/** The picture with its four corners, to be moved with a finger: the nearest one follows it, without being hidden under it. → the corners */
+const chooseEdges = (body, photo, corners, text) => new Promise((done) => {
+  const q = corners.map((c) => [...c]), k = Math.min(1, 1400 / Math.max(photo.width, photo.height)), c = el('canvas', { width: Math.round(photo.width * k), height: Math.round(photo.height * k) }), g = c.getContext('2d');
+  const small = el('canvas', { width: c.width, height: c.height }); small.getContext('2d').drawImage(photo, 0, 0, c.width, c.height);
+  const next = button(T.next, () => done(q));
+  const draw = () => {
+    g.drawImage(small, 0, 0); g.lineWidth = c.width / 160; g.strokeStyle = '#ffb787'; g.fillStyle = 'rgba(255,183,135,.35)';
+    g.beginPath(); q.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * k, y * k)); g.closePath(); g.stroke();
+    for (const [x, y] of q) { g.beginPath(); g.arc(x * k, y * k, c.width / 28, 0, 7); g.fill(); g.stroke(); }
+    next.disabled = !convex(q);
+  };
+  let held = null;
+  const at = (e) => { const b = c.getBoundingClientRect(); return [(e.clientX - b.left) * photo.width / b.width, (e.clientY - b.top) * photo.height / b.height]; };
+  c.addEventListener('pointerdown', (e) => { const p = at(e), far = ([x, y]) => Math.hypot(x - p[0], y - p[1]); held = { i: q.map(far).reduce((m, d, i, l) => (d < l[m] ? i : m), 0), p }; c.setPointerCapture(e.pointerId); });
+  c.addEventListener('pointermove', (e) => { if (!held) return; const p = at(e), t = q[held.i]; [t[0], t[1]] = [Math.max(0, Math.min(photo.width - 1, t[0] + p[0] - held.p[0])), Math.max(0, Math.min(photo.height - 1, t[1] + p[1] - held.p[1]))]; held.p = p; draw(); });
+  for (const n of ['pointerup', 'pointercancel']) c.addEventListener(n, () => { held = null; });
+  draw(); body.replaceChildren(el('p', { textContent: text }), el('div', { className: 'edges' }, c), el('div', { className: 'bar' }, button(T.again, () => done(null), 'quiet'), next));
+});
+/** From the photo to the page: the sheet is found, made straight and white; the person sees it, changes it or keeps it. → a canvas, or null to take it again */
+async function clean(body, photo) {
+  const busy = async () => { body.replaceChildren(el('p', { textContent: T.clean })); await wait(50); }; // the phone shows it before it works
+  await busy();
+  const pixels = photo.getContext('2d').getImageData(0, 0, photo.width, photo.height), all = [[0, 0], [photo.width - 1, 0], [photo.width - 1, photo.height - 1], [0, photo.height - 1]];
+  let corners = findSheet(pixels), look = 'colour';
+  if (!corners && !(corners = await chooseEdges(body, photo, all, T.lost))) return null;
+  for (;;) {
+    await busy();
+    const flat = straighten(pixels, corners), c = el('canvas', { width: flat.width, height: flat.height });
+    const show = () => { const page = new ImageData(new Uint8ClampedArray(flat.data), flat.width, flat.height); if (look !== 'photo') whiten(page, { grey: look === 'grey' }); c.getContext('2d').putImageData(page, 0, 0); };
+    show();
+    const choice = await new Promise((done) => {
+      const looks = Object.entries(T.looks).map(([name, label]) => { const b = button(label, () => { look = name; for (const x of looks) x.setAttribute('aria-pressed', x === b); show(); }); b.setAttribute('aria-pressed', name === look); return b; }), group = el('div', { className: 'looks' }, ...looks);
+      group.setAttribute('role', 'group'); group.setAttribute('aria-label', T.look);
+      body.replaceChildren(el('div', { className: 'edges' }, c), group, el('div', { className: 'bar' }, button(T.again, () => done('again'), 'quiet'), button(T.edges, () => done('edges'), 'quiet'), button(T.keep, () => done('keep'))));
+    });
+    if (choice === 'keep') return c; if (choice === 'again') return null;
+    corners = await chooseEdges(body, photo, corners, T.drag); if (!corners) return null;
+  }
 }
 
 async function camera() {
@@ -87,13 +128,16 @@ async function camera() {
   const undo = button(T.undo, () => { pages.pop(); strip.lastElementChild?.remove(); refresh(); }, 'quiet');
   const shoot = button('', async () => {
     const c = el('canvas', { width: video.videoWidth, height: video.videoHeight });
-    c.getContext('2d').drawImage(video, 0, 0);
-    shoot.disabled = true;
-    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.88));
-    pages.push({ jpeg: new Uint8Array(await blob.arrayBuffer()), w: c.width, h: c.height });
-    const small = el('canvas', { width: 60, height: Math.round(60 * c.height / c.width) });
-    small.getContext('2d').drawImage(c, 0, 0, small.width, small.height);
-    strip.append(small); shoot.disabled = false; refresh(); navigator.vibrate?.(30);
+    c.getContext('2d', { willReadFrequently: true }).drawImage(video, 0, 0);
+    shoot.disabled = true; navigator.vibrate?.(30);
+    const body = el('div', { className: 'clean' }); view.append(body);
+    try {
+      const page = await clean(body, c); if (!page) return;
+      const blob = await new Promise((r) => page.toBlob(r, 'image/jpeg', 0.82));
+      pages.push({ jpeg: new Uint8Array(await blob.arrayBuffer()), w: page.width, h: page.height });
+      const small = el('canvas', { width: 60, height: Math.round(60 * page.height / page.width) });
+      small.getContext('2d').drawImage(page, 0, 0, small.width, small.height); strip.append(small);
+    } finally { body.remove(); shoot.disabled = false; refresh(); }
   }, 'shoot');
   shoot.setAttribute('aria-label', T.shoot);
   const go = button(T.send, () => {

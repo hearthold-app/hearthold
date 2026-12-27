@@ -1,0 +1,57 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { convex, findSheet, straighten, whiten } from '../src/home/scan.mjs';
+
+const inside = (q, x, y) => q.every(([a, b], i) => { const [c, d] = q[(i + 1) % 4]; return (c - a) * (y - b) - (d - b) * (x - a) >= 0; });
+/** A sheet on a table: a shadow across it, lines of writing, some noise that is the same each time. */
+function photo(q, { w = 900, h = 1200, table = 60, paper = 215, shadow = 0.45, ink = true } = {}) {
+  const data = new Uint8ClampedArray(w * h * 4); let r = 7;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    r = (r * 16807) % 2147483647; const noise = (r % 9) - 4, on = q && inside(q, x, y);
+    let v = on ? paper * (1 - shadow * x / w) : table;
+    if (on && ink && y % 40 < 6 && x % 11 < 6 && inside(q.map(([a, b]) => [a + (w / 2 - a) * 0.15, b + (h / 2 - b) * 0.15]), x, y)) v *= 0.25;
+    data.set([v + noise, v + noise, v * 0.93 + noise, 255], (y * w + x) * 4);
+  }
+  return { data, width: w, height: h };
+}
+const SHEET = [[170, 130], [760, 190], [800, 1060], [110, 1010]];
+
+test('scan: the corners of a sheet, straight or askew, under a shadow', () => {
+  for (const q of [SHEET, [[150, 150], [750, 150], [750, 1000], [150, 1000]], [[260, 100], [820, 260], [640, 1100], [90, 930]]]) {
+    const found = findSheet(photo(q)); assert.ok(found, 'found');
+    found.forEach(([x, y], i) => assert.ok(Math.hypot(x - q[i][0], y - q[i][1]) < 18, `corner ${i}: ${[x, y]} for ${q[i]}`));
+  }
+});
+
+test('scan: no sheet is made up when none stands out', () => {
+  assert.equal(findSheet(photo(null)), null, 'a table alone'); assert.equal(findSheet(photo(SHEET, { table: 205, shadow: 0 })), null, 'a white table');
+  assert.equal(findSheet(photo([[400, 500], [500, 500], [500, 600], [400, 600]])), null, 'a card far away');
+  for (const [w, h] of [[1, 1], [2, 3]]) assert.equal(findSheet({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h }), null);
+});
+
+test('scan: the page is A4, white where the paper is, dark where the ink is', () => {
+  const page = straighten(photo(SHEET), SHEET); assert.ok(Math.abs(page.height / page.width - 297 / 210) < 0.01);
+  whiten(page); const v = []; for (let i = 0; i < page.data.length; i += 4 * 97) v.push(page.data[i + 1]);
+  v.sort((a, b) => a - b); assert.ok(v[Math.floor(v.length * 0.5)] >= 250, `paper ${v[Math.floor(v.length * 0.5)]}`); assert.ok(v[Math.floor(v.length * 0.02)] <= 90, `ink ${v[Math.floor(v.length * 0.02)]}`);
+  for (const x of [0.1, 0.5, 0.9]) { let n = 0, white = 0; for (let y = 0; y < page.height; y += 3) { n++; white += page.data[(y * page.width + Math.floor(page.width * x)) * 4] > 240; } assert.ok(white / n > 0.75, `column ${x}: ${white / n}`); }
+});
+
+test('scan: what is in the page keeps its place, a photo printed on it stays dark', () => {
+  const w = 600, h = 848, data = new Uint8ClampedArray(w * h * 4).fill(210);
+  for (let y = 300; y < 500; y++) for (let x = 200; x < 400; x++) data.set([50, 60, 70, 255], (y * w + x) * 4);
+  const page = whiten(straighten({ data, width: w, height: h }, [[0, 0], [w, 0], [w, h], [0, h]])), at = (x, y) => page.data[(Math.round(y * page.height) * page.width + Math.round(x * page.width)) * 4];
+  assert.ok(at(0.5, 0.47) < 110, `photo ${at(0.5, 0.47)}`); assert.ok(at(0.1, 0.1) > 245 && at(0.9, 0.9) > 245);
+  for (let y = 300; y < 500; y++) for (let x = 200; x < 400; x++) data.set([90, 160, 70, 255], (y * w + x) * 4); // a green one keeps its green
+  const green = whiten({ data: data.slice(), width: w, height: h }).data.slice((400 * w + 300) * 4, (400 * w + 300) * 4 + 3); assert.ok(green[1] < 225 && green[1] - green[0] > 40 && green[0] > 50, `green ${green}`);
+  const g = whiten({ data: new Uint8ClampedArray([200, 100, 50, 255, 200, 200, 200, 255, 200, 200, 200, 255, 200, 200, 200, 255]), width: 2, height: 2 }, { grey: true }).data; assert.ok(g[0] === g[1] && g[1] === g[2]);
+});
+
+test('scan: a photo of twelve million pixels takes seconds, not minutes', () => {
+  const big = photo(SHEET.map(([x, y]) => [x * 3.33, y * 3.33]), { w: 3000, h: 4000 }), t = performance.now(), q = findSheet(big), page = whiten(straighten(big, q));
+  assert.ok(Math.max(page.width, page.height) <= 2339); assert.ok(performance.now() - t < 8000, `${Math.round(performance.now() - t)} ms`); console.log(`scan: ${Math.round(performance.now() - t)} ms`);
+});
+
+test('scan: corners crossed or folded cannot be kept', () => {
+  assert.ok(convex(SHEET)); const [a, b, c, d] = SHEET;
+  for (const q of [[b, a, c, d], [a, c, b, d], [a, b, [300, 300], d], [a, a, c, d]]) assert.ok(!convex(q));
+});

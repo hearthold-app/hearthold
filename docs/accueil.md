@@ -26,6 +26,7 @@ Une page pour le téléphone, à l'adresse `/home/` de Hearthold : les rendez-vo
 3. Reliez le téléphone avec `--deposit` : `hearthold home pair --household --deposit --config …`. Un téléphone déjà relié ne gagne pas ce droit : reliez-le de nouveau.
 
 - **L'IA reste en lecture seule** : aucun outil MCP ne reçoit ce jeton, ni ne peut ajouter un papier.
+- **Un scan propre** : la feuille photographiée est trouvée, redressée, mise au format A4 et blanchie, ombres comprises. Vous voyez la page avant de la garder, en couleur, en noir et blanc ou en photo, et vous pouvez déplacer les quatre coins au doigt. Tout se fait sur le téléphone. Une feuille blanche sur une table claire n'est pas trouvée : placez alors les coins, ou posez-la sur un fond foncé.
 - PDF, JPEG, PNG, WebP et TIFF, 30 Mo au plus, 60 envois par heure et par téléphone. Le type est vérifié sur le contenu.
 - Hearthold ne garde pas le fichier sur son disque. Le journal d'audit note le téléphone, le type et la taille, pas le nom.
 - Rien ne part d'un « Partager » sans un appui sur « Envoyer » : un site malveillant pourrait imiter ce menu.

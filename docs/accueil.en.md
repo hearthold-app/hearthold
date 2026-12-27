@@ -41,6 +41,7 @@ The code works **once, for 5 minutes**; five wrong tries cancel it. To keep Hear
 3. Pair the phone with `--deposit`: `hearthold home pair --household --deposit --config …`. A phone already paired does not gain this right: pair it again.
 
 - **The AI stays read-only**: no MCP tool receives this token or can add a paper.
+- **A clean scan**: the sheet you photograph is found, made straight, set to A4 and whitened, shadows included. You see the page before you keep it, in colour, in black and white or as a photo, and you can move the four corners with a finger. All of it happens on the phone. A white sheet on a light table is not found: place the corners then, or lay it on something dark.
 - PDF, JPEG, PNG, WebP and TIFF, 30 MB at most, 60 per hour and per phone. Hearthold keeps no copy on its disk.
 - Nothing leaves from "Share" until you press "Send".
 - In Paperless, a paper added through the API belongs to the account that sends it, so the reading account does not see it. Create a Paperless workflow (trigger: consumption started) that removes this owner. **A paper without an owner is visible to every Paperless account that may view documents**, until you give it one.
