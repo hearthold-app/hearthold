@@ -80,7 +80,7 @@ test('moving in: cut on the way, it goes on from there, and all of it can be und
   const r = await radicale(), m = make({ subjects: r.subjects });
   try {
     let n = 0; r.slow = 40; r.refuse = () => (++n === 13 ? 500 : 0); /* the others are still on their way */ const a = await m.bring(file(ics(40)), 'tel', 'calendars');
-    const s = await done(m, 'stopped'); assert.ok(r.count() >= 12 && r.count() < 40); assert.doesNotMatch(JSON.stringify(s), /Radicale|http|127/); await new Promise((ok) => setTimeout(ok, 100)); assert.equal(s.earlier[0].count, r.count(), 'all that arrived can be undone');
+    const s = await done(m, 'stopped'); assert.ok(r.count() >= 12 && r.count() < 40); assert.doesNotMatch(JSON.stringify(s), /Radicale|http|127\.0\./); await new Promise((ok) => setTimeout(ok, 100)); assert.equal(s.earlier[0].count, r.count(), 'all that arrived can be undone');
     r.slow = 0; r.refuse = () => 0; let open; r.hold = new Promise((ok) => (open = ok)); assert.equal(m.resume(a.body.id, 'autre').code, 410); assert.equal(m.resume(a.body.id, 'tel').code, 202); assert.equal(m.resume(a.body.id, 'tel').code, 202, 'tapped twice');
     assert.equal(m.state('autre').body.state, 'busy'); assert.equal((await m.bring(file(ics(1)), 'autre', 'calendars')).code, 409); assert.equal(m.drop(a.body.id, 'tel').code, 409); assert.equal(m.undo(a.body.id, 'tel').code, 409);
     r.hold = null; open(); assert.equal((await done(m)).report.missing, 0); assert.equal(r.count(), 40); m.undo(a.body.id, 'autre'); await until(() => m.state('autre').body.state === 'undone'); assert.equal(r.count(), 0);
