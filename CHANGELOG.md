@@ -4,6 +4,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ## [Unreleased]
 
+## [0.15.1-alpha.1] - en préparation
+
 ### Corrigé
 
 - **Scan d'une feuille froissée** : ses bords courbes sont suivis et redressés. Avant, un bout de table restait sur les côtés et les lignes penchaient. Un premier vrai scan, avec un Galaxy S23, l'a montré. Un bandeau ou un cadre imprimé jusqu'au bord n'est pas coupé, et les coins posés à la main sur une partie de la page sont respectés.
