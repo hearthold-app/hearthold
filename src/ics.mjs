@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { addDays } from './dates.mjs';
 import { NAME, VERSION } from './meta.mjs';
 
-const esc = (t) => String(t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+export const esc = (t) => String(t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 
 /** Fold lines at 75 octets without splitting a UTF-8 character. */
 export function fold(line) {
