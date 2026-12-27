@@ -50,7 +50,7 @@ La clé éventuelle va dans `HEARTHOLD_LLM_KEY`. Le modèle doit savoir appeler 
 - **Ce qui part vers le modèle** : la question, et ce que les outils ont trouvé, après les [règles de confidentialité](confidentialite.md) et le cloisonnement par membre. Les papiers confidentiels ne partent pas ; IBAN et numéros longs sont masqués, même tapés dans la question.
 - **`at_home: true`** affiche « rien ne sort de la maison ». Ne le mettez que si le modèle tourne vraiment chez vous : une passerelle locale peut tout transmettre à un service extérieur, et Hearthold ne peut pas le savoir.
 - **Service extérieur** : lisez ses conditions (entraînement sur vos données, conservation, pays) avant de le choisir.
-- **Lecture seule** : l'assistant n'a aucun outil qui écrit, même si les rappels sont permis à une autre IA. Le budget ne lui est ouvert qu'avec `"budget": true`, sur les téléphones du foyer. Avec `"budget": "screen"`, la page s'affiche et l'assistant n'en sait rien : c'est le réglage de la box, et seul un téléphone relié après l'avoir reçu montre le budget (les autres sont à relier à nouveau).
+- **Lecture seule** : l'assistant n'a aucun outil qui écrit, même si les rappels sont permis à une autre IA. Le budget ne lui est ouvert qu'avec `"budget": true`, sur les téléphones du foyer. Avec `"budget": "screen"`, la page s'affiche et l'assistant n'en sait rien : c'est le réglage de la box. Dans les deux cas, seul un téléphone relié après ce réglage montre le budget (les autres sont à relier à nouveau). Ce réglage ne concerne que l'application : une IA branchée par MCP suit les règles de confidentialité des finances.
 - **Pas de facture surprise** : la limite du jour vaut pour tout le foyer et tient après un redémarrage. En plus, 30 questions par heure et par téléphone.
 - Sous chaque réponse : les papiers montrés à l'IA. La conversation n'est gardée ni sur le téléphone ni sur la box ; le journal d'audit note les outils appelés, avec leurs mots de recherche.
 - Une IA peut se tromper : ouvrez le papier avant de payer ou de signer.
@@ -126,7 +126,7 @@ Le code affiché sert **une seule fois, pendant 5 minutes** ; cinq essais ratés
 ## Ce qui est protégé
 
 - Mêmes règles de confidentialité que pour l'IA (docs/confidentialite.md), même cloisonnement par membre (docs/membres.md). Un membre retiré de la configuration perd ses téléphones au redémarrage de Hearthold.
-- Chaque téléphone a sa propre clé, qui n'ouvre que cette page : ni l'accès de l'IA, ni l'agenda ICS. Hearthold n'en garde qu'une empreinte. Un téléphone inutilisé pendant 180 jours est oublié.
+- Chaque téléphone a sa propre clé, qui n'ouvre que cette page : ni l'accès de l'IA, ni l'agenda ICS. Hearthold n'en garde qu'une empreinte. Un téléphone qui n'a pas ouvert la page pendant 180 jours est oublié, même s'il reçoit encore des notifications.
 - Les données ne sont pas enregistrées sur le téléphone, sauf les notifications affichées, tant que vous ne les effacez pas. Sans connexion à la box, la page le dit et n'affiche rien d'ancien.
 - **Après avoir restauré une sauvegarde**, un téléphone retiré depuis pourrait revenir : videz `state_dir`, puis reliez de nouveau les téléphones.
 

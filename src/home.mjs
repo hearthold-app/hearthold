@@ -83,16 +83,17 @@ export class Devices {
     return { id, cookie: `${id}.${key}` };
   }
 
-  /** The device of a cookie, or null. Its last use is the date of its file. */
-  find(cookie) {
+  /** The device of a cookie, or null. Its last use is the date of its file. `used`: false for what a phone asks by itself, with nobody
+   *  holding it: it would hide for ever that a lost phone is not used any more. */
+  find(cookie, used = true) {
     const m = /^([0-9a-f]{8})\.([\w-]{43})$/.exec(cookie || '');
     if (!m) return null;
     const file = path.join(this.dir, `${m[1]}.json`), d = Devices.read(file);
     if (!d || !same(sha(m[2]), d.hash)) return null;
     try {
-      const used = fs.statSync(file).mtimeMs;
-      if (Date.now() - used > KEEP_DAYS * DAY) { this.remove(m[1]); return null; }
-      if (Date.now() - used > 3600e3) fs.utimesSync(file, new Date(), new Date()); // never creates the file again
+      const last = fs.statSync(file).mtimeMs;
+      if (Date.now() - last > KEEP_DAYS * DAY) { this.remove(m[1]); return null; }
+      if (used && Date.now() - last > 3600e3) fs.utimesSync(file, new Date(), new Date()); // never creates the file again
     } catch { return null; }
     return { id: m[1], member: d.member, name: d.name, deposit: d.deposit === true, photos: d.photos === true, budget: d.budget === true };
   }
@@ -231,14 +232,15 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
     try { return send(200, { ai: whoSaw(audit.file), devices: devices.list().map((d) => ({ id: d.id === device.id ? undefined : d.id, name: d.name, used: d.last_used, since: d.paired, member: d.member || undefined, me: d.id === device.id || undefined })) }); } catch (e) { log(`home: ${e.message}`); return send(502, { error: 'not available' }); }
   }
 
-  /** « screen » is what a box writes by itself: only a phone connected after that, and told so, shows the money. `true` is written by hand, for every phone of the household. */
-  const showsBudget = (who, device) => who.id === null && (home.budget === true || (home.budget === 'screen' && (demo || !!device?.budget)));
+  /** Only a phone of the whole household connected after the budget was turned on, and told so, shows the money. */
+  const showsBudget = (who, device) => who.id === null && !!home.budget && (demo || !!device?.budget);
   /** The budget page: the same totals as the AI, for the phones of the whole household, and only when the screen shows the budget. */
-  async function budget(send, who, device) {
+  async function budget(send, who, device, still = () => true) {
     if (!showsBudget(who, device) || !who.sources.finances) return send(403, { error: 'no budget on this phone' });
     try {
       const tool = buildTools({ finances: who.sources.finances, policy, audit: audit.forClient('home:household') }).find((t) => t.name === 'spending_by_category');
-      return send(200, budgetPage(await tool.run({ months: 6 })));
+      const page = budgetPage(await tool.run({ months: 6 }));
+      return still() ? send(200, page) : send(401, { error: 'not paired' });
     } catch (e) { log(`home: ${e.message}`); return send(502, { error: 'not available' }); }
   }
 
@@ -253,15 +255,18 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
     const name = devices.list().find((d) => d.id === id)?.name, gone = devices.remove(id); // its number alone would tell nobody, once it is gone
     // Cut, whatever happens next: a full disk must not say « failed » of a lost phone that opens nothing any more.
     try { push?.forget(id); if (gone) audit.record({ tool: 'home_unpair', args: { device: id, name, by: device.id } }); } catch (e) { log(`home: ${id} was cut off, but this could not be written down: ${e.message}`); }
+    // The others are told: a thief holding one phone could otherwise cut all the rest without a word. Nobody waits for it.
+    if (gone) push?.cut(name, device).catch((e) => log(`home: the other phones were not told: ${e.message}`));
     return send(200, { ok: true });
   }
 
-  /** This phone takes notifications, stops, or asks for a test. */
-  async function notifications(req, send, id) {
+  /** This phone takes notifications, stops, or asks for a test. `used`: to be called when somebody asked for it. */
+  async function notifications(req, send, id, used) {
     if (!push) return send(403, { error: 'notifications are off' }, { Connection: 'close' });
     let text = '', b;
     try { for await (const c of req) { text += c; if (text.length > 4096) return send(413, { error: 'too large' }, { Connection: 'close' }); } } catch { return; }
     try { b = JSON.parse(text); } catch { /* refused below */ }
+    if (b?.poll !== true && !Array.isArray(b?.seen)) used(); // these two, the application sends by itself, day and night
     if (b?.off === true) { push.forget(id); return send(200, { ok: true }); }
     if (b?.test === true) { const r = await push.test(id); return r === 'limit' ? send(429, { error: 'limit' }) : r ? send(200, { ok: true }) : send(502, { error: 'not sent' }); }
     if (b?.poll === true) return send(200, { notice: await push.poll(id) });
@@ -308,7 +313,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
       if (demo && name === 'privacy') return privacy(send, principals[0], {});
       if (demo && name === 'budget') return budget(send, principals[0]);
       if (demo) return name === 'data' ? send(200, await data(principals[0], {})) : send(403, { error: 'not in the demo' }, { Connection: 'close' });
-      const d = devices.find(given);
+      const d = devices.find(given, name !== 'push'); // « push » says itself whether somebody asked
       // The member is looked up every time: once out of the configuration, their devices open nothing.
       const who = d && principals.find((p) => p.id === d.member);
       if (d && (!who || name === 'leave')) { devices.remove(d.id); push?.forget(d.id); }
@@ -316,11 +321,11 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
       if (!who) return send(401, { error: 'not paired' }, given ? { 'Set-Cookie': cookie('', 0) } : {});
       if (reading) return paper(name, send, who, url.searchParams, req, res);
       if (name === 'privacy') return privacy(send, who, d);
-      if (name === 'budget') return budget(send, who, d);
+      if (name === 'budget') return budget(send, who, d, () => !!devices.find(given, false));
       if (name === 'unpair') return unpair(req, send, who, d, () => !!devices.find(given));
       if (name === 'ask') return ask(req, send, who, d.id, () => !!devices.find(given));
       if (name === 'explain') return explain(req, send, who, d.id, () => !!devices.find(given));
-      if (name === 'push') return notifications(req, send, d.id);
+      if (name === 'push') return notifications(req, send, d.id, () => devices.find(given));
       if (name === 'moving' || act) {
         if (!moving || who.id !== null) return send(403, { error: 'not on this phone' }, { Connection: 'close' });
         const still = () => !!devices.find(given);
@@ -335,7 +340,9 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
         const r = adding ? await deposit.add(req, d.id, () => !!devices.find(given)) : await deposit.status(url.searchParams.get('task'), d.id, who.id !== null);
         return send(r.code, r.body, r.code >= 400 ? { Connection: 'close' } : {});
       }
-      return send(200, await data(who, d), { 'Set-Cookie': cookie(given, KEEP_DAYS) });
+      const shown = await data(who, d);
+      if (!devices.find(given)) return send(401, { error: 'not paired' }, { 'Set-Cookie': cookie('', 0) }); // cut while the sources were read
+      return send(200, shown, { 'Set-Cookie': cookie(given, KEEP_DAYS) });
     }
     const f = Object.hasOwn(files, name) ? files[name] : null;
     return f ? send(200, req.method === 'HEAD' ? '' : f.body, { 'Content-Type': f.type }) : send(404, { error: 'not found' });

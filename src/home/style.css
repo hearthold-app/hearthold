@@ -225,9 +225,9 @@ section>.again{color:var(--ink);margin-bottom:.6rem}
 body{overflow-wrap:break-word}h1{font-size:min(2.1rem,12.5vw)}.sum{font-size:min(2.5rem,13vw)}
 main{padding-bottom:calc(var(--tabs) + 3rem + env(safe-area-inset-bottom))}
 @media (max-width:55.99rem){
- nav{inset:auto .75rem calc(.6rem + env(safe-area-inset-bottom));max-width:32rem;height:var(--tabs);margin:0 auto;padding:0 .4rem;border:1px solid var(--line);border-radius:calc(var(--tabs)/2);box-shadow:0 .6rem 1.8rem -.7rem rgb(67 35 63/.45)}
+ nav{inset:auto min(.75rem,3vw) calc(.6rem + env(safe-area-inset-bottom));max-width:32rem;height:var(--tabs);margin:0 auto;padding:0 min(.4rem,1.5vw);border:1px solid var(--line);border-radius:calc(var(--tabs)/2);box-shadow:0 .6rem 1.8rem -.7rem rgb(67 35 63/.45)}
  .tab{min-width:0;font-size:min(.75rem,3.1vw);white-space:nowrap}.tab .pill{width:min(3.6rem,100%);height:min(2rem,40px)}.tab .icon{width:min(1.5rem,30px);height:min(1.5rem,30px)}
- .add{width:min(3.4rem,60px);height:min(3.4rem,60px);margin:0 min(.3rem,5px);border-radius:min(1.2rem,21px)}.add .icon{width:min(1.8rem,32px);height:min(1.8rem,32px)}
+ .add{width:min(3.4rem,60px,17.5vw);height:min(3.4rem,60px,17.5vw);margin:0 min(.3rem,5px);border-radius:min(1.2rem,21px)}.add .icon{width:min(1.8rem,32px);height:min(1.8rem,32px)}
  .composer{bottom:calc(var(--tabs) + 1.1rem + env(safe-area-inset-bottom))}
 }
 .where,.panel>.name{overflow-wrap:anywhere}.explain,.moving,.moving section,.start,.under{grid-template-columns:minmax(0,1fr)}.moving{display:grid}
@@ -268,4 +268,6 @@ main:has(.moving>.house.corner)>.house.corner{display:none}
 .panel .tech summary:after{content:"";width:.45rem;height:.45rem;margin:0 .25rem 0 auto;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}.panel .tech[open] summary:after{transform:rotate(-135deg)}
 .chart{display:flex;align-items:flex-end;gap:.4rem;padding:1.1rem .8rem .6rem}.month{flex:1;min-width:0;display:grid;grid-template-rows:7rem auto;gap:.45rem;justify-items:center;align-items:end;padding:0;border:0;background:none;color:var(--soft);font:inherit;font-size:min(.85rem,3.4vw);font-weight:650;cursor:pointer}
 .column{display:block;width:min(1.6rem,70%);border-radius:.35rem .35rem 0 0;background:color-mix(in srgb,var(--main) 38%,var(--card))}.month[aria-pressed=true]{color:var(--ink);font-weight:800}.month[aria-pressed=true] .column{background:var(--main)}.month:hover .column{background:var(--main)}
-.goes li{padding-bottom:.8rem}.goes .row{padding-bottom:.45rem}.size{display:block;height:.4rem;margin:0 1.15rem;border-radius:0 .3rem .3rem 0;background:var(--main)}
+.goes li{padding-bottom:.8rem}.goes .row{padding-bottom:.45rem}.size{display:block;height:.4rem;margin:0 1.1rem;border-radius:0 .3rem .3rem 0;background:var(--main)}
+/* Large letters: the bar starts under the name, whose margins are narrower there. */
+@media (max-width:17rem){.size{margin-inline:.6rem}}

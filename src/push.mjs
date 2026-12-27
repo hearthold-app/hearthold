@@ -47,7 +47,7 @@ export function vapid(endpoint, keys, now = Date.now()) {
   return `vapid t=${head}.${b64(crypto.sign('sha256', Buffer.from(head), { key, dsaEncoding: 'ieee-p1363' }))}, k=${keys.public}`;
 }
 
-const T = { fr: { box: 'La box a besoin de vous', test: 'Les notifications marchent. Vous recevrez ici les échéances à ne pas manquer.' }, en: { box: 'The box needs you', test: 'Notifications work. The deadlines not to miss will come here.' } };
+const T = { fr: { cut: 'Un appareil n\'a plus accès', cutBody: (name, by) => `${name === 'other' ? 'Un appareil' : name} n'a plus accès à la maison. Coupé depuis un autre appareil (${by === 'other' ? 'inconnu' : by}). Si ce n'est pas voulu, regardez dans Vigie.`, box: 'La box a besoin de vous', test: 'Les notifications marchent. Vous recevrez ici les échéances à ne pas manquer.' }, en: { cut: 'A device lost its access', cutBody: (name, by) => `${name === 'other' ? 'A device' : name} no longer has access to the house. Cut off from another device (${by === 'other' ? 'unknown' : by}). If nobody meant it, look in Watch.`, box: 'The box needs you', test: 'Notifications work. The deadlines not to miss will come here.' } };
 
 /** `devices`: the paired phones; one that is removed receives nothing more. `principals`: what each may see, as on the screen.
  *  Null, with a message in the log, when the key of the box cannot be read: a new one would silently cut every phone off. */
@@ -106,6 +106,24 @@ export function createPush({ stateDir, devices, principals, policy, at, timezone
     return l.join('\n');
   };
 
+  /** `what`: from a language, { title, body }; without a title, it is the box that needs somebody. `except`: the phone that knows already. */
+  async function tell(what, except = null) {
+    const clean = (text) => String(text).replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, 800), r = { sent: 0, waiting: 0 };
+    if (!fs.existsSync(dir)) return r;
+    const one = async (id) => {
+      const c = id !== except && current(id);
+      if (!c || c.who.id !== null) return;
+      const m = what(c.s.lang), body = clean(m.body), before = c.s.alert;
+      if (!body) return;
+      if (!c.s.sub) { // two of different kinds under one title: the one of the box
+        const title = !before || before.title === m.title ? m.title : null;
+        write(file(id), { ...c.s, alert: { ...(title ? { title } : {}), body: pile(before?.body, body), key: `box:${crypto.randomBytes(6).toString('hex')}` } }); r.waiting++;
+      } else if (await send(id, c.s.sub, { title: m.title || T[c.s.lang].box, body, tag: m.title ? 'cut' : 'box' })) r.sent++;
+    };
+    await Promise.all(fs.readdirSync(dir).flatMap((f) => /^([0-9a-f]{8})\.json$/.exec(f)?.[1] ?? []).map((id) => one(id).catch((e) => log(`push: ${id}: ${e.message}`))));
+    return r;
+  }
+
   return {
     key: keys.public,
     at,
@@ -124,22 +142,14 @@ export function createPush({ stateDir, devices, principals, policy, at, timezone
 
     /** A problem of the box itself (« box alerts »): to the phones of the whole household, never to those of a member.
      *  Gives { sent, waiting }: `waiting` are the phones with the application, which fetch it by themselves. */
-    async alert(text) {
-      const body = String(text).replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, 800), r = { sent: 0, waiting: 0 };
-      if (!body || !fs.existsSync(dir)) return r;
-      const one = async (id) => {
-        const c = current(id);
-        if (!c || c.who.id !== null) return;
-        if (!c.s.sub) { write(file(id), { ...c.s, alert: { body: pile(c.s.alert?.body, body), key: `box:${crypto.randomBytes(6).toString('hex')}` } }); r.waiting++; } else if (await send(id, c.s.sub, { title: T[c.s.lang].box, body, tag: 'box' })) r.sent++;
-      };
-      await Promise.all(fs.readdirSync(dir).flatMap((f) => /^([0-9a-f]{8})\.json$/.exec(f)?.[1] ?? []).map((id) => one(id).catch((e) => log(`push: ${id}: ${e.message}`))));
-      return r;
-    },
+    alert: (text) => tell(() => ({ title: null, body: text })),
+    /** A device was cut off from `by`: the other phones of the whole household are told. */
+    cut: (name, by) => tell((lang) => ({ title: T[lang].cut, body: T[lang].cutBody(name, by.name) }), by.id),
 
     /** The Hearthold application cannot receive a push: it asks from time to time, shows the notice itself, then says so (`seen`). */
     async poll(id, now = new Date()) {
       const { day, time } = localTime(now, timezone), c = current(id);
-      if (c?.s.alert) return { title: T[c.s.lang].box, body: c.s.alert.body, keys: [c.s.alert.key] };
+      if (c?.s.alert) return { title: c.s.alert.title || T[c.s.lang].box, body: c.s.alert.body, keys: [c.s.alert.key] };
       const n = c && time >= at && c.s.day !== day ? await notice(c, day) : null;
       return n && current(id) ? { title: n.title, body: n.body, keys: n.some.map((x) => x.key) } : null;
     },

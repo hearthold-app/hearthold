@@ -25,6 +25,10 @@ const part = (o) => ({ kind: 'calendar', name: 'Famille', arrived: 214, total: 2
 const moved = (x) => ({ data: all, moving: { id: 'a', earlier: [], ...x } });
 const ago = (n) => later(-n);
 const watch = { data: ill, privacy: { ai: { since: null, times: 12, papers: 9, kept: 2, photos: 0 }, devices: [{ name: 'Android', used: later(0), since: ago(90), me: true }, { id: '0a1b2c3d', name: 'iPad', used: ago(74), since: ago(200) }, { id: '1a2b3c4d', name: 'iPhone', used: ago(1), since: ago(1), member: 'Camille' }] } };
+/** Six months of a budget, the current one first. `now`: what is changed in it. */
+const spent = (name, cost, budgeted) => ({ name, spent: cost, budgeted, left: budgeted === undefined ? undefined : budgeted - cost }), monthAgo = (n) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+const purse = (now = {}, count = 6) => ({ data: all, budget: { currency: 'EUR', as_of: ago(1), months: Array.from({ length: count }, (_, i) => ({ month: monthAgo(i), partial: !i || undefined, spent: 2310.4 - i * 90, received: 3120,
+  lines: [spent('Logement et charges de copropriété', 980, 1000), spent('Courses', i ? 420 : 612.35, 450), spent('Transports', i ? 90 : 210), { masked: true, spent: 145, budgeted: 200, left: 55 }, spent(undefined, 38.5)], ...(i ? {} : now) })) } });
 const letter = { what: 'Votre assurance habitation est renouvelée pour un an. La cotisation augmente un peu.', bank: true, unsure: true, asks: [{ by: later(18), do: 'Payer 158,00 € par carte ou par virement.' }, { do: 'Vérifier la surface du logement indiquée au contrat.' }] };
 const click = (words, sel = 'button,a,summary') => `[...document.querySelectorAll('${sel}')].filter((e) => e.offsetParent).find((e) => ${words}.test(e.textContent + ' ' + (e.getAttribute('aria-label') || '')))?.click()`;
 const add = "document.querySelector('nav .add').click()", explain = click('/Expliquer/'), scan = [[add, 300], [click('/Photographier/'), 6000]], taken = [...scan, ["document.querySelector('.shoot').click()", 3500]];
@@ -39,6 +43,8 @@ export const SCENES = [
   ['30 photos', { data: all }, '#/photos'], ['31 photo en grand', { data: all }, '#/photos', [["document.querySelector('button.shot').click()", 800]]], ['32 photos, à relier', { data: (j) => ({ ...all(j), photos: 'again' }) }, '#/photos', [["document.querySelector('details').open = true", 200]]], ['33 photos en panne', { data: all, photos: 502 }, '#/photos'],
   ['34 demander', { data: all }, '#/ask'], ['35 demander, réponse', { data: all }, '#/ask', [["document.querySelector('.tries button').click()", 1200]]], ['36 demander, erreur', { data: all, ask: 502 }, '#/ask', [["document.querySelector('.tries button').click()", 900]]], ['37 vigie', { data: all }, '#/privacy'],
   ['38 vigie, trois choses à faire', watch, '#/privacy'], ['39 vigie, couper un appareil', watch, '#/privacy', [[click('/^Couper/', '.todo button'), 300]]],
+  ['70 budget', purse(), '#/budget'], ['71 budget, mois dépassé', purse({ spent: 12480.9, received: 3120 }), '#/budget'], ['72 budget, sans revenu', purse({ received: 0 }), '#/budget'], ['73 budget, premier mois vide', purse({ spent: 0, received: 0, lines: [] }, 1), '#/budget'],
+  ['74 budget, un mois passé', purse(), '#/budget', [["document.querySelectorAll('.month')[2].click()", 300]]], ['75 budget indisponible', { data: all, budget: 502 }, '#/budget'],
   ['40 premiers pas', { data: bare }, '#/start'], ['41 emménager', moved({ state: 'none' }), '#/moving'], ['42 emménager, Google', moved({ state: 'none' }), '#/moving', [[click('/^Google/'), 500]]], ['43 emménager, en cours', moved({ state: 'adding', progress: { done: 120, of: 340 } }), '#/moving'],
   ['44 emménager, fini', moved({ state: 'done', earlier: [{ id: 'a', at: later(0), count: 302, parts: [part(), { kind: 'contacts' }] }], report: { missing: 0, fresh: 302, parts: [part(), { kind: 'contacts', arrived: 88, total: 88 }], notes: [{ code: 'photo-links', value: 12 }] } }), '#/moving'],
   ['45 emménager, il manque', moved({ state: 'done', report: { missing: 2, fresh: 300, parts: [part({ arrived: 212, lost: 2, missing: [{ title: 'Répétition de chorale', date: '20260912' }, { title: '', date: '20261003' }] })], notes: [] } }), '#/moving'], ['46 emménager, arrêté', moved({ state: 'stopped' }), '#/moving'],
@@ -58,9 +64,9 @@ export function boxPage() {
 const checked = (x) => ({ 'status.json': { checked: Date.now() / 1000 - 300, problems: [], backup: true, ...x } }), onward = [["[...document.querySelectorAll('.step:not([hidden]) .ways button')].pop().click()", 200]];
 const folds = [["document.querySelectorAll('details').forEach((d) => { d.open = true; })", 200]];
 export const BOX_SCENES = [
-  ['70 page de la box', checked({}), '/box/index.html'], ['71 page de la box, tout ouvert', checked({ backup: false }), '/box/index.html', folds], ['72 page de la box, problème', checked({ problems: ['La dernière sauvegarde a échoué.'] }), '/box/index.html'],
-  ['73 page de la box, téléphone', checked({}), '/box/index.html', onward], ['74 page de la box, dernière étape', checked({}), '/box/index.html', [...onward, ...onward, ...onward, ...onward, ...onward, ...folds]], ['75 page de la box, tout est fait', checked({}), '/box/index.html', [...onward, ...onward, ...onward, ...onward, ...onward, ...onward]],
-  ['76 page de la box, sans nouvelles', checked({ checked: Date.now() / 1000 - 9 * 3600 }), '/box/index.html'],
+  ['80 page de la box', checked({}), '/box/index.html'], ['81 page de la box, tout ouvert', checked({ backup: false }), '/box/index.html', folds], ['82 page de la box, problème', checked({ problems: ['La dernière sauvegarde a échoué.'] }), '/box/index.html'],
+  ['83 page de la box, téléphone', checked({}), '/box/index.html', onward], ['84 page de la box, dernière étape', checked({}), '/box/index.html', [...onward, ...onward, ...onward, ...onward, ...onward, ...folds]], ['85 page de la box, tout est fait', checked({}), '/box/index.html', [...onward, ...onward, ...onward, ...onward, ...onward, ...onward]],
+  ['86 page de la box, sans nouvelles', checked({ checked: Date.now() / 1000 - 9 * 3600 }), '/box/index.html'],
 ];
 
 const free = () => new Promise((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); });
