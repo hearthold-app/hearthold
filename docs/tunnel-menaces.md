@@ -73,8 +73,9 @@ Souhaitable : retirer un téléphone depuis un autre téléphone de tout le foye
 - Tout ce qui est marqué « pas écrit » plus haut, et le verrou de l'application.
 - Tout ce qui est propre à Android et à l'iPhone ; une box sans adresse publique (CGNAT).
 
-## Écrit dans la box le 27/12/2026, pas encore essayé sur une vraie box
+## Écrit dans la box le 27/12/2026, essayé sur une box dans une machine d'essai, réseau fermé
 
 - `wg0` arrive dans le conteneur de l'entrée, seul sur son réseau avec Hearthold, sans transfert de paquets. Un service le remet après chaque redémarrage et le ferme s'il est arrêté, tué ou bloqué.
 - `box tunnel on --at …` l'allume, `box tunnel off` retire l'interface, le service, le conteneur, la clé de la box et celles des téléphones. Éteint au départ.
 - **L'autorité de l'entrée n'est pas limitée à son adresse** : Caddy ne sait pas poser cette limite sur l'autorité qu'il crée (vu dans son code, `modules/caddypki`). Une entrée prise par un attaquant pourrait donc signer un certificat pour n'importe quel nom, mais seule l'application lui fait confiance, et seulement pour l'adresse de l'entrée : à tenir dans l'application, et à essayer. Cette autorité n'est jamais installée sur un téléphone. Sa clé reste dans le dossier de l'entrée, sur la box ; celle de la box n'y est pas.
+- **Service tué : fermé en 0,14 s. Service figé : fermé en 28 s** (mesuré ; le délai réglé est de 30 s). Pendant ce temps, `box devices remove` coupe quand même le téléphone : la commande retire sa clé elle-même. Un téléphone qui se retire lui-même (« Ne plus relier ») perd tout de suite son droit sur l'écran du foyer, mais sa clé reste jusqu'à la fermeture : il peut finir de recevoir un fichier déjà commencé, et revoir la page qui demande un code, rien d'autre. Même chose pour un téléphone oublié trop longtemps.

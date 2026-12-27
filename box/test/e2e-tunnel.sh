@@ -25,7 +25,23 @@ plug() { # PHONE NUMBER: its end of the tunnel, that sends EVERYTHING into it, a
   ns "$1" ip addr add "$(cat "$W/$1.a")/24" dev wg0; ns "$1" ip link set wg0 up; ns "$1" ip route add default dev wg0
 }
 if [ "${2:-}" = after-reboot ]; then
-  road ph1 1; plug ph1 1; back ph1 120 "the machine has restarted"; box tunnel status; exit 0
+  road ph1 1; plug ph1 1; back ph1 120 "the machine has restarted"; box tunnel status
+  archive() { # VERSION [LINE ADDED TO install.sh]: prints the archive
+    local d="hearthold-box-$1"; mkdir -p "$W/$1"; "$HERE/scripts/bundle.sh" "$1" "ghcr.io/hearthold-app/hearthold:$1@sha256:$(printf '0%.0s' $(seq 64))" "$W/$1" >/dev/null; tar -xzf "$W/$1/$d.tar.gz" -C "$W/$1"
+    sed -i "s|^HEARTHOLD .*|HEARTHOLD  $IMAGE  # test|" "$W/$1/$d/versions.lock"; [ -z "${2:-}" ] || printf '%s\n' "$2" >> "$W/$1/$d/install.sh"
+    tar -czf "$W/$1/$d.tar.gz" -C "$W/$1" "$d"; echo "$W/$1/$d.tar.gz"
+  }
+  same() { cat "$BOX/secrets/tunnel_key" "$BOX/tunnel.env"; box devices list --json </dev/null | grep -o '"id":"[^"]*"' | sort; }
+  before=$(same); A=$(archive 90.0.0-alpha.1 'exit 1')
+  ! box update --yes --unsigned --archive "$A" > "$W/update1.log" 2>&1 || fail "a broken update passes for a good one"
+  back ph1 120 "an update that fails, undone"; [ "$(same)" = "$before" ] || fail "an update undone: the tunnel or the phones changed"
+  A=$(archive 90.0.0-alpha.2)
+  rm -f "$W/done"; (while [ ! -e "$W/done" ]; do echo "$(date +%s) $(page ph1)"; sleep 1; done) > "$W/during" &
+  box update --yes --unsigned --archive "$A" > "$W/update2.log" 2>&1 || { tail -30 "$W/update2.log"; fail "box update"; }; touch "$W/done"
+  back ph1 120 "box update"; [ "$(same)" = "$before" ] || fail "box update: the tunnel or the phones changed"
+  grep -q 90.0.0-alpha.2 "$BOX/state.env" || fail "box update: not the new version"
+  if [ "$(page ph1 /mcp)" != 404 ] || [ "$(systemctl is-enabled "$UNIT")" != enabled ]; then fail "box update: the door gives more, or will not come back"; fi
+  ok "box update: same key, same phones, closed for $(grep -vc ' 200$' "$W/during") s meanwhile"; echo "all good"; exit 0
 fi
 
 rm -rf "$W"; mkdir -m 700 "$W"; for p in ph1 ph2 ph3; do ip netns del $p 2>/dev/null || true; done
