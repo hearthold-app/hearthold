@@ -4,7 +4,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ## [Unreleased]
 
-## [0.15.1-alpha.1] - en préparation
+## [0.15.1-alpha.1] - 2026-12-27
 
 ### Corrigé
 
