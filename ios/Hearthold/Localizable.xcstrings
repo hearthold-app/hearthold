@@ -1,0 +1,296 @@
+{
+  "sourceLanguage": "en",
+  "version": "1.0",
+  "strings": {
+    "Connect to your box": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reliez votre box"
+          }
+        }
+      }
+    },
+    "On the machine of the box, type **box devices add**. It shows a code, for 5 minutes.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sur la machine de la box, tapez **box devices add**. Un code s’affiche, valable 5 minutes."
+          }
+        }
+      }
+    },
+    "This phone must be on the home Wi-Fi. If it asks, allow Hearthold to find devices on your network: your box is there.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce téléphone doit être sur le Wi-Fi de la maison. S’il le demande, autorisez Hearthold à trouver des appareils sur votre réseau : votre box s’y trouve."
+          }
+        }
+      }
+    },
+    "Scan the code": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scanner le code"
+          }
+        }
+      }
+    },
+    "Or paste the address shown under it": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ou collez l’adresse affichée dessous"
+          }
+        }
+      }
+    },
+    "Connect": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relier"
+          }
+        }
+      }
+    },
+    "This is not the code of a box. The right one comes from « box devices add ».": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce n’est pas le code d’une box. Le bon vient de « box devices add »."
+          }
+        }
+      }
+    },
+    "What answers at this address is not the box of this code. Nothing was sent to it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce qui répond à cette adresse n’est pas la box de ce code. Rien ne lui a été envoyé."
+          }
+        }
+      }
+    },
+    "Code refused: it works once, for 5 minutes. Ask the box for a new one.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code refusé : il marche une seule fois, pendant 5 minutes. Demandez-en un nouveau à la box."
+          }
+        }
+      }
+    },
+    "The box cannot be reached. Is this phone on the home Wi-Fi, and allowed to use the local network (Settings → Hearthold)?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La box est injoignable. Ce téléphone est-il sur le Wi-Fi de la maison, et autorisé à utiliser le réseau local (Réglages → Hearthold) ?"
+          }
+        }
+      }
+    },
+    "This is not your box": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce n’est pas votre box"
+          }
+        }
+      }
+    },
+    "The box cannot be reached": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La box est injoignable"
+          }
+        }
+      }
+    },
+    "What answers at this address does not have the certificate of your box. Nothing was sent to it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce qui répond à cette adresse n’a pas le certificat de votre box. Rien ne lui a été envoyé."
+          }
+        }
+      }
+    },
+    "Is this phone on the home Wi-Fi, and the box on?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce téléphone est-il sur le Wi-Fi de la maison, et la box allumée ?"
+          }
+        }
+      }
+    },
+    "Try again": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réessayer"
+          }
+        }
+      }
+    },
+    "Connect again with a new code": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relier de nouveau avec un autre code"
+          }
+        }
+      }
+    },
+    "Notifications are on": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les notifications sont activées"
+          }
+        }
+      }
+    },
+    "Turn off": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couper"
+          }
+        }
+      }
+    },
+    "Turn on again": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activer de nouveau"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annuler"
+          }
+        }
+      }
+    },
+    "Open Settings": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir les réglages"
+          }
+        }
+      }
+    },
+    "OK": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
+    "Allow notifications for Hearthold in the settings of the phone, then try again.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autorisez les notifications de Hearthold dans les réglages du téléphone, puis réessayez."
+          }
+        }
+      }
+    },
+    "The box did not answer. Nothing was changed.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La box n’a pas répondu. Rien n’a été changé."
+          }
+        }
+      }
+    },
+    "The phone refuses notifications": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le téléphone refuse les notifications"
+          }
+        }
+      }
+    },
+    "The iPhone decides when Hearthold may look: a message can come hours late, or only when you open the application. Do not close it by swiping it away: it would not look any more until you open it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "C’est l’iPhone qui décide quand Hearthold peut regarder : un message peut arriver des heures plus tard, ou seulement quand vous ouvrez l’application. Ne la fermez pas en la balayant : elle ne regarderait plus jusqu’à ce que vous l’ouvriez."
+          }
+        }
+      }
+    },
+    "The iPhone does not let Hearthold look by itself (Settings → General → Background App Refresh). Messages will come only when you open the application.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’iPhone ne laisse pas Hearthold regarder tout seul (Réglages → Général → Actualiser en arrière-plan). Les messages n’arriveront que quand vous ouvrirez l’application."
+          }
+        }
+      }
+    },
+    "This paper cannot be opened": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce papier ne s’ouvre pas"
+          }
+        }
+      }
+    },
+    "The box did not give it. Try again in a moment.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La box ne l’a pas donné. Réessayez dans un instant."
+          }
+        }
+      }
+    }
+  }
+}
