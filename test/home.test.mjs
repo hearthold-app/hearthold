@@ -120,7 +120,7 @@ test('home: the budget only when asked for, hidden categories never named', asyn
   const s = createHttpServer({ server: app.server, token: TOKEN, sources: app.sources, cfg: { http: {} },
     home: createHome({ home, principals: [{ id: null, sources: { finances } }, { id: 'camille', sources: { finances } }], policy: new Policy({ finances: { hidden_categories: ['Santé'] } }), audit: app.audit }) });
   await new Promise((r) => s.listen(0, '127.0.0.1', r));
-  const text = await (await fetch(`http://127.0.0.1:${s.address().port}/home/data`, { headers: { Cookie: await connect(null) } })).text();
+  const text = await (await fetch(`http://127.0.0.1:${s.address().port}/home/data`, { headers: { Cookie: cookieOf(await pair(devices.newCode(null, false, false, true))) } })).text();
   const member = await (await fetch(`http://127.0.0.1:${s.address().port}/home/data`, { headers: { Cookie: await connect('camille') } })).json();
   s.close();
   assert.equal(member.budget, undefined, 'phones of the whole household only');
@@ -247,18 +247,21 @@ test('home: the budget page gives totals by category, to the whole household onl
   const day = today(), months = [0, 1, 2, 3, 4].map((n) => addMonths(day.slice(0, 7) + '-01', -n).slice(0, 7));
   const row = (month, category, amount, budgeted, group = null) => ({ month, category, group, income: amount > 0, account: 'J', account_id: 'j', amount: amount * 100, budgeted: budgeted && budgeted * 100, transactions: 1, payee: 'Boucher Durand' });
   const rows = months.flatMap((m, i) => [row(m, 'Salaire', 2000), row(m, 'Courses', i ? -300 : -450, 400), row(m, 'Psy', -90, 50, 'Santé'), row(m, null, -10)]);
-  const finances = { async snapshot() { return { budget: 'B', currency: 'EUR', updated: day, accounts: [], link: null, rows }; } };
+  let slow = null;
+  const finances = { async snapshot() { slow?.(); return { budget: 'B', currency: 'EUR', updated: day, accounts: [], link: null, rows }; } };
   const open = async (budget) => {
     const s = createHttpServer({ server: app.server, token: TOKEN, sources: app.sources, cfg: { http: {} },
       home: createHome({ home: { ...parseHome({ budget }), state_dir: dir }, principals: [{ id: null, sources: { finances } }, { id: 'camille', sources: { finances } }], policy: new Policy({ finances: { hidden_categories: ['Santé'] } }), audit: app.audit }) });
     await new Promise((r) => s.listen(0, '127.0.0.1', r));
     return { s, get: (cookie) => fetch(`http://127.0.0.1:${s.address().port}/home/budget`, { headers: cookie ? { Cookie: cookie } : {} }) };
   };
-  const mine = await connect(null), on = await open(true), off = await open(false);
+  const mine = cookieOf(await pair(devices.newCode(null, false, false, true))), before = await connect(null), on = await open(true), off = await open(false);
   const r = await on.get(mine), text = await r.text(), b = JSON.parse(text);
-  const refused = [(await on.get(await connect('camille'))).status, (await on.get()).status, (await off.get(mine)).status];
+  const refused = [(await on.get(await connect('camille'))).status, (await on.get()).status, (await off.get(mine)).status, (await on.get(before)).status];
+  const cut = cookieOf(await pair(devices.newCode(null, false, false, true))), id = devices.find(cut.split('=')[1]).id;
+  slow = () => devices.remove(id); refused.push((await on.get(cut)).status); slow = null;
   on.s.close(); off.s.close();
-  assert.deepEqual(refused, [403, 401, 403]);
+  assert.deepEqual(refused, [403, 401, 403, 403, 401], 'a member, nobody, turned off, connected before, cut while the budget was read');
   assert.equal(b.months.length, 5, 'a month with nothing in it is left out');
   assert.equal(b.months[0].partial, true);
   assert.deepEqual(b.months[0].lines.map((l) => [l.name, l.masked, l.spent, l.left]), [['Courses', undefined, 450, -50], [undefined, true, 90, -40], [undefined, undefined, 10, undefined]]);

@@ -225,14 +225,15 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
     try { return send(200, { ai: whoSaw(audit.file), devices: devices.list().map((d) => ({ id: d.id === device.id ? undefined : d.id, name: d.name, used: d.last_used, since: d.paired, member: d.member || undefined, me: d.id === device.id || undefined })) }); } catch (e) { log(`home: ${e.message}`); return send(502, { error: 'not available' }); }
   }
 
-  /** « screen » is what a box writes by itself: only a phone connected after that, and told so, shows the money. `true` is written by hand, for every phone of the household. */
-  const showsBudget = (who, device) => who.id === null && (home.budget === true || (home.budget === 'screen' && (demo || !!device?.budget)));
+  /** Only a phone of the whole household connected after the budget was turned on, and told so, shows the money. */
+  const showsBudget = (who, device) => who.id === null && !!home.budget && (demo || !!device?.budget);
   /** The budget page: the same totals as the AI, for the phones of the whole household, and only when the screen shows the budget. */
-  async function budget(send, who, device) {
+  async function budget(send, who, device, still = () => true) {
     if (!showsBudget(who, device) || !who.sources.finances) return send(403, { error: 'no budget on this phone' });
     try {
       const tool = buildTools({ finances: who.sources.finances, policy, audit: audit.forClient('home:household') }).find((t) => t.name === 'spending_by_category');
-      return send(200, budgetPage(await tool.run({ months: 6 })));
+      const page = budgetPage(await tool.run({ months: 6 }));
+      return still() ? send(200, page) : send(401, { error: 'not paired' });
     } catch (e) { log(`home: ${e.message}`); return send(502, { error: 'not available' }); }
   }
 
@@ -313,7 +314,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
       if (!who) return send(401, { error: 'not paired' }, given ? { 'Set-Cookie': cookie('', 0) } : {});
       if (reading) return paper(name, send, who, url.searchParams, req, res);
       if (name === 'privacy') return privacy(send, who, d);
-      if (name === 'budget') return budget(send, who, d);
+      if (name === 'budget') return budget(send, who, d, () => !!devices.find(given, false));
       if (name === 'unpair') return unpair(req, send, who, d, () => !!devices.find(given));
       if (name === 'ask') return ask(req, send, who, d.id, () => !!devices.find(given));
       if (name === 'explain') return explain(req, send, who, d.id, () => !!devices.find(given));
@@ -332,7 +333,9 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
         const r = adding ? await deposit.add(req, d.id, () => !!devices.find(given)) : await deposit.status(url.searchParams.get('task'), d.id, who.id !== null);
         return send(r.code, r.body, r.code >= 400 ? { Connection: 'close' } : {});
       }
-      return send(200, await data(who, d), { 'Set-Cookie': cookie(given, KEEP_DAYS) });
+      const shown = await data(who, d);
+      if (!devices.find(given)) return send(401, { error: 'not paired' }, { 'Set-Cookie': cookie('', 0) }); // cut while the sources were read
+      return send(200, shown, { 'Set-Cookie': cookie(given, KEEP_DAYS) });
     }
     const f = Object.hasOwn(files, name) ? files[name] : null;
     return f ? send(200, req.method === 'HEAD' ? '' : f.body, { 'Content-Type': f.type }) : send(404, { error: 'not found' });

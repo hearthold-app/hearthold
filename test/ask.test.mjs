@@ -107,7 +107,7 @@ test('ask: over HTTP, off by default, for a paired phone and from the page only'
     assert.ok(!llm.seen[0].tools.some((n) => ['create_reminder', 'spending_by_category', 'account_balances', 'check_subscriptions'].includes(n)));
     const budgetOf = async (s, cookie) => [(await fetch(at(s) + '/home/budget', { headers: { Cookie: cookie } })).status, (await (await fetch(at(s) + '/home/data', { headers: { Cookie: cookie } })).json()).budget !== undefined];
     const told = (await post(screen, 'pair', { code: devices.newCode(null, false, false, true) })).headers.get('set-cookie').split(';')[0];
-    assert.deepEqual([await budgetOf(screen, Cookie), await budgetOf(screen, told), await budgetOf(open, Cookie)], [[403, false], [200, true], [200, true]], 'a phone connected before the budget was announced does not show it');
+    assert.deepEqual([await budgetOf(screen, Cookie), await budgetOf(screen, told), await budgetOf(open, Cookie)], [[403, false], [200, true], [403, false]], 'a phone connected before the budget was announced does not show it');
     for (const [s, budget] of [[screen, false], [open, true]]) { // to the assistant, only when said so
       assert.equal((await post(s, 'ask', { turns: user('Budget ?') }, { Cookie: told })).status, 200);
       assert.equal(seen.seen.at(-1).tools.includes('spending_by_category'), budget);

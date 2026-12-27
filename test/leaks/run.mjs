@@ -86,7 +86,7 @@ export async function run(src, { commands = true } = {}) {
     const { Devices } = await import(pathToFileURL(path.join(src, 'home.mjs'))), devices = new Devices(path.join(dir, 'home-state')), phones = {}; let sent = 0;
     const post = (p, Cookie, body, type = 'application/json') => route(`/home/${p}`, { method: 'POST', headers: { Origin: at, 'Content-Type': type, 'X-File-Name': byName('file name of a paper of Alex'), ...(Cookie ? { Cookie } : {}) }, body: typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body) });
     for (const who of ALL) {
-      const Cookie = phones[who] = (await post('pair', null, { code: devices.newCode(who === 'household' ? null : who, true, true) })).cookie, get = async (p) => (await route(`/home/${p}`, { headers: { Cookie } })).text;
+      const Cookie = phones[who] = (await post('pair', null, { code: devices.newCode(who === 'household' ? null : who, true, true, true) })).cookie, get = async (p) => (await route(`/home/${p}`, { headers: { Cookie } })).text;
       look('home data', who, await get('data'), [own(who), sub(who), event(who)]);
       const files = (JSON.parse(await get('data')).deadlines ?? []).map((d) => d.paper), long = papers.find((p) => p.name === 'a very long paper'); // the deadline opens the paper, when its file may be shown
       if (!files.includes(papers[3].id) || files.includes(long.id)) empty.push(`home data (${who}): the papers a deadline opens`);
