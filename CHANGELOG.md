@@ -9,6 +9,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 - **Commencer de zéro** : tant que la maison est vide, l'accueil propose deux chemins au même niveau, commencer sans rien importer ou emmener ses données. Le premier montre quoi faire d'abord ; le transfert reste possible plus tard, dans Maison.
 - **Des scans propres** depuis le téléphone, au lieu de photos brutes : la feuille est trouvée, redressée, mise en A4 et blanchie, avec un aperçu et des coins à ajuster au doigt. Rien ne quitte le téléphone avant « Envoyer ». Essayé dans Chrome avec une caméra simulée, pas encore sur un vrai téléphone.
 - **Expliquer un courrier**, dans les papiers du téléphone quand l'assistant est allumé : qui écrit, ce qu'on vous demande, avant quand, en mots simples. Un nombre ou une date absents du papier ne sont pas affichés, ni aucun lien ou numéro de téléphone, et l'écran dit quand il a écarté quelque chose ; un papier confidentiel n'est pas envoyé à l'IA. Essayé avec des réponses préparées, pas encore avec un vrai modèle.
+- `box status` prévient quand des papiers sont cachés aux membres parce que leur étiquette a un propriétaire dans Paperless, et dit quoi faire.
 
 ## [0.14.1-alpha.1] - 2026-12-27
 
