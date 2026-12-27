@@ -111,6 +111,7 @@ Do not open port 443 if you did not choose `--public`: it would be useless.
 A box already installed can move to a domain: `sudo box setup --domain home.example.org`. The data, the accounts and the passwords
 stay. On each device, the addresses already saved are to be changed (applications, calendars: `box pair` gives the QR codes again), and
 the one of Hearthold in your AI assistant. The phones that show the home screen are to be connected again: `sudo box devices add`.
+The certificate of the box is no longer used, but keep it on the phones if you may go back (`--domain none`): the same one will serve again.
 
 ## Every day
 
