@@ -24,6 +24,6 @@ self.addEventListener('push', (e) => {
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const to = new URL(e.notification.tag === 'deadlines' ? './#/due' : './', self.registration.scope).href;
+  const to = new URL({ deadlines: './#/due', cut: './#/privacy' }[e.notification.tag] || './', self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: 'window' }).then(async ([w]) => { if (!w) return self.clients.openWindow(to); await w.focus(); return w.navigate(to); }));
 });

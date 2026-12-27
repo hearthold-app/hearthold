@@ -264,3 +264,32 @@ test('home: the budget page gives totals by category, to the whole household onl
   assert.deepEqual(b.months[0].lines.map((l) => [l.name, l.masked, l.spent, l.left]), [['Courses', undefined, 450, -50], [undefined, true, 90, -40], [undefined, undefined, 10, undefined]]);
   assert.doesNotMatch(text, /Psy|Santé|masked\)|Boucher/);
 });
+
+test('home: a phone that only asks by itself falls asleep, then is forgotten; one that is used does not', async () => {
+  const state = fs.mkdtempSync(path.join(os.tmpdir(), 'home-')), own = new Devices(state), DAY = 864e5;
+  const s = createHttpServer({ server: app.server, token: TOKEN, sources: app.sources, cfg: { http: {} }, home: createHome({ home: { ...parseHome({ notifications: true }), state_dir: state }, principals: app.principals, policy: loadConfig({ demo: true }).policy, audit: app.audit }) });
+  await new Promise((r) => s.listen(0, '127.0.0.1', r));
+  try {
+    const at = `http://127.0.0.1:${s.address().port}`, headers = { Origin: at, 'Content-Type': 'application/json' };
+    const { id, cookie } = own.exchange(own.newCode(null), 'Android'), Cookie = `__Secure-hearthold_home=${cookie}`, file = path.join(state, 'devices', `${id}.json`);
+    const push = (body) => fetch(`${at}/home/push`, { method: 'POST', headers: { ...headers, Cookie }, body: JSON.stringify(body) }).then((r) => r.status);
+    const age = (days) => { const d = new Date(Date.now() - days * DAY); fs.utimesSync(file, d, d); }, days = () => Math.round((Date.now() - fs.statSync(file).mtimeMs) / DAY);
+    assert.equal(await push({ app: true, lang: 'fr' }), 200);
+    age(74); for (const body of [{ poll: true }, { seen: ['x'] }, { poll: true }]) assert.equal(await push(body), 200);
+    assert.equal(days(), 74, 'asleep, whatever it asks');
+    for (const [what, use] of [['the page', () => fetch(`${at}/home/data`, { headers: { Cookie } })], ['the choice of notifications', () => push({ app: true, lang: 'fr' })]]) { age(74); await use(); assert.equal(days(), 0, what); }
+    age(181); assert.equal(await push({ poll: true }), 401); assert.ok(!fs.existsSync(file), 'forgotten');
+  } finally { s.close(); fs.rmSync(state, { recursive: true, force: true }); }
+});
+
+test('home: with a full disk, a lost phone is cut off all the same, and the answer says so', async () => {
+  const state = fs.mkdtempSync(path.join(os.tmpdir(), 'home-')), own = new Devices(state), logs = [], full = { record() { throw new Error('ENOSPC: no space left on device'); }, tail: () => [] };
+  const s = createHttpServer({ server: app.server, token: TOKEN, sources: app.sources, cfg: { http: {} }, home: createHome({ home: { ...parseHome({}), state_dir: state }, principals: app.principals, policy: loadConfig({ demo: true }).policy, audit: { ...full, forClient: () => full }, log: (l) => logs.push(l) }) });
+  await new Promise((r) => s.listen(0, '127.0.0.1', r));
+  try {
+    const at = `http://127.0.0.1:${s.address().port}`, mine = own.exchange(own.newCode(null), 'Android'), lost = own.exchange(own.newCode(null), 'iPhone');
+    const r = await fetch(`${at}/home/unpair`, { method: 'POST', headers: { Origin: at, 'Content-Type': 'application/json', Cookie: `__Secure-hearthold_home=${mine.cookie}` }, body: JSON.stringify({ id: lost.id }) });
+    assert.equal(r.status, 200); assert.deepEqual(own.list().map((d) => d.id), [mine.id]);
+    assert.match(logs.join(), /cut off, but this could not be written down: ENOSPC/);
+  } finally { s.close(); fs.rmSync(state, { recursive: true, force: true }); }
+});

@@ -125,6 +125,6 @@ With the assistant and the papers on (`"papers": true`), a paper opened on the p
 ## What is protected
 
 - Same [privacy rules](confidentialite.en.md) as for the AI, same separation between [members](membres.en.md).
-- Each phone has its own key, which opens this page only. Hearthold keeps a fingerprint of it, not the key. A phone not used for 180 days is forgotten.
+- Each phone has its own key, which opens this page only. Hearthold keeps a fingerprint of it, not the key. A phone that has not opened the page for 180 days is forgotten, even if it still receives notifications.
 - The data is not stored on the phone, except the notifications shown, until you clear them. When the box cannot be reached, the page says so and shows nothing old.
 - **After restoring a backup** without the box, a phone removed since could come back: empty `state_dir`, then pair the phones again.

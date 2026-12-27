@@ -225,9 +225,9 @@ section>.again{color:var(--ink);margin-bottom:.6rem}
 body{overflow-wrap:break-word}h1{font-size:min(2.1rem,12.5vw)}.sum{font-size:min(2.5rem,13vw)}
 main{padding-bottom:calc(var(--tabs) + 3rem + env(safe-area-inset-bottom))}
 @media (max-width:55.99rem){
- nav{inset:auto .75rem calc(.6rem + env(safe-area-inset-bottom));max-width:32rem;height:var(--tabs);margin:0 auto;padding:0 .4rem;border:1px solid var(--line);border-radius:calc(var(--tabs)/2);box-shadow:0 .6rem 1.8rem -.7rem rgb(67 35 63/.45)}
+ nav{inset:auto min(.75rem,3vw) calc(.6rem + env(safe-area-inset-bottom));max-width:32rem;height:var(--tabs);margin:0 auto;padding:0 min(.4rem,1.5vw);border:1px solid var(--line);border-radius:calc(var(--tabs)/2);box-shadow:0 .6rem 1.8rem -.7rem rgb(67 35 63/.45)}
  .tab{min-width:0;font-size:min(.75rem,3.1vw);white-space:nowrap}.tab .pill{width:min(3.6rem,100%);height:min(2rem,40px)}.tab .icon{width:min(1.5rem,30px);height:min(1.5rem,30px)}
- .add{width:min(3.4rem,60px);height:min(3.4rem,60px);margin:0 min(.3rem,5px);border-radius:min(1.2rem,21px)}.add .icon{width:min(1.8rem,32px);height:min(1.8rem,32px)}
+ .add{width:min(3.4rem,60px,17.5vw);height:min(3.4rem,60px,17.5vw);margin:0 min(.3rem,5px);border-radius:min(1.2rem,21px)}.add .icon{width:min(1.8rem,32px);height:min(1.8rem,32px)}
  .composer{bottom:calc(var(--tabs) + 1.1rem + env(safe-area-inset-bottom))}
 }
 .where,.panel>.name{overflow-wrap:anywhere}.explain,.moving,.moving section,.start,.under{grid-template-columns:minmax(0,1fr)}.moving{display:grid}

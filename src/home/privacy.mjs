@@ -20,11 +20,12 @@ const panel = (name, why) => el('div', { className: 'panel' }, text('p', 'name',
 function cut(p, again) {
   let armed = false;
   const b = button('second', async () => {
-    if (!armed) { armed = true; b.textContent = T.sure; return; }
+    if (!armed) { armed = true; say(T.sure); return; }
     b.disabled = true;
-    try { if (!(await post('unpair', { id: p.id })).ok) throw new Error('refused'); again(); } catch { armed = false; b.disabled = false; b.textContent = T.failed; }
+    try { if (!(await post('unpair', { id: p.id })).ok) throw new Error('refused'); again(); } catch { armed = false; b.disabled = false; say(T.failed); }
   }, T.cut);
-  b.setAttribute('aria-label', `${T.cut} : ${p.name}`);
+  const say = (words) => { b.textContent = words; b.setAttribute('aria-label', `${words} : ${p.name}`); }; // what is read aloud follows what is shown
+  say(T.cut);
   return b;
 }
 const SLEEP = 60; // days without being opened
