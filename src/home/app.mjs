@@ -10,7 +10,7 @@ const T = fr ? {
   when: (n, d) => (n < -1 ? `En retard de ${-n} jours` : n === -1 ? 'En retard d\'un jour' : n === 0 ? 'Aujourd\'hui' : n === 1 ? 'Demain' : n <= 7 ? `Dans ${n} jours` : `Le ${day(d, { day: 'numeric', month: 'long' })}`), others: (n) => (n > 1 ? `Et ${n} autres` : 'Et une autre'), boxIll: 'La box a besoin d\'un coup d\'œil',
   papers: 'Papiers', photos: 'Photos', ask: 'Demander', roomPapers: 'Tout est rangé ici', roomPhotos: 'Vos souvenirs', roomSubs: 'Ce qui revient chaque mois', roomPays: (m) => `${m} d'ici 30 jours`, roomBudget: 'Vos comptes', roomKeys: 'Le coffre du foyer', roomAsk: 'Une question ? La maison répond', roomMoving: 'Apporter agendas et contacts', roomPrivacy: 'Ce que l\'IA a vu',
   secret: 'Papier confidentiel', busy: 'Occupé', all: 'Journée', end: 'Fin d\'abonnement', payment: 'Abonnement', budget: 'Budget du mois', spent: 'dépensés', received: (m) => `sur ${m} reçus`, over: 'Budgets dépassés', asof: 'Chiffres au', links: 'Applications', device: 'Cet appareil',
-  down: 'Indisponible pour le moment.', away: 'La box est injoignable', offline: 'Êtes-vous sur le Wi-Fi de la maison ?', retry: 'Réessayer',
+  down: 'Indisponible pour le moment.', away: 'La box est injoignable', offline: 'Rien n\'est perdu : tout est resté sur la box.', checks: ['Cet appareil est-il sur le Wi-Fi de la maison ?', 'La box est-elle allumée ? Après une coupure, laissez-lui quelques minutes.'], retry: 'Réessayer',
   pair: 'Bienvenue à la maison', how: 'Tapez le code affiché par la box pour relier cet appareil.', keep: 'Pour garder Hearthold comme une appli, ajoutez d\'abord cette page à votre écran d\'accueil (menu du navigateur), puis ouvrez-la.', code: 'Code', go: 'Relier cet appareil', other: 'Scanner le QR code d\'une box',
   bad: 'Code refusé : il ne sert qu\'une fois et pendant 5 minutes. Demandez-en un nouveau sur la box.', leave: 'Ne plus relier cet appareil', sure: 'Toucher encore pour confirmer', demo: 'Démonstration : ce foyer est inventé.', close: 'Fermer',
 } : {
@@ -20,7 +20,7 @@ const T = fr ? {
   when: (n, d) => (n < -1 ? `${-n} days late` : n === -1 ? 'One day late' : n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n <= 7 ? `In ${n} days` : `On ${day(d, { day: 'numeric', month: 'long' })}`), others: (n) => `And ${n} more`, boxIll: 'The box needs a look',
   papers: 'Papers', photos: 'Photos', ask: 'Ask', roomPapers: 'Everything is filed here', roomPhotos: 'Your memories', roomSubs: 'What comes back each month', roomPays: (m) => `${m} within 30 days`, roomBudget: 'Your accounts', roomKeys: 'The vault of the household', roomAsk: 'A question? The house answers', roomMoving: 'Bring calendars and contacts', roomPrivacy: 'What the AI saw',
   secret: 'Confidential paper', busy: 'Busy', all: 'All day', end: 'Subscription ends', payment: 'Subscription', budget: 'Budget this month', spent: 'spent', received: (m) => `of ${m} received`, over: 'Budgets exceeded', asof: 'Figures as of', links: 'Applications', device: 'This device',
-  down: 'Not available for now.', away: 'The box cannot be reached', offline: 'Are you on the home Wi-Fi?', retry: 'Try again',
+  down: 'Not available for now.', away: 'The box cannot be reached', offline: 'Nothing is lost: everything stayed on the box.', checks: ['Is this device on the home Wi-Fi?', 'Is the box switched on? After a power cut, give it a few minutes.'], retry: 'Try again',
   pair: 'Welcome home', how: 'Type the code shown by the box to connect this device.', keep: 'To keep Hearthold as an app, first add this page to your home screen (browser menu), then open it.', code: 'Code', go: 'Connect this device', other: 'Scan the QR code of a box',
   bad: 'Code refused: it works once, for 5 minutes. Ask the box for a new one.', leave: 'Disconnect this device', sure: 'Tap again to confirm', demo: 'Demonstration: this household is invented.', close: 'Close',
 };
@@ -186,9 +186,9 @@ function deposit(d) {
   sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
   document.body.append(sheet);
 }
-/** A page without tabs: the connection, or a box out of reach. */
-function alone(...kids) { data = null; forget(); forgetMoving(); forgetPapers(); forgetPhotos(); sheet?.close(); nav.hidden = true; main.className = 'alone'; main.replaceChildren(el('img', { src: 'icon-180.png', alt: '', width: 72, height: 72 }), ...kids.filter(Boolean)); }
-const offline = () => alone(text('h1', '', T.away), text('p', 'soft', T.offline), button('primary', load, T.retry));
+/** A page without tabs: the connection, with the door open, or a box out of reach, with the lights off. */
+function alone(how, ...kids) { data = null; forget(); forgetMoving(); forgetPapers(); forgetPhotos(); sheet?.close(); nav.hidden = true; main.className = 'alone'; const view = corner('whole', new Date(), how); view.classList.remove('corner'); main.replaceChildren(view, el('div', { className: 'under' }, ...kids.filter(Boolean))); }
+const offline = () => alone('cold unlit', text('h1', '', T.away), text('p', 'soft', T.offline), el('ul', { className: 'checks' }, ...T.checks.map((c) => text('li', '', c))), button('primary', (e) => { e.currentTarget.disabled = true; load(); }, T.retry));
 function pair(message) {
   // After the #, the code of the link reaches no server and no log; it is used only when the button is pressed.
   const input = el('input', { id: 'code', value: /^#([0-9A-Za-z-]{10,12})(\.[\w-]{43})?$/.exec(location.hash)?.[1] || '', placeholder: '·····-·····', autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, maxLength: 12 });
@@ -200,7 +200,7 @@ function pair(message) {
     e.preventDefault(); go.disabled = true;
     try { const r = await post('pair', { code: input.value }); history.replaceState(null, '', location.pathname); if (r.ok) { arrived = true; load(); } else pair(T.bad); } catch { offline(); }
   });
-  alone(text('h1', '', T.pair), text('p', 'soft', T.how), form,
+  alone('ajar cooking working', text('h1', '', T.pair), text('p', 'soft', T.how), form,
     // In the Hearthold application there is nothing to add to a home screen; it catches this address to connect to another box.
     inApp ? el('a', { className: 'quiet', href: 'app/pair', textContent: T.other }) : matchMedia('(display-mode: standalone)').matches ? null : text('p', 'soft small', T.keep));
 }

@@ -784,7 +784,7 @@ EOF
 </ul></details>
 </div>
 <details class="others" hidden><summary>$(t 'Another device')</summary></details>
-<p><small>$(t 'In the lists, it is called « Caddy Local Authority ».') $(t 'Close the browser completely, then open this page again: the warning is gone. It is the same for Firefox, which uses the certificates of Windows, macOS and Android.')</small></p>
+<details class="how"><summary>$(t 'Not found, or still a warning?')</summary><p><small>$(t 'In the lists, it is called « Caddy Local Authority ».') $(t 'Close the browser completely, then open this page again: the warning is gone. It is the same for Firefox, which uses the certificates of Windows, macOS and Android.')</small></p></details>
 </li>
 <script>
 /* The device that reads this page comes first. Decided here, in the browser: nothing is sent. */
@@ -797,18 +797,22 @@ EOF
 </script>
 EOF
 )
-  local app="${URL_HEARTHOLD%/mcp}/home/" keep="" pair=""
+  local app="${URL_HEARTHOLD%/mcp}/home/" keep="" pair="" phone begin
   [ -n "$LOCAL_NAME" ] || keep="<li class=\"step card\"><h3>$(t 'Keep this address')</h3><p>$(t 'In the settings of your router, reserve %s for the box (« static lease » or « DHCP reservation »). Otherwise, one day, nothing answers any more.' "<code>$BOX_IP</code>")</p></li>"
-  [ -n "$DOMAIN" ] || pair="<p>$(t 'On your phone, on the home Wi-Fi, open this same page and do the step before there too.')</p>"
-  # What to do the first time: all of it is written here, and the script below shows one step at a time.
-  first_steps=$(cat <<EOF
-<section id="first">
-<ol class="steps">
-$cert
+  [ -n "$DOMAIN" ] || pair="<p>$(t 'On your phone, on the home Wi-Fi, open this same page and install the certificate there too.')</p>"
+  phone=$(cat <<EOF
 <li class="step card"><h3>$(t 'Connect your phone')</h3>
 $pair<p>$(t 'The screen of the box shows a code, your phone scans it. It then shows the week, the papers and the deadlines.')</p>
 <a class="go" href="$app">$(t 'Open the house')</a>
 $(typed "$(t '%s shows the code to scan, %s the address of this page.' '<code>sudo box devices add</code>' '<code>box pair</code>')")</li>
+EOF
+)
+  begin="$cert$phone"   # the order of the first two steps, here and nowhere else
+  # What to do the first time: all of it is written here, and the script below shows one step at a time.
+  first_steps=$(cat <<EOF
+<section id="first">
+<ol class="steps">
+$begin
 <li class="step card"><h3>$(t 'Get the passwords')</h3>
 <p>$(t 'The box made one for each application. Whoever installed it opens them on a page, with buttons to copy them.')</p>
 $(typed "$(t 'On the machine of the box: %s' '<code>sudo box secrets share</code>')")</li>

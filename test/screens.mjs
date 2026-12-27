@@ -143,7 +143,7 @@ export const outside = (width) => `(() => {
 
 if (argv[1] === import.meta.filename) {
   const [folder, looks = 'light,dark,large', only = ''] = argv.slice(2), box = boxPage(), b = await open({ camera: env.CAMERA, box });
-  for (const look of looks.split(',')) for (const scene of [...SCENES, ...(box ? BOX_SCENES : [])].filter(([name]) => name.includes(only))) {
+  for (const look of looks.split(',')) for (const scene of [...SCENES, ...(box ? BOX_SCENES : [])].filter(([name]) => new RegExp(only).test(name))) {
     await b.size(390, 844); await b.look({ dark: look === 'dark', percent: look === 'large' ? 144 : 100 }); await b.show(scene, 1000);
     const whole = await b.js("document.querySelector('dialog[open], .camera') ? 0 : document.documentElement.scrollHeight");
     if (whole > 844) { await b.size(390, Math.min(whole, 2400)); await wait(300); }
