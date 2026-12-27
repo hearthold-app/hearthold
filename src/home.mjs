@@ -110,7 +110,7 @@ export class Devices {
   }
 }
 
-const FILES = { '': ['index.html', 'text/html; charset=utf-8'], 'app.mjs': ['app.mjs', 'text/javascript; charset=utf-8'], 'deposit.mjs': ['deposit.mjs', 'text/javascript; charset=utf-8'], 'visit.mjs': ['visit.mjs', 'text/javascript; charset=utf-8'], 'start.mjs': ['start.mjs', 'text/javascript; charset=utf-8'], 'scan.mjs': ['scan.mjs', 'text/javascript; charset=utf-8'], 'sw.mjs': ['sw.mjs', 'text/javascript; charset=utf-8'], 'ask.mjs': ['ask.mjs', 'text/javascript; charset=utf-8'], 'push.mjs': ['push.mjs', 'text/javascript; charset=utf-8'], 'moving.mjs': ['moving.mjs', 'text/javascript; charset=utf-8'], 'health.mjs': ['health.mjs', 'text/javascript; charset=utf-8'], 'photos.mjs': ['photos.mjs', 'text/javascript; charset=utf-8'], 'papers.mjs': ['papers.mjs', 'text/javascript; charset=utf-8'], 'privacy.mjs': ['privacy.mjs', 'text/javascript; charset=utf-8'], 'house.mjs': ['house.mjs', 'text/javascript; charset=utf-8'], 'nunito.woff2': ['nunito.woff2', 'font/woff2'], 'ui.mjs': ['ui.mjs', 'text/javascript; charset=utf-8'],
+const FILES = { '': ['index.html', 'text/html; charset=utf-8'], 'app.mjs': ['app.mjs', 'text/javascript; charset=utf-8'], 'deposit.mjs': ['deposit.mjs', 'text/javascript; charset=utf-8'], 'visit.mjs': ['visit.mjs', 'text/javascript; charset=utf-8'], 'budget.mjs': ['budget.mjs', 'text/javascript; charset=utf-8'], 'start.mjs': ['start.mjs', 'text/javascript; charset=utf-8'], 'scan.mjs': ['scan.mjs', 'text/javascript; charset=utf-8'], 'sw.mjs': ['sw.mjs', 'text/javascript; charset=utf-8'], 'ask.mjs': ['ask.mjs', 'text/javascript; charset=utf-8'], 'push.mjs': ['push.mjs', 'text/javascript; charset=utf-8'], 'moving.mjs': ['moving.mjs', 'text/javascript; charset=utf-8'], 'health.mjs': ['health.mjs', 'text/javascript; charset=utf-8'], 'photos.mjs': ['photos.mjs', 'text/javascript; charset=utf-8'], 'papers.mjs': ['papers.mjs', 'text/javascript; charset=utf-8'], 'privacy.mjs': ['privacy.mjs', 'text/javascript; charset=utf-8'], 'house.mjs': ['house.mjs', 'text/javascript; charset=utf-8'], 'nunito.woff2': ['nunito.woff2', 'font/woff2'], 'ui.mjs': ['ui.mjs', 'text/javascript; charset=utf-8'],
   'style.css': ['style.css', 'text/css; charset=utf-8'], 'manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'], 'icon-180.png': ['icon-180.png', 'image/png'], 'icon-512.png': ['icon-512.png', 'image/png'] };
 const HEADERS = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY',
   'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'" };
@@ -120,6 +120,12 @@ const deviceName = (ua) => (/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iP
 function month({ months: [m], currency, data_as_of }) {
   return { currency, as_of: data_as_of ? String(data_as_of).slice(0, 10) : null, spent: m.expenses, received: m.income,
     over: m.expenses_by_category.filter((c) => c.budgeted > 0 && c.left <= -1 && c.category !== '(masked)').map((c) => ({ name: c.category, by: -c.left })) };
+}
+
+/** The last months for the budget page: totals by category. One hidden by the rules has no name here. */
+function budgetPage({ months, currency, data_as_of }) {
+  return { currency, as_of: data_as_of ? String(data_as_of).slice(0, 10) : null, months: months.filter((m, i) => !i || m.expenses || m.income).map((m) => ({ month: m.month, partial: m.partial, spent: m.expenses, received: m.income,
+    lines: m.expenses_by_category.map((c) => ({ name: /^\((masked|uncategorized)\)$/.test(c.category) ? undefined : c.category, masked: c.category === '(masked)' || undefined, spent: c.spent, budgeted: c.budgeted ?? undefined, left: c.left ?? undefined })) })) };
 }
 
 /** What the screen lays out apart: nature, reason and amount. Nothing more than the title already says, and nothing for a confidential paper. */
@@ -217,6 +223,15 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
     try { return send(200, { ai: whoSaw(audit.file), devices: devices.list().map((d) => ({ id: d.id === device.id ? undefined : d.id, name: d.name, used: d.last_used, since: d.paired, member: d.member || undefined, me: d.id === device.id || undefined })) }); } catch (e) { log(`home: ${e.message}`); return send(502, { error: 'not available' }); }
   }
 
+  /** The budget page: the same totals as the AI, for the phones of the whole household, and only when the screen shows the budget. */
+  async function budget(send, who) {
+    if (!home.budget || who.id !== null || !who.sources.finances) return send(403, { error: 'no budget on this phone' });
+    try {
+      const tool = buildTools({ finances: who.sources.finances, policy, audit: audit.forClient('home:household') }).find((t) => t.name === 'spending_by_category');
+      return send(200, budgetPage(await tool.run({ months: 6 })));
+    } catch (e) { log(`home: ${e.message}`); return send(502, { error: 'not available' }); }
+  }
+
   /** Another device opens nothing any more, at once: a lost phone, or one nobody knows. From a phone of the whole household only, and never itself (« leave » does that). */
   async function unpair(req, send, who, device, still) {
     if (who.id !== null) return send(403, { error: 'for the whole household only' }, { Connection: 'close' });
@@ -273,7 +288,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
       return send(200, { ok: true }, { 'Set-Cookie': cookie(d.cookie, KEEP_DAYS) });
     }
     const reading = name === 'papers' || name === 'paper' || name === 'paper-thumb' || name === 'paper-file';
-    if (reading || name === 'data' || name === 'privacy' || name === 'photos' || name === 'photo' || name === 'leave' || name === 'unpair' || name === 'deposit' || name === 'ask' || name === 'explain' || name === 'push' || name === 'moving' || act) {
+    if (reading || name === 'data' || name === 'privacy' || name === 'budget' || name === 'photos' || name === 'photo' || name === 'leave' || name === 'unpair' || name === 'deposit' || name === 'ask' || name === 'explain' || name === 'push' || name === 'moving' || act) {
       const given = String(req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1);
       if (demo && name === 'ask') return ask(req, send, principals[0], 'demo');
       if (demo && name === 'explain') return explain(req, send, principals[0], 'demo');
@@ -281,6 +296,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
       if (demo && photos && name.startsWith('photo')) return picture();
       if (demo && reading) return paper(name, send, principals[0], url.searchParams, req, res);
       if (demo && name === 'privacy') return privacy(send, principals[0], {});
+      if (demo && name === 'budget') return budget(send, principals[0]);
       if (demo) return name === 'data' ? send(200, await data(principals[0], {})) : send(403, { error: 'not in the demo' }, { Connection: 'close' });
       const d = devices.find(given);
       // The member is looked up every time: once out of the configuration, their devices open nothing.
@@ -290,6 +306,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
       if (!who) return send(401, { error: 'not paired' }, given ? { 'Set-Cookie': cookie('', 0) } : {});
       if (reading) return paper(name, send, who, url.searchParams, req, res);
       if (name === 'privacy') return privacy(send, who, d);
+      if (name === 'budget') return budget(send, who);
       if (name === 'unpair') return unpair(req, send, who, d, () => !!devices.find(given));
       if (name === 'ask') return ask(req, send, who, d.id, () => !!devices.find(given));
       if (name === 'explain') return explain(req, send, who, d.id, () => !!devices.find(given));

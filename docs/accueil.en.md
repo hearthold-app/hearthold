@@ -21,7 +21,7 @@ Everything is ready: `box devices add` shows a QR code to scan ([box.en.md](box.
 }
 ```
 
-`public_url` is the HTTPS address of Hearthold as the phone sees it. **HTTPS is required**: without it, the browser refuses to keep the key. `"budget": true` adds the budget of the month, for phones paired with `--household` only.
+`public_url` is the HTTPS address of Hearthold as the phone sees it. **HTTPS is required**: without it, the browser refuses to keep the key. `"budget": true` adds the Budget page, for phones paired with `--household` only: spent and received, the last six months, where the money goes, and what exceeds the planned budget or the habit (25% and 20 more than the average, from three full months on). Totals by category, never an operation.
 
 ```
 hearthold home pair --member camille --config hearthold.json   # what Camille may see

@@ -15,7 +15,7 @@ Une page pour le téléphone, à l'adresse `/home/` de Hearthold : les rendez-vo
 
 `public_url` est l'adresse HTTPS de Hearthold vue du téléphone. **HTTPS est obligatoire** : sans lui, le navigateur refuse de garder la clé.
 
-`"budget": true` ajoute le budget du mois : dépensé, reçu et budgets dépassés. Seuls les téléphones reliés avec `--household` le voient. C'est éteint par défaut, car un écran de téléphone se montre facilement. Les catégories masquées comptent dans le total, sans être nommées.
+`"budget": true` ajoute la page Budget : dépensé et reçu, les six derniers mois, où va l'argent, et ce qui dépasse le budget prévu ou l'habitude (25 % et 20 € de plus que la moyenne, à partir de trois mois complets). Des totaux par catégorie, jamais une opération. Seuls les téléphones reliés avec `--household` le voient. C'est éteint par défaut, car un écran de téléphone se montre facilement. Les catégories masquées comptent dans le total, sans être nommées.
 
 **Au début, la maison est vide** : l'accueil propose de commencer de zéro (un premier papier, un rendez-vous, un abonnement) ou d'emmener vos données de Google, d'Apple ou d'ailleurs. Rien n'oblige à importer, et vous pouvez le faire plus tard, dans Maison. Ces deux choix disparaissent au premier papier rangé ou au premier rendez-vous proche.
 

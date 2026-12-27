@@ -7,7 +7,7 @@ import { loadConfig } from '../src/config.mjs';
 import { buildApp } from '../src/app.mjs';
 import { createHttpServer } from '../src/http.mjs';
 import { Policy } from '../src/privacy.mjs';
-import { today } from '../src/dates.mjs';
+import { addMonths, today } from '../src/dates.mjs';
 import { createHome, Devices, parseHome } from '../src/home.mjs';
 
 const TOKEN = 'x'.repeat(40);
@@ -241,4 +241,26 @@ test('home: a phone cut off while its own request is still arriving cuts nobody'
     r.on('error', failed); r.write(body.slice(0, 5)); setTimeout(() => { devices.remove(id); r.end(body.slice(5)); }, 200);
   });
   assert.equal(code, 401); assert.deepEqual(devices.list().map((d) => d.id), [other]);
+});
+
+test('home: the budget page gives totals by category, to the whole household only, and never names a hidden one', async () => {
+  const day = today(), months = [0, 1, 2, 3, 4].map((n) => addMonths(day.slice(0, 7) + '-01', -n).slice(0, 7));
+  const row = (month, category, amount, budgeted, group = null) => ({ month, category, group, income: amount > 0, account: 'J', account_id: 'j', amount: amount * 100, budgeted: budgeted && budgeted * 100, transactions: 1, payee: 'Boucher Durand' });
+  const rows = months.flatMap((m, i) => [row(m, 'Salaire', 2000), row(m, 'Courses', i ? -300 : -450, 400), row(m, 'Psy', -90, 50, 'Santé'), row(m, null, -10)]);
+  const finances = { async snapshot() { return { budget: 'B', currency: 'EUR', updated: day, accounts: [], link: null, rows }; } };
+  const open = async (budget) => {
+    const s = createHttpServer({ server: app.server, token: TOKEN, sources: app.sources, cfg: { http: {} },
+      home: createHome({ home: { ...parseHome({ budget }), state_dir: dir }, principals: [{ id: null, sources: { finances } }, { id: 'camille', sources: { finances } }], policy: new Policy({ finances: { hidden_categories: ['Santé'] } }), audit: app.audit }) });
+    await new Promise((r) => s.listen(0, '127.0.0.1', r));
+    return { s, get: (cookie) => fetch(`http://127.0.0.1:${s.address().port}/home/budget`, { headers: cookie ? { Cookie: cookie } : {} }) };
+  };
+  const mine = await connect(null), on = await open(true), off = await open(false);
+  const r = await on.get(mine), text = await r.text(), b = JSON.parse(text);
+  const refused = [(await on.get(await connect('camille'))).status, (await on.get()).status, (await off.get(mine)).status];
+  on.s.close(); off.s.close();
+  assert.deepEqual(refused, [403, 401, 403]);
+  assert.equal(b.months.length, 5, 'a month with nothing in it is left out');
+  assert.equal(b.months[0].partial, true);
+  assert.deepEqual(b.months[0].lines.map((l) => [l.name, l.masked, l.spent, l.left]), [['Courses', undefined, 450, -50], [undefined, true, 90, -40], [undefined, undefined, 10, undefined]]);
+  assert.doesNotMatch(text, /Psy|Santé|masked\)|Boucher/);
 });

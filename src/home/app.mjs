@@ -9,7 +9,7 @@ const T = fr ? {
   free: 'Rien de prévu aujourd\'hui.', nothing: 'Rien de prévu ces 7 prochains jours.', tasks: 'À faire', late: 'En retard', soon: 'Dans les 7 jours', later: 'Plus tard', none: 'Aucune échéance dans les 30 jours.', pay: 'À payer d\'ici 30 jours', payments: (n) => `${n} paiement${n > 1 ? 's' : ''} d'abonnement`,
   when: (n, d) => (n < -1 ? `En retard de ${-n} jours` : n === -1 ? 'En retard d\'un jour' : n === 0 ? 'Aujourd\'hui' : n === 1 ? 'Demain' : n <= 7 ? `Dans ${n} jours` : `Le ${day(d, { day: 'numeric', month: 'long' })}`), others: (n) => (n > 1 ? `Et ${n} autres` : 'Et une autre'), boxIll: 'La box a besoin d\'un coup d\'œil',
   papers: 'Papiers', photos: 'Photos', ask: 'Demander', roomPapers: 'Tout est rangé ici', roomPhotos: 'Vos souvenirs', roomSubs: 'Ce qui revient chaque mois', roomPays: (m) => `${m} d'ici 30 jours`, roomBudget: 'Vos comptes', roomKeys: 'Le coffre du foyer', roomAsk: 'Une question ? La maison répond', roomMoving: 'Apporter agendas et contacts', roomPrivacy: 'Tout est bien gardé',
-  secret: 'Papier confidentiel', busy: 'Occupé', all: 'Journée', end: 'Fin d\'abonnement', payment: 'Abonnement', budget: 'Budget du mois', spent: 'dépensés', received: (m) => `sur ${m} reçus`, over: 'Budgets dépassés', asof: 'Chiffres au', links: 'Applications', device: 'Cet appareil',
+  secret: 'Papier confidentiel', busy: 'Occupé', all: 'Journée', end: 'Fin d\'abonnement', payment: 'Abonnement', spent: 'dépensés', overN: (n) => (n > 1 ? `${n} budgets dépassés` : 'Un budget dépassé'), links: 'Applications', device: 'Cet appareil',
   down: 'Indisponible pour le moment.', away: 'La box est injoignable', offline: 'Rien n\'est perdu : tout est resté sur la box.', checks: ['Cet appareil est-il sur le Wi-Fi de la maison ?', 'La box est-elle allumée ? Après une coupure, laissez-lui quelques minutes.'], retry: 'Réessayer',
   pair: 'Bienvenue à la maison', how: 'Tapez le code affiché par la box pour relier cet appareil.', keep: 'Pour garder Hearthold comme une appli, ajoutez d\'abord cette page à votre écran d\'accueil (menu du navigateur), puis ouvrez-la.', code: 'Code', go: 'Relier cet appareil', other: 'Scanner le QR code d\'une box',
   bad: 'Code refusé : il ne sert qu\'une fois et pendant 5 minutes. Demandez-en un nouveau sur la box.', leave: 'Ne plus relier cet appareil', sure: 'Toucher encore pour confirmer', demo: 'Démonstration : ce foyer est inventé.', close: 'Fermer',
@@ -19,12 +19,13 @@ const T = fr ? {
   free: 'Nothing planned today.', nothing: 'Nothing planned in the next 7 days.', tasks: 'To do', late: 'Late', soon: 'Within 7 days', later: 'Later', none: 'No deadline in the next 30 days.', pay: 'To pay within 30 days', payments: (n) => `${n} subscription payment${n > 1 ? 's' : ''}`,
   when: (n, d) => (n < -1 ? `${-n} days late` : n === -1 ? 'One day late' : n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n <= 7 ? `In ${n} days` : `On ${day(d, { day: 'numeric', month: 'long' })}`), others: (n) => `And ${n} more`, boxIll: 'The box needs a look',
   papers: 'Papers', photos: 'Photos', ask: 'Ask', roomPapers: 'Everything is filed here', roomPhotos: 'Your memories', roomSubs: 'What comes back each month', roomPays: (m) => `${m} within 30 days`, roomBudget: 'Your accounts', roomKeys: 'The vault of the household', roomAsk: 'A question? The house answers', roomMoving: 'Bring calendars and contacts', roomPrivacy: 'All is well kept',
-  secret: 'Confidential paper', busy: 'Busy', all: 'All day', end: 'Subscription ends', payment: 'Subscription', budget: 'Budget this month', spent: 'spent', received: (m) => `of ${m} received`, over: 'Budgets exceeded', asof: 'Figures as of', links: 'Applications', device: 'This device',
+  secret: 'Confidential paper', busy: 'Busy', all: 'All day', end: 'Subscription ends', payment: 'Subscription', spent: 'spent', overN: (n) => (n > 1 ? `${n} budgets exceeded` : 'One budget exceeded'), links: 'Applications', device: 'This device',
   down: 'Not available for now.', away: 'The box cannot be reached', offline: 'Nothing is lost: everything stayed on the box.', checks: ['Is this device on the home Wi-Fi?', 'Is the box switched on? After a power cut, give it a few minutes.'], retry: 'Try again',
   pair: 'Welcome home', how: 'Type the code shown by the box to connect this device.', keep: 'To keep Hearthold as an app, first add this page to your home screen (browser menu), then open it.', code: 'Code', go: 'Connect this device', other: 'Scan the QR code of a box',
   bad: 'Code refused: it works once, for 5 minutes. Ask the box for a new one.', leave: 'Disconnect this device', sure: 'Tap again to confirm', demo: 'Demonstration: this household is invented.', close: 'Close',
 };
 const { askBar, askView, forget, title: askTitle } = await import('./ask.mjs');
+const { budgetView, title: budgetTitle } = await import('./budget.mjs');
 const { pushSection } = await import('./push.mjs');
 const { papersView, paperView, forget: forgetPapers, title: papersTitle } = await import('./papers.mjs');
 const { corner, house, nothing } = await import('./house.mjs');
@@ -95,6 +96,7 @@ const SCREENS = {
   privacy: (d) => (d.privacy ? privacyView(d) : []),
   start: (d) => startView(d, { kindOf: linkIcon, add: () => sheet?.showModal() }),
   moving: (d) => (d.moving ? movingView() : []),
+  budget: (d) => (d.budget !== undefined ? budgetView(d.links.find((l) => linkIcon(l.name) === 'wallet' && web(l.url))?.url) : []),
   week(d) {
     if (!d.events) return [d.events === null ? empty(T.down) : nothing(T.nothing)];
     const map = days(d);
@@ -114,15 +116,7 @@ const SCREENS = {
       part(T.late, isLate), part(T.soon, (e) => e.days >= 0 && e.days <= 7), part(T.later, (e) => e.days > 7), all.length ? null : nothing(T.none)];
   },
   more(d) {
-    const out = [], b = d.budget;
-    if (b === null) out.push(section(T.budget, empty(T.down)));
-    else if (b) {
-      const bar = el('progress', { max: Math.max(b.received, b.spent, 1), value: b.spent, className: b.spent > b.received && b.received ? 'over' : '' });
-      bar.setAttribute('aria-label', T.budget);
-      out.push(el('section', { className: 'total' }, text('h2', '', T.budget), text('p', 'sum', money(b.spent, b.currency)), text('p', 'why', b.received ? `${T.spent} ${T.received(money(b.received, b.currency))}` : T.spent), b.received ? bar : null,
-        b.as_of && b.as_of < d.today ? text('p', 'why', `${T.asof} ${day(b.as_of, { day: 'numeric', month: 'long' })}`) : null));
-      if (b.over.length) out.push(section(T.over, list(b.over.map((c) => el('li', { className: 'late' }, el('div', { className: 'row' }, text('span', 'name', c.name), text('span', 'cost', `+${money(c.by, b.currency)}`)))))));
-    }
+    const out = [];
     out.push(el('section', { className: 'rooms' }, ...rooms(d)));
     if (d.demo) return [...out, section('', button('quiet again', tour, visitTitle)), empty(T.demo)];
     if (d.push) out.push(pushSection(d.push, load));
@@ -144,16 +138,16 @@ function rooms(d) {
   const inside = {
     paper: [d.papers && '#/papers', late ? T.lateN(late) : T.roomPapers], photo: [d.photos && '#/photos', T.roomPhotos],
     repeat: [null, one ? T.roomPays(money(pays.reduce((n, e) => n + e.amount, 0), pays[0].currency, 2)) : T.roomSubs],
-    wallet: [null, b ? `${money(b.spent, b.currency)} ${T.spent}` : T.roomBudget], key: [null, T.roomKeys],
+    wallet: [b !== undefined && '#/budget', b === null ? T.down : !b ? T.roomBudget : b.over.length ? T.overN(b.over.length) : `${money(b.spent, b.currency)} ${T.spent}`], key: [null, T.roomKeys],
   };
   const linked = d.links.map((l) => { const k = linkIcon(l.name), [own, why] = inside[k] || []; return room(k, l.name, why, own || l.url); }), has = (k) => d.links.some((l) => linkIcon(l.name) === k);
   return [d.papers && !has('paper') ? room('paper', T.papers, inside.paper[1], '#/papers') : null, d.photos && !has('photo') ? room('photo', T.photos, T.roomPhotos, '#/photos') : null, ...linked,
-    d.assistant ? room('spark', T.ask, T.roomAsk, '#/ask') : null, d.moving ? room('home', movingTitle, T.roomMoving, '#/moving') : null, d.privacy ? room(d.box === undefined || d.box?.ok ? 'shield' : 'warn', privacyTitle, d.box === undefined || d.box?.ok ? T.roomPrivacy : T.see, '#/privacy') : null].filter(Boolean);
+    b !== undefined && !has('wallet') ? room('wallet', budgetTitle, inside.wallet[1], '#/budget') : null, d.assistant ? room('spark', T.ask, T.roomAsk, '#/ask') : null, d.moving ? room('home', movingTitle, T.roomMoving, '#/moving') : null, d.privacy ? room(d.box === undefined || d.box?.ok ? 'shield' : 'warn', privacyTitle, d.box === undefined || d.box?.ok ? T.roomPrivacy : T.see, '#/privacy') : null].filter(Boolean);
 }
 
 // ---------------------------------------------------------------- the frame
 // Where one is in the house: [corner, words above the title].
-const PLACE = { week: 'kitchen', due: 'study', photos: 'attic', ask: 'door', papers: 'post', privacy: 'cat', more: 'house', start: 'house', moving: 'house' };
+const PLACE = { week: 'kitchen', due: 'study', budget: 'study', photos: 'attic', ask: 'door', papers: 'post', privacy: 'cat', more: 'house', start: 'house', moving: 'house' };
 const tab = () => { const t = /^#\/([a-z]+)(\/\d+)?$/.exec(location.hash)?.[1]; return t && Object.hasOwn(SCREENS, t) ? t : 'home'; };
 const ICON = { home: 'home', week: 'calendar', due: 'due', more: 'more' };
 function draw(moved) {
@@ -161,8 +155,8 @@ function draw(moved) {
   const t = (tab() === 'ask' && !data.assistant) || (/^paper/.test(tab()) && !data.papers) || (tab() === 'privacy' && !data.privacy) ? 'home' : tab(), d = data, late = dues(d).filter(isLate).length;
   const paint = () => {
     main.className = `on-${t}`;
-    main.replaceChildren(...(t === 'home' ? [] : [PLACE[t] ? corner(PLACE[t]) : null, el('header', {}, T.at[PLACE[t]] ? text('p', 'eyebrow', T.at[PLACE[t]]) : null, text('h1', '', T.tabs[t] || ({ ask: askTitle, photos: photosTitle, privacy: privacyTitle, moving: movingTitle, start: startTitle }[t] || papersTitle)))]).filter(Boolean), ...SCREENS[t](d).filter(Boolean));
-    const tabs = Object.keys(ICON).map((k) => { const a = el('a', { href: `#/${k}`, className: 'tab' }, el('span', { className: 'pill' }, icon(ICON[k]), k === 'due' && late ? text('i', 'badge', String(late)) : null), text('span', '', T.tabs[k])); if (k === t || (k === 'more' && /^(paper|photos|privacy|moving|start)/.test(t))) a.setAttribute('aria-current', 'page'); return a; });
+    main.replaceChildren(...(t === 'home' ? [] : [PLACE[t] ? corner(PLACE[t]) : null, el('header', {}, T.at[PLACE[t]] ? text('p', 'eyebrow', T.at[PLACE[t]]) : null, text('h1', '', T.tabs[t] || ({ ask: askTitle, photos: photosTitle, privacy: privacyTitle, budget: budgetTitle, moving: movingTitle, start: startTitle }[t] || papersTitle)))]).filter(Boolean), ...SCREENS[t](d).filter(Boolean));
+    const tabs = Object.keys(ICON).map((k) => { const a = el('a', { href: `#/${k}`, className: 'tab' }, el('span', { className: 'pill' }, icon(ICON[k]), k === 'due' && late ? text('i', 'badge', String(late)) : null), text('span', '', T.tabs[k])); if (k === t || (k === 'more' && /^(paper|photos|privacy|budget|moving|start)/.test(t))) a.setAttribute('aria-current', 'page'); return a; });
     if (d.deposit) { const add = button('add', () => sheet.showModal(), icon('add')); add.setAttribute('aria-label', T.add); tabs.splice(2, 0, add); }
     nav.replaceChildren(...tabs); nav.hidden = false; nav.setAttribute('aria-label', T.nav);
     if (touring && t === 'home') { touring = false; requestAnimationFrame(() => visit({ door: d.assistant, done: () => { arrived = false; if (d.fresh) location.hash = '#/start'; else draw(); } })); }
