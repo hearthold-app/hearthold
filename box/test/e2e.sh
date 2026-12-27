@@ -242,7 +242,8 @@ box alerts on --to http://127.0.0.1:18998/topic >"$OUT" 2>&1 && fail "an address
 box alerts on --to http://127.0.0.1:18999/topic >"$OUT" 2>&1 || fail "box alerts on"
 [ "$(messages)" = 1 ] || fail "no test message"
 systemctl is-active -q hearthold-box-alerts.timer || fail "the timer of the alerts does not run"
-systemctl stop hearthold-box-alerts.timer
+# The timer checks at once on a machine up for five minutes: that check must not see what is broken on purpose below.
+systemctl stop hearthold-box-alerts.timer hearthold-box-alerts.service; rm -f "$BOX/alerts.state"
 [ "$(stat -c %a "$BOX/secrets/alert_url")" = 600 ] || fail "the address of the alerts can be read by others ($(stat -c %A "$BOX/secrets/alert_url"))"
 docker stop "$(docker ps -q --filter label=com.docker.compose.project=hearthold-box --filter label=com.docker.compose.service=wallos)" >/dev/null
 box check >"$OUT" 2>&1 && fail "box check does not see a stopped application"
@@ -251,7 +252,7 @@ state > "$OUT"; grep -q '"wallos does not work' "$OUT" || fail "the home page do
 docker exec "$(docker ps -q --filter label=com.docker.compose.project=hearthold-box --filter label=com.docker.compose.service=hearthold)" cat /health/health.json > "$OUT" 2>&1 || true
 grep -q '"app-wallos"' "$OUT" || { cat "$OUT"; fail "the screen of the household does not learn about the stopped application"; }
 grep -q '"total_mb":[1-9]' "$OUT" || { cat "$OUT"; fail "the screen of the household does not know the free space"; }
-box alerts watch; [ "$(messages)" = 1 ] || fail "told at once, before it lasts"
+box alerts watch; [ "$(messages)" = 1 ] || { cat "$MSG"; journalctl -u hearthold-box-alerts.service --no-pager | tail -n 5; fail "told at once, before it lasts"; }
 box alerts watch; box alerts watch
 [ "$(messages)" = 2 ] || fail "a problem that lasts: $(messages) messages instead of 2"
 grep -q 'wallos does not work' "$MSG" || fail "the message does not name the application"
