@@ -7,7 +7,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 ### Ajouté
 
 - **Des scans propres** depuis le téléphone, au lieu de photos brutes : la feuille est trouvée, redressée, mise en A4 et blanchie, avec un aperçu et des coins à ajuster au doigt. Rien ne quitte le téléphone avant « Envoyer ». Essayé dans Chrome avec une caméra simulée, pas encore sur un vrai téléphone.
-- **Expliquer un courrier**, dans les papiers du téléphone quand l'assistant est allumé : qui écrit, ce qu'on vous demande, avant quand, en mots simples. Une date ou un montant absent du papier n'est jamais affiché, et un papier confidentiel n'est pas envoyé à l'IA. Essayé avec des réponses préparées, pas encore avec un vrai modèle.
+- **Expliquer un courrier**, dans les papiers du téléphone quand l'assistant est allumé : qui écrit, ce qu'on vous demande, avant quand, en mots simples. Un nombre ou une date absents du papier ne sont pas affichés, ni aucun lien ou numéro de téléphone, et l'écran dit quand il a écarté quelque chose ; un papier confidentiel n'est pas envoyé à l'IA. Essayé avec des réponses préparées, pas encore avec un vrai modèle.
 
 ## [0.14.0-alpha.1] - 2026-12-27
 

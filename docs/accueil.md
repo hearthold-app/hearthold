@@ -58,7 +58,8 @@ La clé éventuelle va dans `HEARTHOLD_LLM_KEY`. Le modèle doit savoir appeler 
 Avec l'assistant et les papiers allumés (`"papers": true`), un papier ouvert sur le téléphone a un bouton « Expliquer ce courrier » : qui écrit et pourquoi, ce qu'on vous demande, avant quand. Rien n'est envoyé avant d'avoir touché ce bouton.
 
 - **Mêmes règles que pour les questions** : un papier confidentiel n'est pas montré à l'IA, les numéros longs sont masqués, la limite du jour est commune.
-- **Vérifié sur le papier** : une date ou un montant de trois chiffres ou plus que le courrier ne contient pas n'est jamais affiché ; un lien ou une adresse non plus.
+- **Vérifié sur le papier** : un nombre ou une date que le courrier ne contient pas n'est pas affiché. Un lien, un numéro de téléphone, une adresse e-mail ou un compte ne l'est jamais, même s'il y est : c'est ce qu'une arnaque voudrait vous faire suivre. Quand une partie est écartée, l'écran le dit.
+- Ce contrôle ne voit pas tout, par exemple une phrase fausse sans aucun chiffre.
 - L'IA peut quand même se tromper : vérifiez sur le papier avant de payer ou de répondre. Elle ne dit jamais qu'un courrier est authentique.
 
 ## Lire ses papiers

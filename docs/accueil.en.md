@@ -83,7 +83,8 @@ The key, if any, goes in `HEARTHOLD_LLM_KEY`. The model must be able to call too
 With the assistant and the papers on (`"papers": true`), a paper opened on the phone has an "Explain this letter" button: who writes and why, what you are asked to do, before when. Nothing is sent before you tap it.
 
 - **Same rules as for questions**: a confidential paper is not shown to the AI, long numbers are masked, the daily limit is shared.
-- **Checked against the paper**: a date, or an amount of three digits or more, that the letter does not contain is never shown; nor is a link or an address.
+- **Checked against the paper**: a number or a date that the letter does not contain is not shown. A link, a phone number, an e-mail address or a bank account never is, even when the letter has it: that is what a fraud would have you follow. When a part is held back, the screen says so.
+- This check does not see everything, for example a false sentence without any number.
 - The AI can still be wrong: check on the paper before paying or replying. It never says that a letter is genuine.
 
 ## The photos
