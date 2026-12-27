@@ -1,0 +1,21 @@
+# Critical flaws of the images of the box looked at one by one. Each comes back by itself at its date.
+vulnerabilities:
+  - id: CVE-2025-68121
+    paths: ["usr/local/bin/gosu"]
+    statement: Postgres and the database of Immich. gosu only changes user at start and opens no TLS connection.
+    expired_at: 2027-03-31
+  - id: CVE-2026-137199
+    statement: Actual. cross-spawn, on Windows only.
+    expired_at: 2027-03-31
+  - id: CVE-2026-118333
+    statement: Gotenberg 8, Chromium. JavaScript is off and only its own files open. Waiting for a Paperless that speaks Gotenberg 9.
+    expired_at: 2027-01-31
+  - id: CVE-2026-118337
+    statement: Gotenberg 8, Chromium. As above.
+    expired_at: 2027-01-31
+  - id: CVE-2026-153128
+    statement: Gotenberg 8, Chromium. As above.
+    expired_at: 2027-01-31
+  - id: CVE-2026-49875
+    statement: Tika. In the SOAP side of CXF; the Tika server only uses its REST side. Waiting for a corrected Tika 3.
+    expired_at: 2027-01-31

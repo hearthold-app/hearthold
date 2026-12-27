@@ -51,7 +51,10 @@ jobs:
       matrix:
         app: ${{ fromJSON(needs.list.outputs.images) }}
     steps:
-      - name: Trivy (critical, with a fix available)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Trivy (critical, with a fix available, not in trivy-accepted.yaml)
         env:
           IMAGE: ${{ matrix.app.image }}
-        run: docker run --rm aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 image --scanners vuln --severity CRITICAL --ignore-unfixed --no-progress --timeout 15m --exit-code 1 "$IMAGE"
+        run: docker run --rm -v "$PWD/.github:/accepted:ro" aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 image --ignorefile /accepted/trivy-accepted.yaml --scanners vuln --severity CRITICAL --ignore-unfixed --no-progress --timeout 15m --exit-code 1 "$IMAGE"
