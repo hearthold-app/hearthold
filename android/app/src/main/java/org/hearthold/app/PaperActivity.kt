@@ -196,7 +196,8 @@ class PaperActivity : Activity() {
                 frame.post { if (view === web && !isDestroyed) { stop(); frame.addView(messageView(R.string.paper_failed, R.string.retry, again)) } }
                 return true
             }
-            override fun shouldInterceptRequest(view: WebView, r: WebResourceRequest): WebResourceResponse {
+            override fun shouldInterceptRequest(view: WebView, r: WebResourceRequest): WebResourceResponse? {
+                if (r.isForMainFrame && r.url.scheme == "data") return null   // the page made below: it is asked here too
                 val n = r.url.lastPathSegment?.toIntOrNull()
                 val image = if (r.url.host == HOST && n != null && n in sizes.indices) page(n) else null
                 return if (image != null) WebResourceResponse(type, null, ByteArrayInputStream(image))
