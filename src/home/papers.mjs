@@ -69,7 +69,7 @@ function explained(d, id, lost) {
     if (!r?.what && !r?.warn) { go.disabled = false; return out.replaceChildren(note(T[r?.error] || T.model)); }
     go.remove();
     out.replaceChildren(el('section', { className: 'panel letter' }, r.warn ? text('p', 'alert', T.fraud) : null, r.what ? text('p', '', r.what) : null, r.asks.length ? text('h3', '', T.todo) : r.warn || r.unsure || r.partial ? null : text('p', 'why', T.nothing),
-      r.asks.length ? el('ul', {}, ...r.asks.map((a) => el('li', {}, a.by ? text('strong', '', T.before(full(a.by))) : null, text('span', '', a.do)))) : null, r.unsure ? text('p', 'known', T.unsure) : null, r.partial ? text('p', 'known', T.partial) : null, text('p', 'why', T.check)));
+      r.asks.length ? el('ul', {}, ...r.asks.map((a) => el('li', {}, a.by ? text('strong', '', T.before(full(a.by))) : null, text('span', '', a.do)))) : null, r.unsure ? text('p', 'known', T.unsure) : null, r.partial ? text('p', 'known', T.partial) : null, r.warn ? null : text('p', 'why', T.check)));
     sent.remove(); out.scrollIntoView({ block: 'start', behavior: 'smooth' });
   });
   return el('div', { className: 'explain' }, out, go, sent);
