@@ -21,8 +21,9 @@ function described(name) {
   if (!m || (m[2] && !'supplemental-metadata'.startsWith(m[2].toLowerCase()))) return null;
   return m[3] ? m[1].replace(/(\.[^./]*)?$/, (ext) => m[3] + ext) : m[1];
 }
-/** In the bin of Google Photos, says its description. Without one that can be read: no. */
-async function inGoogleBin(card) {
+/** `name`, as in `files` of scan(), is in the bin of Google Photos, says its description in `cards`. Without one that can be read: no. */
+export async function inGoogleBin(cards, name) {
+  const card = cards.get(nfc(name));
   if (!card) return false;
   try { const l = []; for await (const b of card()) l.push(b); return JSON.parse(Buffer.concat(l).toString('utf8')).trashed === true; } catch { return false; }
 }
@@ -157,7 +158,7 @@ export async function importPhotos({ mode, dir, url, user, password, key, work, 
       let bin = 0;
       for (const [s, l] of unsure) {
         const more = l.length - (there.get(s) || 0); let out = 0;
-        if (look) for (const f of l) if (out < more && await inGoogleBin(x.cards.get(nfc(f.name)))) out++;
+        if (look) for (const f of l) if (out < more && await inGoogleBin(x.cards, f.name)) out++;
         bin += out; left.push(...l.slice(0, more - out));
       }
       const need = left.length ? sum(left) * 1.2 + KEEP_FREE : 0; // thumbnails and converted videos
