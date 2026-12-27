@@ -8,6 +8,7 @@ import readline from 'node:readline';
 import { clean } from './importer.mjs';
 import { tr } from './lang.mjs';
 import { openZipFile } from './zip-file.mjs';
+import { bearer, immichCall, must } from './immich-call.mjs';
 
 const GB = 1e9, KEY = 'hearthold-import', KEEP_FREE = 5 * GB, SHOWN = 30, CARDS = 3000;
 // Without asset.delete nor anything of the administrator: tried with immich-go v0.32.0 and Immich 4.0.1.
@@ -67,22 +68,12 @@ export function scan(dir) {
   return { sources: [...zips, ...folders].map((f) => path.join(dir, f)), files, cards, others: [...others], gaps };
 }
 
-function immich({ url, fetchImpl }) {
-  const api = url.replace(/\/+$/, '') + '/api';
-  return async (method, where, { body, auth } = {}) => {
-    const r = await fetchImpl(api + where, { method, redirect: 'error', body: body && JSON.stringify(body), signal: AbortSignal.timeout(60_000), headers: { Accept: 'application/json', ...(body && { 'Content-Type': 'application/json' }), ...auth } })
-      .catch(() => { throw new Error(tr('Immich does not answer')); });
-    return { status: r.status, ok: r.ok, body: await r.json().catch(() => ({})) };
-  };
-}
-const must = (r, what) => { if (!r.ok) throw new Error(tr('Immich: %s (HTTP %s)', what, r.status)); return r.body; };
-
 /** Someone's own key, or the account of the household for the time of `use(auth)`. */
 async function signedIn(call, { user, password, key }, use) {
   if (key) return use({ 'x-api-key': key });
   const login = await call('POST', '/auth/login', { body: { email: `${user}@hearthold.invalid`, password } });
   if (!login.ok) throw new Error(tr('Immich does not let the box in: its password was changed. Make a key in Immich (your account, API keys) and give it with --key-file'));
-  const auth = { Authorization: `Bearer ${login.body.accessToken}` };
+  const auth = bearer(login.body.accessToken);
   try { return await use(auth); } finally { await call('POST', '/auth/logout', { auth, body: {} }).catch(() => {}); }
 }
 /** The keys made for an import, this one or one that was cut. */
@@ -140,7 +131,7 @@ const show = (n) => clean(n.replace(/^Takeout\/[^/]+\//i, ''), 120);
  * where Immich keeps its photos. work/report.txt: the whole lists of names, when they do not fit on the screen.
  */
 export async function importPhotos({ mode, dir, url, user, password, key, work, free, log = () => {}, fetchImpl = fetch }) {
-  const call = immich({ url, fetchImpl }), none = { total: 0, fresh: 0, missing: 0 };
+  const call = immichCall({ url, fetchImpl, timeout: 60_000 }), none = { total: 0, fresh: 0, missing: 0 };
   return signedIn(call, { user, password, key }, async (auth) => {
     if (mode === 'done') { if (!key) await sweep(call, auth); return none; }
     if (mode === 'open') {

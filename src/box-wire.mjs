@@ -10,6 +10,7 @@ import dns from 'node:dns/promises';
 import { qrTerminal } from './qr.mjs';
 import { tr } from './lang.mjs';
 import { Llm, isLocalHost } from './llm.mjs';
+import { bearer, immichCall, must } from './immich-call.mjs';
 
 const SEED = {
   fr: {
@@ -129,31 +130,25 @@ export async function wireActual({ url, passwordFile, fetchImpl = fetch, log = (
  * read assets, for Hearthold; `view`: another one, which opens reduced images, for the phones of the household. Returns the key to store, or null: already there, or an account the box did not make.
  */
 export async function wireImmich({ url, user, passwordFile, haveKey, view = false, fetchImpl = fetch, log = () => {}, wait = {} }) {
-  const api = url.replace(/\/+$/, '') + '/api';
-  await waitFor(api + '/server/ping', { fetchImpl, ...wait });
-  const call = async (path, { body, token } = {}) => {
-    const r = await fetchImpl(api + path, { method: body ? 'POST' : 'GET', redirect: 'error', body: body && JSON.stringify(body),
-      headers: { Accept: 'application/json', ...(body && { 'Content-Type': 'application/json' }), ...(token && { Authorization: `Bearer ${token}` }) } });
-    return { status: r.status, ok: r.ok, body: await r.json().catch(() => ({})) };
-  };
-  const must = (r, what) => { if (!r.ok) throw new Error(tr('Immich: %s (HTTP %s)', what, r.status)); return r.body; };
+  await waitFor(url.replace(/\/+$/, '') + '/api/server/ping', { fetchImpl, ...wait });
+  const call = immichCall({ url, fetchImpl });
   const password = readSecret(passwordFile, 'Immich password');
   const email = `${user}@hearthold.invalid`;
-  const config = must(await call('/server/config'), tr('could not read its state'));
+  const config = must(await call('GET', '/server/config'), tr('could not read its state'));
   if (!config.isInitialized) {
-    must(await call('/auth/admin-sign-up', { body: { name: user, email, password } }), tr('refused the household account'));
+    must(await call('POST', '/auth/admin-sign-up', { body: { name: user, email, password } }), tr('refused the household account'));
     log(tr('immich: household account %s created', email));
   } else if (haveKey) { log(tr('immich: account and key already there')); return null; }
-  const login = await call('/auth/login', { body: { email, password } });
+  const login = await call('POST', '/auth/login', { body: { email, password } });
   if (config.isInitialized && !login.ok) { // the password was changed, or the account made by someone else: not ours to touch
     log(view ? tr('immich: the box cannot sign in, so the phones will not show the photos. Make a key with the permissions asset.read and asset.view in Immich, put it in secrets/immich_view_key and run install.sh again') : tr('immich: WARNING: the box cannot sign in, so Hearthold will not read the photos. Make a key with the permission asset.read in Immich, put it in secrets/immich_api_key and run install.sh again'));
     return null;
   }
-  const token = must(login, tr('refused to sign in')).accessToken;
-  if (!config.isOnboarded) must(await call('/system-metadata/admin-onboarding', { token, body: { isOnboarded: true } }), tr('could not finish its setup'));
-  const key = must(await call('/api-keys', { token, body: { name: view ? 'hearthold-photos' : 'hearthold', permissions: view ? ['asset.read', 'asset.view'] : ['asset.read'] } }), tr('refused the read-only key')).secret;
+  const auth = bearer(must(login, tr('refused to sign in')).accessToken);
+  if (!config.isOnboarded) must(await call('POST', '/system-metadata/admin-onboarding', { auth, body: { isOnboarded: true } }), tr('could not finish its setup'));
+  const key = must(await call('POST', '/api-keys', { auth, body: { name: view ? 'hearthold-photos' : 'hearthold', permissions: view ? ['asset.read', 'asset.view'] : ['asset.read'] } }), tr('refused the read-only key')).secret;
   if (!key) throw new Error(tr('Immich: no key in its answer'));
-  await call('/auth/logout', { token, body: {} });
+  await call('POST', '/auth/logout', { auth, body: {} });
   log(view ? tr('immich: read-only key for the photos on the phones created') : tr('immich: read-only key for Hearthold created'));
   return key;
 }
@@ -165,28 +160,22 @@ const INVENTORY_KEY = 'hearthold-inventory';
  * that was cut is removed by the next. done: remove it, nothing else. Returns the key, or null when the box cannot sign in.
  */
 export async function wireImmichInventory({ url, user, passwordFile, album = 'Inventaire', done = false, fetchImpl = fetch, log = () => {} }) {
-  const api = url.replace(/\/+$/, '') + '/api';
-  const call = async (method, path, { body, token } = {}) => {
-    const r = await fetchImpl(api + path, { method, redirect: 'error', body: body && JSON.stringify(body), signal: AbortSignal.timeout(30_000),
-      headers: { Accept: 'application/json', ...(body && { 'Content-Type': 'application/json' }), ...(token && { Authorization: `Bearer ${token}` }) } }).catch(() => { throw new Error(tr('Immich does not answer')); });
-    return { status: r.status, ok: r.ok, body: await r.json().catch(() => ({})) };
-  };
-  const must = (r, what) => { if (!r.ok) throw new Error(tr('Immich: %s (HTTP %s)', what, r.status)); return r.body; };
+  const call = immichCall({ url, fetchImpl, timeout: 30_000 });
   const login = await call('POST', '/auth/login', { body: { email: `${user}@hearthold.invalid`, password: readSecret(passwordFile, 'Immich password') } });
   if (!login.ok) { log(tr('immich: the box cannot sign in, so the inventory comes without photos')); return null; }
-  const token = login.body.accessToken;
+  const auth = bearer(login.body.accessToken);
   try {
-    for (const k of must(await call('GET', '/api-keys', { token }), tr('could not read its keys'))) if (k.name === INVENTORY_KEY) must(await call('DELETE', `/api-keys/${encodeURIComponent(k.id)}`, { token }), tr('could not remove the key of the inventory'));
+    for (const k of must(await call('GET', '/api-keys', { auth }), tr('could not read its keys'))) if (k.name === INVENTORY_KEY) must(await call('DELETE', `/api-keys/${encodeURIComponent(k.id)}`, { auth }), tr('could not remove the key of the inventory'));
     if (done) return null;
     const same = (x) => String(x ?? '').normalize('NFC').trim().toLowerCase();
-    if (!must(await call('GET', '/albums', { token }), tr('could not read its albums')).some((a) => same(a.albumName) === same(album))) {
-      must(await call('POST', '/albums', { token, body: { albumName: album } }), tr('refused the album'));
+    if (!must(await call('GET', '/albums', { auth }), tr('could not read its albums')).some((a) => same(a.albumName) === same(album))) {
+      must(await call('POST', '/albums', { auth, body: { albumName: album } }), tr('refused the album'));
       log(tr('immich: album « %s » created: put the photos of your objects in it', album));
     }
-    const key = must(await call('POST', '/api-keys', { token, body: { name: INVENTORY_KEY, permissions: ['album.read', 'asset.read', 'asset.view'] } }), tr('refused the read-only key')).secret;
+    const key = must(await call('POST', '/api-keys', { auth, body: { name: INVENTORY_KEY, permissions: ['album.read', 'asset.read', 'asset.view'] } }), tr('refused the read-only key')).secret;
     if (!key) throw new Error(tr('Immich: no key in its answer'));
     return key;
-  } finally { await call('POST', '/auth/logout', { token, body: {} }).catch(() => {}); }
+  } finally { await call('POST', '/auth/logout', { auth, body: {} }).catch(() => {}); }
 }
 
 /**
