@@ -16,6 +16,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 ### Corrigé
 
 - Un nom d'outil qui n'est pas du texte est refusé, au lieu d'une erreur interne.
+- Une adresse écrite avec deux barres (`//home/…`) est refusée. Elle était lue comme une autre, ce qui contournait un filtre par chemin placé devant Hearthold ; les clés restaient demandées.
 
 ### Sécurité du projet
 
