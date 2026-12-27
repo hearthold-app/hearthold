@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { watch, words, subscriptionChecksTool, readPayments } from '../src/price-watch.mjs';
+import { watch, words, readPayments } from '../src/price-watch.mjs';
 import { Policy } from '../src/privacy.mjs';
 import { parseMembers, scopeSources } from '../src/members.mjs';
 import { buildTools } from '../src/tools.mjs';
