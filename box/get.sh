@@ -25,11 +25,24 @@ no_download() { say 'download failed: %s' 'échec du téléchargement : %s' "$1"
 newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sed 's/-/~/' | sort -V | tail -n 1 | sed 's/~/-/')" = "$1" ]; }
 latest() { # the highest version with a signed archive; 1: no answer
   local list v
-  list=$(get "https://api.github.com/repos/$REPO/releases?per_page=30") || return 1
+  list=$(get --retry 0 "https://api.github.com/repos/$REPO/releases?per_page=30" 2>/dev/null) || { followed; return; }
   list=$(printf '%s' "$list" | grep -oE '"browser_download_url": *"[^"]+"' | sed -E 's/.*"([^"]+)"$/\1/') || true
   for v in $(printf '%s\n' "$list" | sed -nE "s#^https://github.com/$REPO/releases/download/v([0-9][0-9A-Za-z.-]*)/hearthold-box-\1\.tar\.gz\$#\1#p"); do
     if printf '%s\n' "$list" | grep -qxF "https://github.com/$REPO/releases/download/v$v/hearthold-box-$v.tar.gz.sigstore.json"; then printf '%s\n' "$v"; fi
   done | sed 's/-/~/' | sort -V | tail -n 1 | sed 's/~/-/'
+}
+
+# GitHub answers its API sixty times an hour to one address, which many homes may share: the public feed has no such limit.
+# (No second try above: curl would wait as long as GitHub says, up to an hour.)
+# It names versions, not their files: the highest one whose archive and signature are there.
+followed() {
+  local list v url
+  list=$(get "https://github.com/$REPO/releases.atom") || return 1
+  for v in $(printf '%s\n' "$list" | sed -nE "s#.*<link [^>]*href=\"https://github.com/$REPO/releases/tag/v([0-9][0-9A-Za-z.-]*)\".*#\1#p" | sed 's/-/~/' | sort -rV | sed 's/~/-/' | head -n 5); do
+    url="https://github.com/$REPO/releases/download/v$v/hearthold-box-$v.tar.gz"
+    if get -I -o /dev/null "$url" 2>/dev/null && get -I -o /dev/null "$url.sigstore.json" 2>/dev/null; then printf '%s\n' "$v"; return 0; fi
+  done
+  return 1
 }
 
 # Called by bring, where « set -e » does not work: each command that may fail says what happens then.
