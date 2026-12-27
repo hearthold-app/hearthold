@@ -1,7 +1,7 @@
 name: iOS
 on:
-  pull_request:
-    paths: ['ios/**', 'src/home/**', 'src/home.mjs', 'src/push.mjs', 'src/papers.mjs', '.github/workflows/ios.yml']
+  push:
+    branches: [essai/ios-blocage]
 permissions:
   contents: read
 concurrency:
@@ -11,7 +11,7 @@ concurrency:
 jobs:
   simulator:
     runs-on: macos-26-intel   # standard machine: free for a public repository; the arm64 ones were often not to be had
-    timeout-minutes: 45
+    timeout-minutes: 90
     env:
       BOX: ${{ github.workspace }}/ios-box
     steps:
@@ -39,24 +39,22 @@ jobs:
           show() { tee -a "$RUNNER_TEMP/build.log" | grep -E "error:|warning: |Test Case|Executed|NOTE: |\*\* |failed"; }
           run build-for-testing | show
           # Compiled first, then the simulator, waited for until it is really up: busy with both, it never starts the tests of the screen.
-          for try in 1 2; do
+          for try in 1; do
             xcrun simctl boot "$phone" || true   # kept on afterwards, for its log
             xcrun simctl bootstatus "$phone" -b
             # The first page of a new simulator takes minutes to come: this one, of the pretended box, is not part of the tests.
             xcrun simctl openurl "$phone" "$(sed -E 's#(https://[0-9.]+):.*#\1/hearthold-box-root.crt#' "$BOX/link.txt")" || true; sleep 90
             rm -rf "$RUNNER_TEMP/result.xcresult"; : > "$RUNNER_TEMP/build.log"; rc=0
-            TEST_RUNNER_BOX_FOLDER="$BOX" run test-without-building -resultBundlePath "$RUNNER_TEMP/result.xcresult" -parallel-testing-enabled NO | show || rc=$?
-            [ "$rc" != 0 ] || exit 0
-            # Once more, only when the tests of the screen did not start at all. A test that fails is a failure.
-            if [ "$try" = 2 ] || ! grep -q 'failed to initialize for UI testing' "$RUNNER_TEMP/build.log" || grep -q "Test Case .*failed" "$RUNNER_TEMP/build.log"; then exit "$rc"; fi
-            xcrun simctl shutdown "$phone" || true
+            break
           done
-      - name: pictures
-        if: always()
-        run: |
-          cat "$RUNNER_TEMP/box.log" || true
-          xcrun simctl spawn booted log show --last 15m --style compact --predicate 'process == "Hearthold" AND (subsystem == "org.hearthold.app" OR eventMessage CONTAINS[c] "ATS" OR eventMessage CONTAINS "NSURLError" OR eventMessage CONTAINS "Trust")' | cut -c1-400 | tail -60 || true
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/result.xcresult" --output-path "$RUNNER_TEMP/pictures" || true
+          mkdir -p "$RUNNER_TEMP/pictures"
+          # What the application does, seen from outside every few seconds, with the load of the machine.
+          ( while :; do p=$(pgrep -n -x Hearthold) && { date -u +%T; uptime; sample "$p" 1 5 -mayDie 2>/dev/null | sed -n '/Call graph/,/Total number/p' | head -60; echo =====; } >> "$RUNNER_TEMP/pictures/samples.txt"; sleep 3; done ) &
+          for n in 1 2 3 4 5 6; do
+            echo "== $n $(date -u +%T)" | tee -a "$RUNNER_TEMP/pictures/samples.txt"
+            TEST_RUNNER_BOX_FOLDER="$BOX" run test-without-building -only-testing:HeartholdUITests/PairUITests/testNotifications -parallel-testing-enabled NO | show || true
+          done
+          kill %1 || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
