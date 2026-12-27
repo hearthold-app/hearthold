@@ -9,7 +9,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 - **Visite de la maison** : une lumière sur une chose à la fois, avec quelques mots, pour comprendre l'écran d'accueil en une minute. Proposée quand la maison est vide ou que l'appareil vient d'être relié, jamais imposée ; on peut la passer à tout moment et la refaire depuis Maison.
 
 - **Vigie** remplace Vie privée : « La maison est bien gardée », ou ce qu'il y a à faire, une carte par chose. Un appareil perdu, inconnu ou qui ne sert plus se coupe d'ici, en deux touches, depuis un téléphone de tout le foyer. L'état de la box y est aussi.
-- **Budget** : ce qui est dépensé et ce qu'il reste, les six derniers mois, où va l'argent, et ce qui dépasse le budget prévu ou l'habitude. Des totaux par catégorie, jamais une opération. Seulement avec `"budget": true`, sur les téléphones de tout le foyer.
+- **Budget** : ce qui est dépensé et ce qu'il reste, les six derniers mois, où va l'argent, et ce qui dépasse le budget prévu ou l'habitude. Des totaux par catégorie, jamais une opération. Sur les téléphones de tout le foyer seulement. La box l'affiche dès qu'un budget existe dans Actual, sans l'ouvrir à l'IA de l'appli (`"budget": "screen"`) ; un téléphone déjà relié ne le montre qu'après avoir été relié à nouveau.
 
 ### Modifié
 

@@ -77,7 +77,7 @@ The key, if any, goes in `HEARTHOLD_LLM_KEY`. The model must be able to call too
 - **What goes to the model**: the question, and what the tools found, after the [privacy rules](confidentialite.en.md) and the narrowing by member. Confidential papers do not go; bank account and long numbers are masked, even when typed in the question.
 - **`at_home: true`** shows "nothing leaves the house". Set it only when the model really runs at home: a local gateway may pass everything on to an outside service, and Hearthold cannot know.
 - **Outside service**: read its terms (training on your data, retention, country) before choosing it.
-- **Read-only**: the assistant has no tool that writes, even when another AI may add reminders. It sees the budget only when the screen shows it (`"budget": true`, phones of the household).
+- **Read-only**: the assistant has no tool that writes, even when another AI may add reminders. It sees the budget only with `"budget": true`, on phones of the household. With `"budget": "screen"`, the page shows and the assistant knows nothing of it: that is the setting of the box, and only a phone connected after it was set shows the budget (connect the others again).
 - **No surprise bill**: the limit of the day covers the whole household and survives a restart. On top of it, 30 questions an hour for each phone.
 - Under each answer: the papers shown to the AI. The conversation is kept neither on the phone nor on the box; the audit log records the tools called, with their search words.
 - An AI can be wrong: open the paper before paying or signing.

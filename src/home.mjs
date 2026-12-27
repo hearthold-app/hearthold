@@ -27,7 +27,8 @@ export function parseHome(raw = {}) {
   const h = { enabled: false, state_dir: 'home-state', public_url: null, links: [], budget: false, deposit: false, assistant: false, assistant_tokens_per_day: 150000, photos: false, moving: false, notifications: false, papers: false, notifications_at: '08:00', timezone: 'Europe/Paris', ...raw };
   for (const k of Object.keys(h)) if (!['enabled', 'state_dir', 'public_url', 'links', 'budget', 'deposit', 'assistant', 'assistant_tokens_per_day', 'photos', 'moving', 'notifications', 'papers', 'notifications_at', 'timezone'].includes(k)) throw new Error(`home: unknown setting "${k}"`);
   if (typeof h.enabled !== 'boolean') throw new Error('home.enabled: true or false');
-  for (const k of ['budget', 'deposit', 'assistant', 'photos', 'moving', 'notifications', 'papers']) if (typeof h[k] !== 'boolean') throw new Error(`home.${k}: true or false`);
+  if (h.budget !== 'screen' && typeof h.budget !== 'boolean') throw new Error('home.budget: true, false or "screen" (the page without the assistant)');
+  for (const k of ['deposit', 'assistant', 'photos', 'moving', 'notifications', 'papers']) if (typeof h[k] !== 'boolean') throw new Error(`home.${k}: true or false`);
   if (!(Number.isInteger(h.assistant_tokens_per_day) && h.assistant_tokens_per_day >= 10000 && h.assistant_tokens_per_day <= 100000000)) throw new Error('home.assistant_tokens_per_day: integer in 10000..100000000');
   if (typeof h.notifications_at !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(h.notifications_at)) throw new Error('home.notifications_at: a time such as "08:00"');
   try { localTime(new Date(0), h.timezone); } catch { throw new Error('home.timezone: unknown time zone'); }
@@ -52,10 +53,10 @@ export class Devices {
 
   static read(file) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } }
 
-  /** A new code; it replaces the previous one. `member`: null for the whole household. `deposit`: this phone may add papers. `photos`: it shows those of the household. */
-  newCode(member, deposit = false, photos = false) {
+  /** A new code; it replaces the previous one. `member`: null for the whole household. `deposit`: this phone may add papers. `photos`, `budget`: it shows those of the household. */
+  newCode(member, deposit = false, photos = false, budget = false) {
     const code = Array.from({ length: 10 }, () => ALPHABET[crypto.randomInt(ALPHABET.length)]).join('');
-    this.write(this.pairing, { hash: sha(code), member, deposit, photos: photos && member === null, expires: Date.now() + CODE_MINUTES * 60e3, tries: 0 });
+    this.write(this.pairing, { hash: sha(code), member, deposit, photos: photos && member === null, budget: budget && member === null, expires: Date.now() + CODE_MINUTES * 60e3, tries: 0 });
     return `${code.slice(0, 5)}-${code.slice(5)}`;
   }
 
@@ -71,7 +72,7 @@ export class Devices {
     }
     drop(); // before the device exists: if this fails, nothing is given
     const id = crypto.randomBytes(4).toString('hex'), key = crypto.randomBytes(32).toString('base64url');
-    this.write(path.join(this.dir, `${id}.json`), { hash: sha(key), member: p.member, deposit: p.deposit === true, photos: p.photos === true, name, created: today() });
+    this.write(path.join(this.dir, `${id}.json`), { hash: sha(key), member: p.member, deposit: p.deposit === true, photos: p.photos === true, budget: p.budget === true, name, created: today() });
     return { id, cookie: `${id}.${key}` };
   }
 
@@ -86,7 +87,7 @@ export class Devices {
       if (Date.now() - used > KEEP_DAYS * DAY) { this.remove(m[1]); return null; }
       if (Date.now() - used > 3600e3) fs.utimesSync(file, new Date(), new Date()); // never creates the file again
     } catch { return null; }
-    return { id: m[1], member: d.member, name: d.name, deposit: d.deposit === true, photos: d.photos === true };
+    return { id: m[1], member: d.member, name: d.name, deposit: d.deposit === true, photos: d.photos === true, budget: d.budget === true };
   }
 
   /** A device by its number, for what is sent to it without it asking: { member }, or null once removed or forgotten. */
@@ -156,7 +157,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
     const { sources } = who, seen = audit.forClient(`home:${who.id || 'household'}`);
     const part = async (f) => { try { return await f(); } catch (e) { log(`home: ${e.message}`); return null; } }; // one source down: the rest still shows
     const cal = buildTools({ calendar: sources.calendar, policy, audit: seen }).find((t) => t.name === 'upcoming_events');
-    const spending = home.budget && who.id === null && sources.finances ? buildTools({ finances: sources.finances, policy, audit: seen }).find((t) => t.name === 'spending_by_category') : null;
+    const spending = showsBudget(who, device) && sources.finances ? buildTools({ finances: sources.finances, policy, audit: seen }).find((t) => t.name === 'spending_by_category') : null;
     const [week, due, money] = await Promise.all([
       cal ? part(() => cal.run({ days: 7 })) : undefined,
       sources.documents || sources.subscriptions ? part(async () => (await collectDeadlines({ ...sources, policy }, addDays(today(), -7), addDays(today(), HORIZON)))
@@ -181,7 +182,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
     try { for await (const c of req) { size += c.length; if (size > 65536) return send(413, { error: 'too large' }, { Connection: 'close' }); chunks.push(c); } } catch { return; }
     try { const b = JSON.parse(Buffer.concat(chunks).toString('utf8')); turns = parseTurns(b.turns); lang = b.lang === 'en' ? 'en' : 'fr'; } catch { /* refused below */ }
     if (!turns) return send(400, { error: 'a question is expected' });
-    const tools = askable(buildTools({ ...who.sources, englishOnly, policy, audit: audit.forClient(`ask:${who.id || 'household'}`) }), home.budget && who.id === null);
+    const tools = askable(buildTools({ ...who.sources, englishOnly, policy, audit: audit.forClient(`ask:${who.id || 'household'}`) }), home.budget === true && who.id === null); // « screen »: for the eyes of the household, not for the AI
     const r = await assistant.answer({ device, turns, tools, lang, still });
     if (r.error === 'gone') return send(401, { error: 'not paired' }, { 'Set-Cookie': cookie('', 0) });
     if (r.papers) r.papers = r.papers.map((p) => ({ title: p.title, link: demo ? undefined : p.link }));
@@ -223,9 +224,11 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
     try { return send(200, { ai: whoSaw(audit.file), devices: devices.list().map((d) => ({ id: d.id === device.id ? undefined : d.id, name: d.name, used: d.last_used, since: d.paired, member: d.member || undefined, me: d.id === device.id || undefined })) }); } catch (e) { log(`home: ${e.message}`); return send(502, { error: 'not available' }); }
   }
 
+  /** « screen » is what a box writes by itself: only a phone connected after that, and told so, shows the money. `true` is written by hand, for every phone of the household. */
+  const showsBudget = (who, device) => who.id === null && (home.budget === true || (home.budget === 'screen' && (demo || !!device?.budget)));
   /** The budget page: the same totals as the AI, for the phones of the whole household, and only when the screen shows the budget. */
-  async function budget(send, who) {
-    if (!home.budget || who.id !== null || !who.sources.finances) return send(403, { error: 'no budget on this phone' });
+  async function budget(send, who, device) {
+    if (!showsBudget(who, device) || !who.sources.finances) return send(403, { error: 'no budget on this phone' });
     try {
       const tool = buildTools({ finances: who.sources.finances, policy, audit: audit.forClient('home:household') }).find((t) => t.name === 'spending_by_category');
       return send(200, budgetPage(await tool.run({ months: 6 })));
@@ -306,7 +309,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
       if (!who) return send(401, { error: 'not paired' }, given ? { 'Set-Cookie': cookie('', 0) } : {});
       if (reading) return paper(name, send, who, url.searchParams, req, res);
       if (name === 'privacy') return privacy(send, who, d);
-      if (name === 'budget') return budget(send, who);
+      if (name === 'budget') return budget(send, who, d);
       if (name === 'unpair') return unpair(req, send, who, d, () => !!devices.find(given));
       if (name === 'ask') return ask(req, send, who, d.id, () => !!devices.find(given));
       if (name === 'explain') return explain(req, send, who, d.id, () => !!devices.find(given));

@@ -51,7 +51,7 @@ test('dry run: every file of the box, images pinned by digest, no secret outside
   assert.deepEqual(Object.keys(extra), ['paperless', 'caldav', 'actual', 'wallos', 'immich', 'pdf', 'home'], 'passwords are never linked to Hearthold');
   assert.equal(extra.home.enabled, true); assert.equal(extra.home.public_url, 'https://192.168.1.10:8444');
   assert.deepEqual(extra.home.links.map((l) => `${l.name} ${l.url.slice(-4)}`), ['Papiers 8443', 'Budget 8446', 'Abonnements 8447', 'Photos 8448', 'Coffre 8449']);
-  parseHome(extra.home); assert.equal(extra.home.notifications, true); assert.equal(extra.home.assistant, undefined, 'no AI until it is chosen');
+  parseHome(extra.home); assert.equal(extra.home.notifications, true); assert.equal(extra.home.assistant, undefined, 'no AI until it is chosen'); assert.equal(extra.home.budget, 'screen', 'the budget on the screen, not to an AI');
   assert.equal(extra.caldav.url, 'http://radicale:5232/famille/');
   assert.equal(extra.caldav.username, 'hearthold');
   assert.equal(extra.caldav.write, false);

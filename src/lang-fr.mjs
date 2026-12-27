@@ -117,6 +117,7 @@ export const FR = {
   '--member or --household, not both': '--member ou --household, pas les deux',
   'unknown member: %s': 'membre inconnu : %s',
   'whose phone? --member %s, or --household to show everything': 'le téléphone de qui ? --member %s, ou --household pour tout montrer',
+  ' It will also see the budget.': ' Il verra aussi le budget.',
   ' It will also see the photos.': ' Il verra aussi les photos.',
   ' It may ADD calendars and contacts (Moving in).': ' Il pourra AJOUTER des agendas et des contacts (Emménager).',
   'the calendars (caldav) are not in hearthold.json': 'les agendas (caldav) ne sont pas dans hearthold.json',
