@@ -10,7 +10,6 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0-alpha.1"
-        testInstrumentationRunner = "org.hearthold.app.VaultTry"
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     dependenciesInfo { includeInApk = false; includeInBundle = false }   // a block only Google can read: F-Droid refuses it

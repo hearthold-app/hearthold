@@ -2,18 +2,10 @@
 
 Elle ouvre l'écran du foyer servi par la box, sans certificat à installer : le QR code de `box devices add` porte l'empreinte de la box. Android 10 au minimum. Pas de service Google, pas de compte, pas de relais.
 
-## Verrou et coffre
+## Verrou
 
 - **Verrou** : si le téléphone a un code, un schéma ou une empreinte, l'application le demande avant de montrer l'écran du foyer ou un papier, puis de nouveau après une minute hors de l'application. Le travail en cours n'est pas perdu : une page déjà photographiée ou un fichier choisi attendent sous le verrou. L'aperçu dans la liste des applications récentes est vide. Sans code sur le téléphone, elle s'ouvre directement.
 - **Pas verrouillé** : « Partager » vers Paperless, qui n'affiche que le nom des fichiers partagés, et l'écran pour relier le téléphone.
-- **Clé du tunnel** (`Vault.kt`, pas encore utilisée) : créée sur le téléphone, chiffrée par le coffre d'Android (Keystore). Les fichiers de l'application copiés ailleurs n'ouvrent rien. Pas de code sur le téléphone, pas de clé. Une application qui prend tous les droits du téléphone peut encore s'en servir, tant qu'elle y est.
-
-Le coffre n'existe que sur un téléphone. Cet essai remplace la clé du tunnel : à lancer sur un téléphone d'essai.
-
-```sh
-./gradlew installDebug installDebugAndroidTest
-adb shell am instrument -w org.hearthold.app.test/org.hearthold.app.VaultTry
-```
 
 ## Compiler
 

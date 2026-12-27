@@ -63,7 +63,6 @@ class Box private constructor(val origin: String, rootDer: ByteArray?) {
                 cookies.forEach { setCookie(box.home, it) }
                 flush()
             }
-            TunnelKey.forget(c)   // the key of the former connection
             Notices.stop(c)   // another connection: to be asked for again
             store(c).edit().clear().putString("origin", box.origin).putString("root", root?.let { Base64.encodeToString(it, Base64.NO_WRAP) }).commit()
             return box
