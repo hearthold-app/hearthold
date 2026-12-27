@@ -21,7 +21,7 @@ Everything is ready: `box devices add` shows a QR code to scan ([box.en.md](box.
 }
 ```
 
-`public_url` is the HTTPS address of Hearthold as the phone sees it. **HTTPS is required**: without it, the browser refuses to keep the key. `"budget": true` adds the budget of the month, for phones paired with `--household` only.
+`public_url` is the HTTPS address of Hearthold as the phone sees it. **HTTPS is required**: without it, the browser refuses to keep the key. `"budget": true` adds the Budget page, for phones paired with `--household` only: spent and received, the last six months, where the money goes, and what exceeds the planned budget or the habit (25% and 20 more than the average, from three full months on). Totals by category, never an operation.
 
 ```
 hearthold home pair --member camille --config hearthold.json   # what Camille may see
@@ -57,9 +57,11 @@ The code works **once, for 5 minutes**; five wrong tries cancel it. To keep Hear
 - A member sees only the papers that are theirs.
 - The file goes through the box without being copied there. Opened or saved on the phone, it follows the settings of the phone.
 
-## Privacy: what the AI saw
+## Watch: is the house well kept?
 
-On the phones of the whole household, the "Privacy" page counts, over 7 days, the papers shown to an AI and those kept from it, says where the AI of the app runs and lists the connected devices. It reads the audit log (`audit.file`): without a log, it says so instead of showing zero. No title and no question appear there.
+On the phones of the whole household, the "Watch" page says what there is to do, or that all is well: the state of the box, and the devices not opened for 60 days. "Cut its access" closes the house to a lost or unknown device, at once, in two taps. The phone of a single member does not have this page.
+
+It also counts, over 7 days, the papers shown to an AI and those kept from it, says where the AI of the app runs and lists the connected devices. It reads the audit log (`audit.file`): without a log, it says so instead of showing zero. No title and no question appear there.
 
 ## Asking the house a question (assistant)
 
@@ -75,7 +77,7 @@ The key, if any, goes in `HEARTHOLD_LLM_KEY`. The model must be able to call too
 - **What goes to the model**: the question, and what the tools found, after the [privacy rules](confidentialite.en.md) and the narrowing by member. Confidential papers do not go; bank account and long numbers are masked, even when typed in the question.
 - **`at_home: true`** shows "nothing leaves the house". Set it only when the model really runs at home: a local gateway may pass everything on to an outside service, and Hearthold cannot know.
 - **Outside service**: read its terms (training on your data, retention, country) before choosing it.
-- **Read-only**: the assistant has no tool that writes, even when another AI may add reminders. It sees the budget only when the screen shows it (`"budget": true`, phones of the household).
+- **Read-only**: the assistant has no tool that writes, even when another AI may add reminders. It sees the budget only with `"budget": true`, on phones of the household. With `"budget": "screen"`, the page shows and the assistant knows nothing of it: that is the setting of the box, and only a phone connected after it was set shows the budget (connect the others again).
 - **No surprise bill**: the limit of the day covers the whole household and survives a restart. On top of it, 30 questions an hour for each phone.
 - Under each answer: the papers shown to the AI. The conversation is kept neither on the phone nor on the box; the audit log records the tools called, with their search words.
 - An AI can be wrong: open the paper before paying or signing.

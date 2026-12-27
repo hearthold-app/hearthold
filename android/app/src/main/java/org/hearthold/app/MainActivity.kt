@@ -291,7 +291,7 @@ class MainActivity : LockedActivity() {
         private const val QUICK = 1_000L
         private const val PATIENCE = 25_000L
         private const val ENGINE = 93      // Object.hasOwn, the newest thing the page cannot do without
-        private const val SKY = "(()=>{const h=document.querySelector('.house');return((document.getElementById('main')||{}).childElementCount?1:0)+' '+(h?getComputedStyle(h).getPropertyValue('--s1').trim():'')})()"
+        private const val SKY = "(()=>{const h=[...document.querySelectorAll('.house')].find(e=>{const r=e.getBoundingClientRect();return r.left<1&&r.top+scrollY<1});return((document.getElementById('main')||{}).childElementCount?1:0)+' '+(h?getComputedStyle(h).getPropertyValue('--s1').trim():'')})()"
         private const val FILES = 1
         private const val CAMERA = 2
         private const val NOTICES = 3

@@ -313,6 +313,8 @@ export function mergeMissing({ configFile, extraFile, writtenFile, log = () => {
   }
   // The photos too: only a phone connected after that, and told so, shows them.
   if (!added.includes('home') && cfg.home && extra.home?.photos && !('photos' in cfg.home)) { cfg.home.photos = true; added.push('home.photos'); }
+  // The budget likewise.
+  if (!added.includes('home') && cfg.home && extra.home?.budget && !('budget' in cfg.home)) { cfg.home.budget = extra.home.budget; added.push('home.budget'); }
   // Reading the papers: every phone was already told that it sees them, within the privacy rules. A « false » written by hand stays.
   if (!added.includes('home') && cfg.home && extra.home?.papers && !('papers' in cfg.home)) { cfg.home.papers = true; added.push('home.papers'); }
   if (added.length || moved.length) writeConfig(configFile, cfg);
