@@ -13,6 +13,7 @@ CHECKED="$BOX_DIR/backup.checked"     # same, for the weekly check
 NOTED="$BOX_DIR/backup.noted"         # exists once somebody confirmed having the password outside the box; box status asks until then
 WAITING="$BOX_DIR/backup.waiting"     # exists between « box restore » on a new box and its end: no backup of an empty or half restored box meanwhile
 UNIT=/etc/systemd/system/hearthold-box-backup
+STAMP=/var/lib/systemd/timers/stamp-hearthold-box-backup.timer   # where systemd keeps the last night (Persistent=)
 
 # shellcheck source=box/lib/i18n.sh
 . "${BASH_SOURCE[0]%/*}/i18n.sh"; load_lang "$(sed -n 's/^BOX_LANG=//p' "$BOX_DIR/state.env" 2>/dev/null || true)"
@@ -331,6 +332,9 @@ WantedBy=timers.target
 EOF
   chmod 644 "$UNIT.service" "$UNIT.timer"
   systemctl daemon-reload
+  # The last night of a box removed since is still in there: systemd would catch up at once, and back up an empty box before
+  # « box restore ». A timer that starts here counts from now; one already running keeps its own.
+  systemctl is-active -q hearthold-box-backup.timer || { mkdir -p -m 755 "${STAMP%/*}" && touch -- "$STAMP"; } || true
   systemctl enable --now hearthold-box-backup.timer >/dev/null 2>&1 || warn 'could not start the nightly backup (systemctl status hearthold-box-backup.timer)'
 }
 
