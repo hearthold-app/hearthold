@@ -2,8 +2,6 @@ name: Public installation
 # What a family does, on a machine without Docker: the very command of the page of the release, Enter at each question, then
 # « box check ». After each release, or by hand. Nothing of this repository is used but what is published.
 on:
-  push:   # temporary, until it is on main
-    branches: [feat/essai-get]
   workflow_call:
     inputs:
       version:
