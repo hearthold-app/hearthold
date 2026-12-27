@@ -95,10 +95,14 @@ const AT_A_MACHINE = /distributeur|automate|terminal|guichet|application|apparei
 const BLOCKED = /\b(?:est|a ete|is|has been) (?:\w+ )?(?:bloque|suspendu|desactive|retenu|blocked|suspended|seized)/, NOW = /aujourd'hui|immediatement|sous (?:24|48) ?h|today|immediately|within (?:24|48) ?h/;
 const CHILD = /\b(?:maman|papa|mamie|papi|mum|mom|dad|grandma)\b/, NEW_NUMBER = /(?:change|nouveau) (?:de )?(?:numero|telephone)|new (?:number|phone)/, HELP = /virement|envoyer de l'argent|payer|avancer|transfer|send (?:me )?money|pay\b/;
 // Addresses made to look like those of a public service or of the post. An address cut by the scanner, « impots.gouv », accuses nobody.
-const HOST = /(?<![\w.-])(?:[a-z0-9-]+\.)+[a-z]{2,}(?![\w-])/g;
 const BORROWED = /(?:^|[.-])(?:gouv|antai|ameli|la-?poste|colissimo|chronopost)(?=[.-])/, TRUE_HOST = /(?:^|\.)(?:gouv(?:\.[a-z]{2,3}){1,2}|(?:ameli|laposte|colissimo|chronopost)\.(?:fr|com|net))$/;
 const KNOWN = /(?:^|\.)(?:gouv\.fr|(?:ameli|caf|urssaf|edf|engie|laposte|colissimo|chronopost)\.fr)$/;
-const hosts = (s) => s.match(HOST) || [];
+/** The web addresses of a text. Cut at the dots rather than matched whole: a text made to be slow stays quick. */
+const hosts = (s) => (s.match(/[\w.-]+/g) || []).flatMap((run) => {
+  const labels = run.split('.'), bad = labels.findIndex((l) => !/^[a-z0-9-]+$/.test(l)), kept = bad < 0 ? labels : labels.slice(0, bad);
+  while (kept.length && !/^[a-z]{2,}$/.test(kept.at(-1))) kept.pop();
+  return kept.length > 1 ? [kept.join('.')] : [];
+});
 
 function suspect(read) {
   const t = plain(read).replace(/’/g, "'"), sentences = t.split(/[.!?;]\s/);
