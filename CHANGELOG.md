@@ -9,7 +9,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 ### Corrigé
 
 - Un message de l'IA qui n'était pas un objet JSON (un simple texte, un nombre) arrêtait Hearthold, relancé aussitôt par la box. Il fallait le jeton d'accès. Il est maintenant refusé.
-- Paperless 3.6.3 : une faille critique d'une bibliothèque vidéo de son image est corrigée.
+- Paperless passe en 3.6.3.
 
 ### Sécurité du projet
 

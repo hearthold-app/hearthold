@@ -19,3 +19,6 @@ vulnerabilities:
   - id: CVE-2026-49875
     statement: Tika. In the SOAP side of CXF; the Tika server only uses its REST side. Waiting for a corrected Tika 3.
     expired_at: 2027-01-31
+  - id: CVE-2026-135736
+    statement: Paperless. In libavfilter (deband), which its image does not have; the packages named here are built from the same source.
+    expired_at: 2027-01-31
