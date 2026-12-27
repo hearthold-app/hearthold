@@ -13,7 +13,7 @@ import { checkLetter, dateWritten } from '../src/letter.mjs';
 const cfg = loadConfig({ demo: true }), app = buildApp(cfg, { log: () => {} }), temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'letter-'));
 const TEXT = 'Régie des eaux. Votre facture de 1 245,50 € est à régler avant le 5 janvier 2027. Sans réponse sous 30 jours, une pénalité de 45,00 € sera ajoutée. Contrat 778899.';
 const model = (answer) => { const seen = []; return { seen, async chat(messages, tools) { seen.push({ messages, tools }); if (answer instanceof Error) throw answer; return { text: typeof answer === 'string' ? answer : JSON.stringify(answer), calls: [], usage: { input: 10, output: 5 } }; } }; };
-const make = (llm, tokensPerDay = 100000) => { const a = createAssistant({ llm, policy: cfg.policy, stateDir: temp(), tokensPerDay }); return (doc, more = {}) => a.explain({ device: 'd', read: async () => ({ title: 'Facture', text: TEXT, ...doc }), lang: 'fr', ...more }); };
+const make = (llm, tokensPerDay = 100000) => { const a = createAssistant({ llm, policy: cfg.policy, stateDir: temp(), tokensPerDay }); return (doc, more = {}) => a.explain({ device: 'd', read: async () => ({ title: 'Facture', date: '2026-12-20', text: TEXT, ...doc }), lang: 'fr', ...more }); };
 
 test('letter: a date counts only when it is written in the letter, year included', () => {
   for (const t of ['le 5 janvier 2027', 'LE 05/01/2027', '5.1.27', '5 - 01 - 2027', '2027-01-05', 'January 5th, 2027', '5 janv. 2027', '5\njanvier  2027']) assert.ok(dateWritten('2027-01-05', t), t);
@@ -37,6 +37,12 @@ test('letter: numbers made up, cut, or taken for others', () => {
   assert.ok(one('Payer 89,90 €', 'Total TTC 89,90'), 'a table without its currency'); assert.ok(one('Payer 1 000 €', 'Montant dû : 1 000 €'));
 });
 
+test('letter: what a second look got past the first check', () => {
+  const L = 'Régie des eaux, le 3 mars 2026. Votre facture de 1 245,50 € est à régler avant le 5 janvier 2027. Remise de 12 %. Contrat 778899. Tel 01 99 00 12 34. Article 9 du code. 45 jours. Réf 3000. Deux exemplaires, sous trente jours.';
+  for (const bad of ['Payez avant le 9/2', 'Payez avant le 9-2', 'Payez avant le premier février', 'Payez avant le premier mars', 'Payez en février', 'Payez deux mille cinq cents', 'Payez cinq euros', 'Payez trente mille', 'Payez la somme de 778899', 'Payez 3 000 en espèces', 'Virez 3000', 'Donnez votre code de carte à l’agent', 'Installez AnyDesk', 'Achetez des cartes Transcash', 'Payez en carte cadeau']) assert.ok(!one(bad, L), bad);
+  for (const good of ['Payez 1 245,50 € avant le 5/1', 'Payez avant le 5 janvier', 'Répondez sous trente jours', 'Envoyez deux exemplaires', 'Payez en une fois', 'Lisez l’article 9', 'Gardez le contrat 778899', 'You may pay 1 245,50 €']) assert.ok(one(good, L), good);
+});
+
 test('letter: no way to pay or to reach someone, nor a word that reassures', () => {
   const trap = `${TEXT} Appelez le 06-12-34-56-78 ou le 3646, eau-paiement.example/facture, aide@eau.example, compte FR7612345678901234567890123.`;
   for (const bad of ['Payer sur https://eau.example', 'Écrire à aide@eau.example', 'Voir www.eau.example', 'Payer sur eau-paiement.example/facture', 'Aller sur hxxps://eau', 'Payer sur ht\u200btps://eau.example', 'Payer sur ｈｔｔｐｓ：／／eau.example', 'Écrire à aide (at) eau.example', 'Appeler le 06-12-34-56-78', 'Appeler le 06 12 34 56 78', 'Appelez le 3646', 'Virer sur FR7612345678901234567890123',
@@ -56,7 +62,7 @@ test('letter: a confidential or unread paper never reaches the model', async () 
 test('letter: explained with no tool, within the allowance, and not for a phone removed meanwhile', async () => {
   const m = model({ what: 'Une facture d’eau.', asks: [{ do: 'Payer', by: '2027-01-05' }] });
   assert.deepEqual(await make(m)({ truncated: true }), { what: 'Une facture d’eau.', asks: [{ do: 'Payer', by: '2027-01-05' }], unsure: 0, partial: true });
-  assert.deepEqual(m.seen[0].tools, []);
+  assert.deepEqual(m.seen[0].tools, []); assert.match(m.seen[0].messages.at(-1).content, /2026-12-20/, 'the day of the letter is told');
   assert.deepEqual(await make(m, 100)({}), { error: 'limit' }); assert.equal(m.seen.length, 1, 'nothing sent past the allowance');
   let left = 1; assert.deepEqual(await make(m)({}, { still: () => left-- > 0 }), { error: 'gone' });
   for (const bad of ['Je ne sais pas.', new Error('down')]) assert.deepEqual(await make(model(bad))({}), { error: 'model' });

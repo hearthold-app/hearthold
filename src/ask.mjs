@@ -105,7 +105,7 @@ export function createAssistant({ llm, url = null, atHome = false, policy, state
         if (d.refused) return { error: 'private' };
         if ((d.text?.match(/\p{L}/gu)?.length ?? 0) < 20) return { error: 'empty' };
         if (!still()) return { error: 'gone' };
-        const r = await paid([{ role: 'system', content: letterPrompt(lang) }, { role: 'user', content: JSON.stringify({ title: d.title, from: d.correspondent, received: d.created, text: d.text }) }], [], ANSWER);
+        const r = await paid([{ role: 'system', content: letterPrompt(lang) }, { role: 'user', content: JSON.stringify({ title: d.title, from: d.correspondent, received: d.date, text: d.text }) }], [], ANSWER);
         if (!r) return { error: 'limit' };
         if (!still()) return { error: 'gone' };
         const said = checkLetter(parseJson(r.text), `${d.title}\n${d.text}`, d.date);

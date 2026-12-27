@@ -41,7 +41,7 @@ const amounts = (s) => values(s, `(${NUMBER}) ?${MONEY}|${MONEY} ?(${NUMBER})`);
 
 const NAMES = MONTHS.flat().sort((a, b) => b.length - a.length).join('|');
 const DATES = [[String.raw`(?<!\d)(\d{4})-(\d\d?)-(\d\d?)(?!\d)`, 1, 2, 3], [String.raw`(?<!\d[./-]?)(\d\d?) ?[./-] ?(\d\d?) ?[./-] ?(\d{4}|\d\d)(?![./-]?\d)`, 3, 2, 1],
-  [String.raw`(?<!\d)(\d\d?)(?:er|st|nd|rd|th)? (${NAMES})\b\.?(?: (\d{4}))?`, 3, 2, 1], [String.raw`\b(${NAMES})\b\.? (\d\d?)(?:st|nd|rd|th)?(?!\d)(?:,? (\d{4}))?`, 3, 1, 2]];
+  [String.raw`(?<!\d)(\d\d?)(?:er|st|nd|rd|th)? (${NAMES})\b\.?(?: (\d{4}))?`, 3, 2, 1], [String.raw`\b(${NAMES})\b\.? (\d\d?)(?:st|nd|rd|th)?(?!\d)(?:,? (\d{4}))?`, 3, 1, 2], [String.raw`(?<!\d[./-]?)(\d\d?)[/-](\d\d?)()(?![./-]?\d)`, 3, 2, 1]]; // the last one: « 5/1 », without a year
 /** The days named in a text: [{ d, m, y or 0 }], and the text without them. */
 function daysIn(s) {
   const days = []; let rest = plain(s);
@@ -49,24 +49,33 @@ function daysIn(s) {
   return { days, rest };
 }
 
-const WORDS = /(?:cents?|mille|millions?|vingts?|trente|quarante|cinquante|soixante|dix|quinze|douze|hundred|thousand|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|ten) (?:euros?|dollars?|pounds?)/;
+// Numbers in words: « deux mille cinq cents », « thirty ». The prompt asks for digits; words are shown only when the letter has the same ones.
+const SMALL = 'un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|one|two|three|four|five|seven|eight|nine|premier|first|second|third';
+const BIG = 'dix|onze|douze|treize|quatorze|quinze|seize|vingts?|trente|quarante|cinquante|soixante|septante|huitante|nonante|cents?|mille|millions?|milliers?|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|dozens?|douzaines?';
+const SPELLED = new RegExp(`\\b(?:(?:${SMALL}|${BIG}|et|and)[ -])*(?:${BIG})\\b(?:[ -](?:${SMALL}|${BIG})\\b)*|\\b(?:${SMALL}) (?:${MONEY}|(?:${NAMES})\\b)`, 'g');
+const MONTH = new RegExp(`\\b(?:${MONTHS.map(([a, b]) => `${a}|${b}`).join('|').replace('|may|', '|')})\\b`, 'g'); // « may » is also a verb
+const PAYING = /\b(?:pay|pai|regl|vers|vir|somm|montant|amount|transfer|debit|espece|cash|solde|doi|devez|dette|owe|sum\b|cout|cost|prix|price)/;
+// What frauds ask for. A true letter may forbid it, a summary has no need of it.
+const SCAM = /anydesk|teamviewer|rustdesk|transcash|neosurf|\bpcs\b|paysafe|western union|bitcoin|crypto|cartes? (?:cadeau|prepayee)|gift card|coupon|code (?:de (?:la |votre |ta )?carte|secret|pin|de securite|recu)|card (?:number|code)|\bpin\b|mots? de passe|password/;
 const REACH = [/:\/\/|\bh..ps?:|www|@|\((?:at|dot|point)\)|\[(?:at|dot|point)\]|arobase/i, /[\p{L}\d-]\.\p{L}{2,}/u, /(?:\d[ .\-/()]*){8,}/, /(?:appel|telephon|compos|contact|joign|sms|call|phone|dial|text)[^.;]{0,25}\d{3}/];
 const TRUST = /authenti|legitim|veritable|genuine|sans crainte|sans risque|toute confiance|en confiance|\bsafe\b|pas une (?:arnaque|fraude|escroquerie)|not a (?:scam|fraud)/;
 
 /** May this sentence be shown, given the letter? */
 function holds(s, letter) {
   const { days, rest } = daysIn(s);
-  if (/[^\d\P{Nd}]/u.test(s) || REACH.some((r) => r.test(rest) || r.test(s.replace(/\d[\d./-]*\d/g, ' '))) || TRUST.test(plain(s)) || WORDS.test(rest)) return false; // digits of another writing pass for ours
+  if (/[^\d\P{Nd}]/u.test(s) || REACH.some((r) => r.test(rest) || r.test(s.replace(/\d[\d./-]*\d/g, ' '))) || TRUST.test(plain(s)) || SCAM.test(plain(s))) return false; // digits of another writing pass for ours
   if (!days.every(({ d, m, y }) => letter.days.some((o) => o.d === d && o.m === m && (!y || o.y === y)))) return false;
+  if (![...(rest.match(SPELLED) || []), ...(rest.match(MONTH) || [])].every((w) => letter.words.includes(` ${w.replace(/[^\p{L}\d]+/gu, ' ').trim()} `))) return false;
   if (/\d ?(?:k|m|mille|millions?|thousand)(?:\b|€)/.test(rest)) return false;
   if (!amounts(rest).every((n) => letter.amounts.has(n))) return false;
+  if (PAYING.test(rest) && !values(rest.replace(/(?:semestre|trimestre|annee|exercice|year|quarter) \d{4}/g, ''), NUMBER).every((n) => /^\d{1,2}\.$/.test(n) || letter.amounts.has(n))) return false; // a number to pay is an amount there, not a contract
   return values(rest, NUMBER).every((n) => letter.numbers.has(n) || (/^[1-9]\.$/.test(n) && !new RegExp(`(?<!\\d)${n[0]} ?(?:%|jour|day|semaine|week|mois|month)`).test(rest))); // « 2 copies » may be written in words there
 }
 
 /** What the model answered, as it may be shown: { what, asks: [{ do, by }], unsure }, or null. `unsure`: how many things were held back.
  * `written`: the day of the letter itself, which is not a deadline. */
 export function checkLetter(json, text, written = null) {
-  const read = seen(text), { days, rest } = daysIn(read), letter = { days, numbers: new Set([...values(rest, NUMBER), ...days.map(({ y }) => `${y}.`)]), amounts: new Set([...amounts(read), ...values(read, String.raw`(?<![\d.,])(\d[\d .,'’]*[.,]\d\d)(?![\d.,]*\d)`)]) };
+  const read = seen(text), { days, rest } = daysIn(read), letter = { days, words: ` ${plain(read).replace(/[^\p{L}\d]+/gu, ' ')} `, numbers: new Set([...values(rest, NUMBER), ...days.map(({ y }) => `${y}.`)]), amounts: new Set([...amounts(read), ...values(read, String.raw`(?<![\d.,])(\d[\d .,'’]*[.,]\d\d)(?![\d.,]*\d)`)]) };
   const say = (v, max) => { const s = typeof v === 'string' ? seen(clean(v, max)).replace(/\*\*/g, '').trim() : ''; return s && holds(s, letter) ? s : null; };
   const what = say(json?.what, 500);
   if (!what) return null;
