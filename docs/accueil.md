@@ -61,6 +61,7 @@ Avec l'assistant et les papiers allumés (`"papers": true`), un papier ouvert su
 
 - **Mêmes règles que pour les questions** : un papier confidentiel n'est pas montré à l'IA, les numéros longs sont masqués, la limite du jour est commune.
 - **Vérifié sur le papier** : un nombre ou une date que le courrier ne contient pas n'est pas affiché. Un lien, un numéro de téléphone, une adresse e-mail ou un compte ne l'est jamais, même s'il y est : c'est ce qu'une arnaque voudrait vous faire suivre. Quand une partie est écartée, l'écran le dit.
+- **Signes d'arnaque** : un code ou un mot de passe demandé, une carte cadeau à acheter, un « compte sécurisé », un coursier qui vient chercher la carte, une adresse qui imite un service public ou La Poste, un proche au « nouveau numéro » qui veut de l'argent. L'écran alerte alors, et ne liste rien de ce que le papier réclame. Il signale à part un nouveau compte bancaire à payer. **Sans alerte, un papier peut quand même être faux** : ces signes sont peu nombreux, pour ne pas accuser un vrai courrier.
 - Ce contrôle ne voit pas tout, par exemple une phrase fausse sans aucun chiffre.
 - L'IA peut quand même se tromper : vérifiez sur le papier avant de payer ou de répondre. Elle ne dit jamais qu'un courrier est authentique.
 

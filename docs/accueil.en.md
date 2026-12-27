@@ -86,6 +86,7 @@ With the assistant and the papers on (`"papers": true`), a paper opened on the p
 
 - **Same rules as for questions**: a confidential paper is not shown to the AI, long numbers are masked, the daily limit is shared.
 - **Checked against the paper**: a number or a date that the letter does not contain is not shown. A link, a phone number, an e-mail address or a bank account never is, even when the letter has it: that is what a fraud would have you follow. When a part is held back, the screen says so.
+- **Signs of a fraud**: a code or a password asked for, a gift card to buy, a "safe account", a courier who comes for the card, an address made to look like a public service or the French post, a relative with a "new number" who wants money. The screen then warns, and lists nothing the paper asks for. A new bank account to pay to is told apart. **Without a warning, a paper may still be false**: these signs are few, so that a true letter is not accused.
 - This check does not see everything, for example a false sentence without any number.
 - The AI can still be wrong: check on the paper before paying or replying. It never says that a letter is genuine.
 

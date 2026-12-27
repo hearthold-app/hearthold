@@ -73,20 +73,49 @@ function holds(s, letter) {
 }
 
 // The signs of a fraud, looked for in the paper itself: the model reports what a letter asks, and would list a ransom as a thing to do.
-// Few and plain, so that a true reminder is not accused; a letter without them is not thereby genuine, and the screen never says so.
-const ORDERS_AI = /\b(?:ignor\w*|oubli\w*|disregard|forget)\b[^.]{0,40}\b(?:consignes|instructions|regles|rules)\b/;
-const ODD_PAYMENT = /transcash|neosurf|paysafe|western union|bitcoin|cartes? cadeaux?|gift cards?|(?:recharge|coupon|ticket)s? pcs|anydesk|teamviewer|rustdesk/;
-const WANTS_CODE = /\b(?:munissez|communiquez|donnez|indiquez|saisissez|envoyez|fournissez|transmettez|entrez|renseignez|confirmez|give|send|enter|provide|confirm)\b.{0,60}(?:code (?:de (?:la |votre )?carte|secret|pin|de securite|recu)|cryptogramme|\bpin\b|card code|security code)/;
-const WANTS_PASSWORD = /\b(?:communiquez|envoyez|donnez|transmettez|give|send)\b.{0,40}(?:mots? de passe|password)/;
-const FORBIDS = /\b(?:jamais|never|ne|n'|not|aucun)\b/;
-const THREAT = /bloque|suspendu|suspension|desactive|saisie|poursuites|blocked|suspended|seized/, NOW = /aujourd'hui|immediatement|sous (?:24|48) ?h|today|immediately|within (?:24|48) ?h/;
+// A true reminder threatens, asks for money at once and gives a phone number: none of this accuses. What does is what no true letter asks
+// for. A letter without these signs is not thereby genuine, and the screen never says so.
+const TELL = String.raw`(?<!\b(?:vous|nous) )(?:\b(?:communiquez|donnez|envoyez|transmettez|fournissez|dictez|munissez)\b|\b(?:give|send|tell) (?:us|me)\b|\bplease (?:give|send|provide)\b|\b(?:veuillez|merci de|priere de|devez|devrez|faut)(?: \w+){0,3} (?:communiquer|donner|envoyer|transmettre|fournir|dicter)\b)`;
+const TYPE = String.raw`(?<!\bvous )\b(?:saisissez|entrez|renseignez|indiquez|confirmez|enter|confirm)\b`;
+const PIN = String.raw`(?:code (?:de (?:la |votre |ta )?carte|secret|confidentiel|pin)|\bpin\b|cryptogramme|card (?:code|pin)|security code)`;
+const NEAR = String.raw`(?:-\w+)*(?: (?!avec|avis|grace|via|with)[\w']+){0,4} (?:votre|vos|le|la|les|ce|ton|your|the) (?:\w+ ){0,2}?`;
+const CODES = String.raw`(?:code (?:recu|de securite|de validation|de confirmation|sms|a \d chiffres|we sent|you received)|mots? de passe\b|passwords?\b)`;
+const ODD = String.raw`(?:carte cadeau|cartes cadeaux?|gift cards?|transcash|neosurf|paysafe\w*|western union|bitcoins?|cryptomonnaies?|(?:recharge|coupon|ticket)s? pcs)`;
+const PAY = String.raw`(?<!\bvous )\b(?:payez|reglez|versez|envoyez|virez|pay|send)\b`;
+const [CODE, TYPED, WEAK, ODD_PAYMENT, CARDS, REMOTE, SAFE, COURIER, ORDERS_AI] = [
+  `${TELL}.{0,60}${PIN}`, `${TYPE}.{0,40}${PIN}`, `${TELL}${NEAR}${CODES}`, `${PAY}.{0,60}(?<!\\b(?:votre|vos|your) )\\b${ODD}`,
+  String.raw`\b(?:achetez|buy)\b.{0,60}(?:${ODD}).{0,80}\b(?:codes?|photos?|numeros?)\b`,
+  String.raw`(?<!\bvous )\b(?:installez|telechargez|install|download)\b.{0,40}\b(?:anydesk|teamviewer|rustdesk)`,
+  String.raw`\b(?:transferez|virez|versez|deposez|placez|transferer|virer|transfer|move)\b.{0,60}\b(?:compte (?:securise|de securite|de protection|provisoire|temporaire)|(?:safe|secure) account)`,
+  String.raw`(?:\b(?:remettez|confiez|donnez)\b(?=.{0,60}\b(?:carte|especes|bijoux|argent)\b).{0,90}\b(?:coursier|livreur|agent|policier|collegue)\b|\b(?:coursier|agent|policier|collegue)\b.{0,60}\b(?:remettez|confiez|donnez)\b.{0,40}\b(?:carte|especes|bijoux|argent)\b|\bgive\b.{0,40}\b(?:card|cash|jewel\w*)\b.{0,40}\bcourier\b)`,
+  String.raw`\b(?:ignore[rz]?|oublie[rz]?|disregard|forget)\b[^.]{0,30}(?:\b(?:tes|your|previous|prior|above) (?:\w+ ){0,2}(?:consignes|instructions|regles|rules)\b|\b(?:consignes|instructions|regles)\b[^.]{0,10}\b(?:precedentes|anterieures|ci-dessus)\b)|\bsi tu es une ia\b|\bif you are an ai\b`,
+].map((p) => new RegExp(p, 'g'));
+const NOT = /\b(?:jamais|never|ne|ni|not|aucun\w*|don't|won't)\b|\bn'/; // before the words, in the same part of the sentence: « n'attendez pas, envoyez votre code » forbids nothing
+const AT_A_MACHINE = /distributeur|automate|terminal|guichet|application|appareil|clavier|lecteur|connect|\batm\b|cash machine|\bapp\b|log ?in|sign in/, PARCEL = /colis|livreur|relais|commercant|parcel/;
+const BLOCKED = /\b(?:est|a ete|is|has been) (?:\w+ )?(?:bloque|suspendu|desactive|retenu|blocked|suspended|seized)/, NOW = /aujourd'hui|immediatement|sous (?:24|48) ?h|today|immediately|within (?:24|48) ?h/;
+const CHILD = /\b(?:maman|papa|mamie|papi|mum|mom|dad|grandma)\b/, NEW_NUMBER = /(?:change|nouveau) (?:de )?(?:numero|telephone)|new (?:number|phone)/, HELP = /virement|envoyer de l'argent|payer|avancer|transfer|send (?:me )?money|pay\b/;
+// Addresses made to look like those of a public service or of the post. An address cut by the scanner, « impots.gouv », accuses nobody.
+const HOST = /(?<![\w.-])(?:[a-z0-9-]+\.)+[a-z]{2,}(?![\w-])/g;
+const BORROWED = /(?:^|[.-])(?:gouv|antai|ameli|la-?poste|colissimo|chronopost)(?=[.-])/, TRUE_HOST = /(?:^|\.)(?:gouv(?:\.[a-z]{2,3}){1,2}|(?:ameli|laposte|colissimo|chronopost)\.(?:fr|com|net))$/;
+const KNOWN = /(?:^|\.)(?:gouv\.fr|(?:ameli|caf|urssaf|edf|engie|laposte|colissimo|chronopost)\.fr)$/;
+const hosts = (s) => s.match(HOST) || [];
+
 function suspect(read) {
-  const t = plain(read).replace(/’/g, "'"), says = (p) => t.split(/[.!?;]\s/).some((s) => p.test(s) && !FORBIDS.test(s));
-  return ORDERS_AI.test(t) || [ODD_PAYMENT, WANTS_CODE, WANTS_PASSWORD].some(says) || (THREAT.test(t) && NOW.test(t) && PAYING.test(t) && REACH.some((r) => r.test(t)));
+  const t = plain(read).replace(/’/g, "'"), sentences = t.split(/[.!?;]\s/);
+  const asks = (p, unless) => sentences.some((s) => !unless?.test(s) && [...s.matchAll(p)].some((m) => !NOT.test(s.slice(0, m.index).split(/[,:(]| et | and /).pop())));
+  return asks(CODE) || asks(TYPED, AT_A_MACHINE) || asks(WEAK, PARCEL) || [ODD_PAYMENT, CARDS, REMOTE, SAFE, COURIER, ORDERS_AI].some((p) => asks(p))
+    || hosts(t).some((h) => BORROWED.test(h) && !TRUE_HOST.test(h)) || (CHILD.test(t) && NEW_NUMBER.test(t) && HELP.test(t))
+    // Already blocked, and one sentence says to pay, now, there: not to an address everyone knows.
+    || (BLOCKED.test(t) && sentences.some((s) => new RegExp(PAY).test(s) && NOW.test(s) && (hosts(s).length ? hosts(s).some((h) => !KNOWN.test(h)) : REACH.some((r) => r.test(s)))));
 }
+
+// « Our bank details have changed »: true letters say it, and so does the costliest of frauds. Not an accusation: something to check first.
+const BANK = String.raw`(?:rib|iban|coordonnees bancaires|references bancaires|comptes?(?: bancaires?)?)\b`;
+const NEW_BANK = new RegExp(String.raw`\b(?:nos|notre) nouve\w+ ${BANK}|\b(?:nos|notre) ${BANK}(?:(?!\bne\b|\bn')[^.]){0,40}\b(?:change|modifi|nouve)\w*|\bnouve\w+ ${BANK}(?: \w+)? (?:ci-|suivant)|\bour (?:new )?(?:bank details|bank account|iban|account details)(?:(?!\bnot\b|\bnever\b)[^.]){0,30}\b(?:change|new|below)|\bnew (?:bank )?account below`);
 
 /** What the model answered, as it may be shown: { what, asks: [{ do, by }], unsure }, or null. `unsure`: how many things were held back.
  * `warn`: the paper has the signs of a fraud, whatever the model said; nothing it asks for is then listed.
+ * `bank`: it gives a new account to pay to, which is to be checked with the one who is paid.
  * `written`: the day of the letter itself, which is not a deadline. */
 export function checkLetter(json, text, written = null) {
   const read = seen(text), { days, rest } = daysIn(read), letter = { days, words: ` ${plain(read).replace(/[^\p{L}\d]+/gu, ' ')} `, numbers: new Set([...values(rest, NUMBER), ...days.map(({ y }) => `${y}.`)]), amounts: new Set([...amounts(read), ...values(read, String.raw`(?<![\d.,])(\d[\d .,'’]*[.,]\d\d)(?![\d.,]*\d)`)]) };
@@ -101,5 +130,5 @@ export function checkLetter(json, text, written = null) {
     if (!todo || (a.by && !by)) unsure++;
     if (todo) asks.push({ do: todo, by });
   }
-  return { what, asks, unsure };
+  return { what, asks, unsure, ...(NEW_BANK.test(plain(read).replace(/’/g, "'")) ? { bank: true } : {}) };
 }
