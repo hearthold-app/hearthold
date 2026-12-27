@@ -17,7 +17,7 @@ const RENT = { name: 'Quittance de loyer', title: ['quittance'], count: 3, month
 const maybe = (name, ...title) => ({ name, title, optional: true, all: true });
 
 /** Usual lists, in French. A household changes them or adds its own in « dossiers » (configuration). */
-export const DOSSIERS = {
+const DOSSIERS = {
   inventaire: INVENTORY,
   logement: { title: 'Dossier de location', papers: [ID, TAX, PAY, JOB, RENT] },
   pret: { title: 'Dossier de prêt', papers: [ID, HOME, { ...TAX, count: 2, months: 30 }, PAY, JOB,

@@ -3,7 +3,7 @@
 // which still apply on top. Data assigned to nobody is hidden from members unless `members_unassigned`
 // is "shared" (deny by default). The household token (HEARTHOLD_TOKEN) keeps seeing everything.
 
-export const MEMBER_ID = /^[a-z0-9_]{1,32}$/;
+const MEMBER_ID = /^[a-z0-9_]{1,32}$/;
 const KEYS = { paperless_owners: 'number', paperless_tags: 'string', calendars: 'string', accounts: 'string', subscription_payers: 'string', photo_owners: 'string' };
 const fold = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
 

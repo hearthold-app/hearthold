@@ -22,7 +22,7 @@ function described(name) {
   return m[3] ? m[1].replace(/(\.[^./]*)?$/, (ext) => m[3] + ext) : m[1];
 }
 /** `name`, as in `files` of scan(), is in the bin of Google Photos, says its description in `cards`. Without one that can be read: no. */
-export async function inGoogleBin(cards, name) {
+async function inGoogleBin(cards, name) {
   const card = cards.get(nfc(name));
   if (!card) return false;
   try { const l = []; for await (const b of card()) l.push(b); return JSON.parse(Buffer.concat(l).toString('utf8')).trashed === true; } catch { return false; }

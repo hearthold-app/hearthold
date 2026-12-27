@@ -41,8 +41,8 @@ export async function waitFor(url, { fetchImpl = fetch, tries = 90, delayMs = 20
   throw new Error(tr('%s did not answer', url));
 }
 
-export const READER_WORKFLOW = 'Hearthold: the read-only account sees new documents';
-export const DEADLINE_WORKFLOW = 'Hearthold: a deadline to fill in on every new document';
+const READER_WORKFLOW = 'Hearthold: the read-only account sees new documents';
+const DEADLINE_WORKFLOW = 'Hearthold: a deadline to fill in on every new document';
 
 /**
  * Paperless, with an administrator token given by install.sh: create what is missing: the starter document types (without owner, so every
@@ -347,7 +347,7 @@ export function setDeposit({ configFile, on, log = () => {} }) {
 }
 
 /** « box import on »: bring calendars and contacts from a phone (or not any more), in a configuration already there. */
-export function setMoving({ configFile, on }) {
+function setMoving({ configFile, on }) {
   const cfg = JSON.parse(fs.readFileSync(configFile, 'utf8'));
   if (on && !cfg.home?.enabled) throw new Error(tr('the screen of the household (home) is off in hearthold.json'));
   if (on && !cfg.caldav) throw new Error(tr('the calendars (caldav) are not in hearthold.json'));

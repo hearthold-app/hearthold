@@ -128,7 +128,7 @@ export class CalDav {
 }
 
 /** Path of a calendar on its server, without the outer slashes: « camille/perso ». */
-export const calPath = (c) => decodeURIComponent(c.url.pathname).replace(/^\/+|\/+$/g, '').toLowerCase();
+const calPath = (c) => decodeURIComponent(c.url.pathname).replace(/^\/+|\/+$/g, '').toLowerCase();
 export const fold = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
 /** End of an event given by DURATION (P1D, PT1H30M, P1W…): wall-clock addition, exclusive like DTEND. */
 export function endFromDuration(start, dur) {

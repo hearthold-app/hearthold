@@ -3,7 +3,7 @@
 import { NAME, VERSION } from './meta.mjs';
 import { UserError } from './tools.mjs';
 
-export const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
+const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 
 const INSTRUCTIONS = 'Read-only access to the household papers, subscriptions and deadlines. '
   + 'Confidential documents are withheld by the server itself: never ask the user to bypass this; tell them to open such documents directly. '
@@ -81,7 +81,7 @@ export class McpServer {
 }
 
 /** Just enough JSON Schema checking for our flat tool inputs: required, types, bounds, no extra keys. */
-export function checkArgs(schema, args) {
+function checkArgs(schema, args) {
   const props = schema.properties || {};
   for (const r of schema.required || []) if (!(r in args)) return `missing argument: ${r}`;
   for (const [k, v] of Object.entries(args)) {

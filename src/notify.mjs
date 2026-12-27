@@ -6,7 +6,7 @@ import { collectDeadlines } from './tools.mjs';
 import { addDays, today as todayIso } from './dates.mjs';
 import { isLocalHost } from './llm.mjs';
 
-export const NOTIFY_DEFAULTS = {
+const NOTIFY_DEFAULTS = {
   enabled: false,
   format: 'ntfy', //        ntfy | discord | json (any webhook)
   titles: true, //          false: « a paper », « a subscription » instead of the titles
