@@ -17,7 +17,7 @@ struct PairView: View {
                 Text("This phone must be on the home Wi-Fi. If it asks, allow Hearthold to find devices on your network: your box is there.").foregroundStyle(.secondary)
                 if DataScannerViewController.isSupported {
                     Button { scanning = true } label: { Label("Scan the code", systemImage: "qrcode.viewfinder").frame(maxWidth: .infinity) }
-                        .buttonStyle(.borderedProminent).controlSize(.large)
+                        .buttonStyle(.borderedProminent).foregroundStyle(Color("Page")).controlSize(.large)
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Or paste the address shown under it").font(.subheadline)
@@ -31,6 +31,7 @@ struct PairView: View {
             }
             .padding(24).frame(maxWidth: 560, alignment: .leading).frame(maxWidth: .infinity)
         }
+        .background(Color("Page").ignoresSafeArea())
         .sheet(isPresented: $scanning) { Scanner { scanning = false; go($0) }.ignoresSafeArea() }
     }
 
