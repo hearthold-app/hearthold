@@ -288,7 +288,8 @@ The home page of the box starts with "To begin": the certificate, the passwords,
   If the address of the box changes, remove the former profile from the iPhone before installing the new one.
 - **Calendars**: without the QR code, on Android, DAVx5 → "Login with URL and user name"; on iPhone, Settings → Calendar →
   Accounts → Other → Add CalDAV Account. Address, account and password: `sudo box secrets show agenda`. Hearthold reads all the
-  calendars of the household and never writes to them.
+  calendars of the household and never writes to them. To bring those of Google or Apple: [docs/quitter.en.md](quitter.en.md). From a
+  phone, 60 MB at most (64 MB once the archive is opened); above that, `sudo box import FILE` on the box.
 - **Budget**: open Actual, enter the server password, create a budget (or import one). Hearthold finds it by itself; until then,
   it answers that the source is not available. An end-to-end encrypted budget is not read.
 - **Subscriptions**: open Wallos with the household account (`sudo box secrets show subscriptions`). The e-mail address of the account

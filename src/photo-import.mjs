@@ -170,12 +170,13 @@ export async function importPhotos({ mode, dir, url, user, password, key, work, 
       if (free != null && need > free) throw new Error(tr('not enough room for the photos: about %s needed, %s free. Nothing was added', room(need), room(free)));
       return { total: files.length, fresh: left.length, missing: 0 };
     }
-    const c = await verify(call, auth, files, log), { binned, bare } = await setApart(path.join(work, 'immich-go.log')), forged = files.some((f) => /[\u0000-\u001f]/.test(f.name)), inBin = (n) => !forged && binned.some((b) => b === n || n.endsWith('/' + b));
+    const c = await verify(call, auth, files, log), { binned, bare } = await setApart(path.join(work, 'immich-go.log')), forged = files.some((f) => /[\u0000-\u001f]/.test(f.name)), gone = new Set();
+    for (const n of c.missing) if (await inGoogleBin(x.cards, n) || (!forged && binned.some((b) => b === n || n.endsWith('/' + b)))) gone.add(n); // the log too: Google cuts long names, and the description is then not found
     const lists = [
-      ['bin of Google Photos', c.missing.filter(inBin), (n) => tr('%s were in the bin of Google Photos, and were left there:', n)],
+      ['bin of Google Photos', c.missing.filter((n) => gone.has(n)), (n) => tr('%s were in the bin of Google Photos, and were left there:', n)],
       ['bin of Immich', c.trashed, (n) => tr('%s are in the bin of Immich, where someone put them:', n)],
       ['no description', bare, (n) => tr('%s came without the description of Google, their date may be wrong:', n)],
-      ['NOT ARRIVED', [...c.missing.filter((n) => !inBin(n)), ...c.unread], (n) => tr('NOT ARRIVED: %s', n)],
+      ['NOT ARRIVED', [...c.missing.filter((n) => !gone.has(n)), ...c.unread], (n) => tr('NOT ARRIVED: %s', n)],
     ];
     log(tr('%s of %s are in Immich, checked one by one', c.arrived, files.length));
     for (const [, l, say] of lists) {

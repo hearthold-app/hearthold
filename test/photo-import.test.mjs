@@ -103,3 +103,9 @@ test('photos: a name that looks like a line of the log does not pass for the bin
   r = await run('check', folder({ 'takeout-1-001.zip': zip([files[2], { name: `${Y}/a\nb.jpg`, data: Buffer.from('q') }]) }), immich({}), { work: folder({ 'immich-go.log': line }) });
   assert.equal(r.missing, 2, 'a name over two lines: the log proves nothing any more');
 });
+
+test('photos: at the final check, the description of Google says what was in its bin, even when the log says nothing', async () => {
+  const card = (n, trashed) => ({ name: `${Y}/${n}.supplemental-metadata.json`, data: Buffer.from(JSON.stringify({ trashed })) }), d = folder({ 'takeout-1-001.zip': zip([{ name: `${Y}/a.jpg`, data: A }, card('a.jpg', true), { name: `${Y}/b.jpg`, data: B }, card('b.jpg', false)]) });
+  const r = await run('check', d, immich({}), { work: folder({}) });
+  assert.equal(r.missing, 1); assert.match(r.said, /1 were in the bin of Google Photos[^\n]*\n {2}Photos from 2025\/a\.jpg/); assert.match(r.said, /NOT ARRIVED: 1\n {2}Photos from 2025\/b\.jpg/);
+});
