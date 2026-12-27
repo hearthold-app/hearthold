@@ -27,7 +27,7 @@ export class McpServer {
 
   async handleOne(m) {
     if (!m || typeof m !== 'object' || m.jsonrpc !== '2.0' || typeof m.method !== 'string') {
-      return m && 'result' in m ? null : rpcError(m?.id ?? null, -32600, 'invalid request'); // responses from the client are ignored
+      return m && typeof m === 'object' && 'result' in m ? null : rpcError(m?.id ?? null, -32600, 'invalid request'); // responses from the client are ignored
     }
     const isNotification = !('id' in m);
     try {

@@ -45,6 +45,12 @@ test('JSON-RPC over POST', async () => {
   assert.equal((await fetch(base + '/mcp', { headers: { Authorization: `Bearer ${TOKEN}` } })).status, 405);
 });
 
+test('a message that is not an object is refused, and the server goes on', async () => {
+  for (const body of ['"hello"', '5', 'true', 'null', '[]', '["x"]', '[[]]', '{}']) assert.equal((await post(body)).status, 200, body);
+  assert.deepEqual((await (await post('"hello"')).json()).error.code, -32600);
+  assert.equal((await fetch(base + '/health')).status, 200);
+});
+
 test('large bodies are refused', async () => {
   assert.equal((await post('"' + 'a'.repeat(70000) + '"')).status, 413);
 });

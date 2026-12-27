@@ -19,6 +19,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ### Corrigé
 
+- Un message de l'IA qui n'était pas un objet JSON (un simple texte, un nombre) arrêtait Hearthold, relancé aussitôt par la box. Il fallait le jeton d'accès. Il est maintenant refusé.
 - **Confidentialité.** Un relevé d'indemnités journalières sans type, ou mal classé, est maintenant caché à l'IA.
 - `box import photos` : relancer n'annonce plus comme « à ajouter » les photos de la corbeille de Google, que l'import laisse de côté. Leur nombre est donné à part.
 - Sauvegarde : sur une machine qui avait déjà eu une box, `box backup setup` pouvait lancer une sauvegarde tout de suite au lieu d'attendre la nuit. Une box réinstallée, encore vide, devenait alors la dernière sauvegarde avant `box restore`. Celles des jours d'avant restaient dans la liste, mais une sauvegarde faite le même jour pouvait être remplacée.
