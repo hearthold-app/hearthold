@@ -31,6 +31,7 @@ const { house } = await import('./house.mjs');
 const { forget: forgetMoving, movingView, title: movingTitle } = await import('./moving.mjs');
 const { privacyView, title: privacyTitle } = await import('./privacy.mjs');
 const { startHome, startView, title: startTitle } = await import('./start.mjs');
+const { offer, title: visitTitle, visit } = await import('./visit.mjs');
 const { healthSection } = await import('./health.mjs');
 const { forget: forgetPhotos, photosAgain, photosHome, photosView, title: photosTitle } = await import('./photos.mjs');
 const { depositSection, dropShared } = await import('./deposit.mjs'); // after the language is known
@@ -41,7 +42,8 @@ const web = (href) => /^https?:\/\//.test(href || '');
 const open = (href, className, ...kids) => (/^#\//.test(href || '') ? el('a', { href, className }, ...kids) : web(href) ? el('a', { href, className, target: '_blank', rel: 'noopener noreferrer' }, ...kids) : el('div', { className }, ...kids));
 const section = (title, ...kids) => el('section', {}, title ? text('h2', '', title) : null, ...kids);
 const empty = (t) => el('p', { className: 'empty' }, t);
-let data = null, sheet = null;
+let data = null, sheet = null, arrived = false, touring = false; // just connected; the tour was asked for
+const tour = () => { touring = true; if (tab() === 'home') draw(); else location.hash = '#/home'; };
 
 // ---------------------------------------------------------------- pieces
 /** Deadlines as the screen tells them. An automatic payment of the past days is not « late »: it is left out. */
@@ -81,7 +83,7 @@ const SCREENS = {
     const next = all.find((e) => e.days > 7 || !paper(e)), pays = near.filter((e) => !paper(e));
     const scene = house({ waiting: things.length + (d.box && !d.box.ok ? 1 : 0), unknown: d.deadlines === null || d.events === null, letters: near.some(paper), events: now.length, soon: near.length, car: near.some(vehicle), ill: d.box && !d.box.ok },
       { attic: d.photos ? '#/photos' : '', kitchen: '#/week', study: '#/due', car: '#/due', door: d.assistant ? '#/ask' : '#/more', post: d.papers ? '#/papers' : '#/due' });
-    const under = el('div', { className: 'under' }, d.box && !d.box.ok ? thing('due', T.boxIll, T.see, '#/more', true) : null, d.fresh ? startHome(d) : null, ...things.slice(0, 4), things.length > 4 ? el('a', { href: '#/due', className: 'more' }, T.others(things.length - 4)) : null,
+    const under = el('div', { className: 'under' }, d.box && !d.box.ok ? thing('due', T.boxIll, T.see, '#/more', true) : null, d.fresh ? startHome(d) : null, d.fresh || arrived ? offer(tour) : null, ...things.slice(0, 4), things.length > 4 ? el('a', { href: '#/due', className: 'more' }, T.others(things.length - 4)) : null,
       ...now.slice(0, 3).map((e) => thing('calendar', e.busy ? T.busy : e.title, [T.today, e.time && e.date === d.today ? e.time : ''].filter(Boolean).join(' · '), '#/week')),
       ...pays.slice(0, 2).map((e) => thing('wallet', e.name, [T.when(e.days, e.date), cost(e)].filter(Boolean).join(' · '), '#/due')),
       !things.length && !pays.length && next ? thing(paper(next) ? 'paper' : 'wallet', next.name, [T.when(next.days, next.date), cost(next)].filter(Boolean).join(' · '), next.paper ? `#/paper/${next.paper}` : '#/due') : null,
@@ -126,11 +128,11 @@ const SCREENS = {
     }
     out.push(el('section', { className: 'rooms' }, ...rooms(d)));
     if (box && d.box?.ok) out.push(box);
-    if (d.demo) return [...out, empty(T.demo)];
+    if (d.demo) return [...out, section('', button('quiet again', tour, visitTitle)), empty(T.demo)];
     if (d.push) out.push(pushSection(d.push, load));
     let armed = false;
     const leave = button('quiet', async () => { if (!armed) { armed = true; leave.textContent = T.sure; return; } try { await post('leave'); load(); } catch { offline(); } }, T.leave);
-    return [...out, section(T.device, leave)];
+    return [...out, section(T.device, button('quiet again', tour, visitTitle), leave)];
   },
 };
 function days(d) {
@@ -165,6 +167,7 @@ function draw(moved) {
     const tabs = Object.keys(ICON).map((k) => { const a = el('a', { href: `#/${k}`, className: 'tab' }, el('span', { className: 'pill' }, icon(ICON[k]), k === 'due' && late ? text('i', 'badge', String(late)) : null), text('span', '', T.tabs[k])); if (k === t || (k === 'more' && /^(paper|photos|privacy|moving|start)/.test(t))) a.setAttribute('aria-current', 'page'); return a; });
     if (d.deposit) { const add = button('add', () => sheet.showModal(), icon('add')); add.setAttribute('aria-label', T.add); tabs.splice(2, 0, add); }
     nav.replaceChildren(...tabs); nav.hidden = false; nav.setAttribute('aria-label', T.nav);
+    if (touring && t === 'home') { touring = false; requestAnimationFrame(() => visit({ door: d.assistant, done: () => { arrived = false; if (d.fresh) location.hash = '#/start'; else draw(); } })); }
   };
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (moved && document.startViewTransition && !still) document.startViewTransition(paint); else paint();
@@ -192,7 +195,7 @@ function pair(message) {
   const form = el('form', {}, el('label', { htmlFor: 'code', textContent: T.code }), input, problem, go);
   form.addEventListener('submit', async (e) => {
     e.preventDefault(); go.disabled = true;
-    try { const r = await post('pair', { code: input.value }); history.replaceState(null, '', location.pathname); if (r.ok) load(); else pair(T.bad); } catch { offline(); }
+    try { const r = await post('pair', { code: input.value }); history.replaceState(null, '', location.pathname); if (r.ok) { arrived = true; load(); } else pair(T.bad); } catch { offline(); }
   });
   alone(text('h1', '', T.pair), text('p', 'soft', T.how), form,
     // In the Hearthold application there is nothing to add to a home screen; it catches this address to connect to another box.

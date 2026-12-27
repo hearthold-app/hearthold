@@ -4,6 +4,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ## [Unreleased]
 
+### Ajouté
+
+- **Visite de la maison** : une lumière sur une chose à la fois, avec quelques mots, pour comprendre l'écran d'accueil en une minute. Proposée quand la maison est vide ou que l'appareil vient d'être relié, jamais imposée ; on peut la passer à tout moment et la refaire depuis Maison.
+
 ## [0.15.1-alpha.1] - 2026-12-27
 
 ### Corrigé

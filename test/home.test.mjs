@@ -32,14 +32,14 @@ const connect = async (member) => cookieOf(await pair(devices.newCode(member)));
 test('home: the page is open, holds no data and allows nothing foreign', async () => {
   const r = await fetch(base + '/home', { redirect: 'manual' });
   assert.equal(r.status, 308); assert.equal(r.headers.get('location'), '/home/');
-  for (const f of ['', 'app.mjs', 'sw.mjs', 'style.css', 'ask.mjs', 'push.mjs', 'ui.mjs', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png']) assert.equal((await fetch(`${base}/home/${f}`)).status, 200, f);
+  for (const f of ['', 'app.mjs', 'start.mjs', 'visit.mjs', 'sw.mjs', 'style.css', 'ask.mjs', 'push.mjs', 'ui.mjs', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png']) assert.equal((await fetch(`${base}/home/${f}`)).status, 200, f);
   const page = await fetch(base + '/home/');
   assert.match(page.headers.get('content-security-policy'), /^default-src 'none'; script-src 'self';/);
   assert.doesNotMatch(page.headers.get('content-security-policy'), /unsafe/);
   assert.equal((await fetch(base + '/home/../src/cli.mjs')).status, 404);
   assert.equal((await fetch(base + '/home/constructor')).status, 404);
   assert.equal((await fetch(base + '/home/data')).status, 401);
-  const app = fs.readFileSync(new URL('../src/home/app.mjs', import.meta.url), 'utf8');
+  const app = ['app', 'start', 'visit'].map((f) => fs.readFileSync(new URL(`../src/home/${f}.mjs`, import.meta.url), 'utf8')).join('\n');
   assert.doesNotMatch(app, /innerHTML|insertAdjacentHTML|document\.write|localStorage/);
   assert.doesNotMatch(fs.readFileSync(new URL('../src/home/sw.mjs', import.meta.url), 'utf8').match(/SHELL = \[.*\]/)[0], /data/);
 });
