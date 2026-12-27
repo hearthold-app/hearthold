@@ -136,13 +136,16 @@ final class PairUITests: XCTestCase {
         open.tap()
         // Shown by another process of iOS: found by the name of the file, or by its words.
         let shown = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Hearthold-113' OR label CONTAINS 'essai 113' OR identifier CONTAINS 'Hearthold-113'")).firstMatch
-        let there = shown.waitForExistence(timeout: 60)
+        // The first preview of a new simulator took 45 seconds, and a question asked meanwhile may get no answer at all.
+        Thread.sleep(forTimeInterval: 30)
+        let there = shown.waitForExistence(timeout: 90)
         picture("8-paper")
         if !there { let a = XCTAttachment(string: app.debugDescription); a.name = "tree"; a.lifetime = .keepAlways; add(a) }
         XCTAssertTrue(there, "the paper is on the screen")
         XCTAssertEqual(app.state, .runningForeground, "not in Safari")
-        let done = app.buttons.matching(NSPredicate(format: "label IN {'OK', 'Terminé', 'Done', 'Fermer', 'Close'}")).firstMatch
-        XCTAssertTrue(done.waitForExistence(timeout: 10))
+        // iOS 26 says « fermer », others « OK » or « Terminé »: by its name for the tests first.
+        let done = app.buttons.matching(NSPredicate(format: "identifier == 'QLOverlayDoneButtonAccessibilityIdentifier' OR label IN[c] {'OK', 'Terminé', 'Done', 'Fermer', 'Close'}")).firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "the button that closes the paper")
         done.tap()
         XCTAssertTrue(open.waitForExistence(timeout: 20), "back to the page")
     }
@@ -150,8 +153,16 @@ final class PairUITests: XCTestCase {
     func testAnotherBoxGetsNothing() throws {
         let link = try link()
         connect(link.replacingOccurrences(of: ":8444", with: ":8445"))
-        XCTAssertTrue(app.staticTexts["error"].waitForExistence(timeout: 40))
-        XCTAssertTrue(app.staticTexts["error"].label.contains("n’est pas la box"), app.staticTexts["error"].label)
+        let error = app.staticTexts["error"]
+        XCTAssertTrue(error.waitForExistence(timeout: 40))
+        // The first test of a new simulator: it may give up after 15 seconds, before it has seen the certificate. Asked again, as a person would.
+        for _ in 0..<2 where error.label.contains("injoignable") {
+            XCTAssertEqual(try current(), link, "the code was not used")
+            app.buttons["connect"].tap()
+            Thread.sleep(forTimeInterval: 20)
+            XCTAssertTrue(error.waitForExistence(timeout: 40))
+        }
+        XCTAssertTrue(error.label.contains("n’est pas la box"), error.label)
         XCTAssertEqual(try current(), link, "the code was not used")
         picture("4-refused")
     }
