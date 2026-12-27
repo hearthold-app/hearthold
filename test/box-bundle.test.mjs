@@ -35,7 +35,8 @@ test('get.sh: checks the signature with the same cosign as « box update »', ()
 });
 
 // get.sh with a GitHub of its own: releases/ holds what can be downloaded, « curl » says what was asked for.
-function installer({ have, published = [], bad = [], cut = '' }) {
+const OFF = ['api.github.com', 'releases.atom'];
+function installer({ have, published = [], bad = [], cut = '', tags = [] }) {
   const T = fs.mkdtempSync(path.join(os.tmpdir(), 'get-')), opt = path.join(T, 'opt'), command = path.join(T, 'box'), data = path.join(T, 'data');
   const exe = (f, text) => fs.writeFileSync(path.join(T, 'bin', f), `#!/bin/bash\n${text}\n`, { mode: 0o755 });
   const lock = (pg) => `POSTGRES docker.io/library/postgres:${pg}-alpine@sha256:00\n`;
@@ -55,9 +56,10 @@ function installer({ have, published = [], bad = [], cut = '' }) {
   fs.writeFileSync(path.join(T, 'releases/cosign'), cosign);
   exe('id', 'echo 0');
   exe('curl', `out=; for a; do url=$a; done; while [ $# -gt 0 ]; do [ "$1" != -o ] || out=$2; shift; done
-echo "ASKED $url" >&2; case "$url" in *"${cut || 'nothing is cut'}"*) exit 6 ;; */releases\\?*) cat "${T}/list"; exit ;; */cosign-linux-*) cat "${T}/releases/cosign" > "$out"; exit ;; esac
+echo "ASKED $url" >&2; case "$url" in ${[cut || 'nothing is cut'].flat().map((c) => `*"${c}"*`).join('|')}) exit 6 ;; */releases\\?*) cat "${T}/list"; exit ;; */releases.atom) cat "${T}/atom"; exit ;; */cosign-linux-*) cat "${T}/releases/cosign" > "$out"; exit ;; esac
 cat "${T}/releases/\${url##*/}" > "$out"`);
   fs.writeFileSync(path.join(T, 'list'), published.flatMap(([v]) => ['', '.sigstore.json'].map((e) => `"browser_download_url": "https://github.com/hearthold-app/hearthold/releases/download/v${v}/hearthold-box-${v}.tar.gz${e}"`)).join('\n'));
+  fs.writeFileSync(path.join(T, 'atom'), [...published.map(([v]) => v), ...tags].map((v) => `<link rel="alternate" type="text/html" href="https://github.com/hearthold-app/hearthold/releases/tag/v${v}"/>\n<content>&lt;a href=&quot;https://github.com/hearthold-app/hearthold/releases/tag/v99.0.0&quot;</content>`).join('\n'));
   let src = fs.readFileSync(new URL('../box/get.sh', import.meta.url), 'utf8');
   const places = 'HAVE=/opt/hearthold-box BOX_COMMAND=/usr/local/bin/box'; assert.ok(src.includes(places));
   src = src.replace(places, `HAVE=${opt} BOX_COMMAND=${command}`).replace(/^(COSIGN_(?:AMD|ARM)64)=.*$/gm, `$1=${createHash('sha256').update(cosign).digest('hex')}`);
@@ -77,7 +79,7 @@ test('get.sh: a new machine gets the highest version, or the one asked for; a fi
   let r = t.get({ HEARTHOLD_VERSION: '../x' }); assert.equal(r.code, 1); assert.equal(r.asked, false);
   fs.writeFileSync(t.command, ''); r = t.get(); assert.equal(r.code, 1); assert.match(r.said, /already has a box/); assert.equal(r.asked, false);
   t.end();
-  const none = installer({ cut: 'api.github.com' }); r = none.get(); assert.equal(r.code, 1); assert.match(r.said, /cannot be reached/); assert.equal(r.ran, undefined); none.end();
+  const none = installer({ cut: OFF }); r = none.get(); assert.equal(r.code, 1); assert.match(r.said, /cannot be reached/); assert.equal(r.ran, undefined); none.end();
 });
 
 test('get.sh: an installation stopped half-way goes on with a newer version, never with an older one by itself', { skip }, () => {
@@ -91,11 +93,17 @@ test('get.sh: an installation stopped half-way goes on with a newer version, nev
 });
 
 test('get.sh: without GitHub the copy goes on, and says so; not when a version is asked for', { skip }, () => {
-  for (const cut of ['api.github.com', `${B}.tar.gz`, '.sigstore.json', 'cosign-linux']) {
+  for (const cut of [OFF, `${B}.tar.gz`, '.sigstore.json', 'cosign-linux']) {
     const t = installer({ have: A, published: [[A], [B]], cut }), r = t.get(); assert.equal(r.code, 0, r.said); assert.equal(r.ran, 'COPY', r.said); assert.match(r.said, /version already here/);
-    if (cut !== 'api.github.com') { const one = t.get({ HEARTHOLD_VERSION: B }); assert.equal(one.code, 1); assert.equal(one.ran, undefined); }
+    if (cut !== OFF) { const one = t.get({ HEARTHOLD_VERSION: B }); assert.equal(one.code, 1); assert.equal(one.ran, undefined); }
     t.end();
   }
+});
+
+test('get.sh: when GitHub limits its API, the public feed gives the version, never one without its files', { skip }, () => {
+  const t = installer({ published: [[A], [C], [B]], tags: ['0.13.0'], cut: 'api.github.com' }), r = t.get(); assert.equal(r.code, 0, r.said); assert.equal(r.ran, `RELEASE ${C}`, r.said); t.end();
+  const no = installer({ published: [[B]], bad: [B], cut: 'api.github.com' }), s = no.get(); assert.equal(s.code, 1); assert.match(s.said, /signature of this archive is not valid/); no.end();
+  const bare = installer({ tags: ['0.13.0'], cut: 'api.github.com' }), q = bare.get(); assert.equal(q.code, 1); assert.equal(q.ran, undefined); bare.end();
 });
 
 test('get.sh: a signature that is not valid stops everything, copy or not', { skip }, () => {
@@ -125,4 +133,24 @@ test('bundle: refuses an image without digest and a malformed version', { skip }
   assert.notEqual(run('9.9.9', 'ghcr.io/hearthold-app/hearthold:9.9.9', out).status, 0);
   assert.notEqual(run('../9.9.9', IMAGE, out).status, 0);
   assert.ok(!fs.existsSync(out), 'nothing written');
+});
+
+// The functions that look for a release, taken out of update.sh, with a « curl » that answers what the test says.
+test('box update: when GitHub limits its API, the public feed gives the newer versions; unsure, it says so and forgets none', { skip }, () => {
+  const src = fs.readFileSync(new URL('../box/lib/update.sh', import.meta.url), 'utf8'), find = (re) => { const m = src.match(re); assert.ok(m, String(re)); return m[0]; };
+  const code = [/^newer\(\) .*$/m, /^offline\(\) .*$/m, /^releases\(\) \{[\s\S]*?^\}$/m, /^followed\(\) \{[\s\S]*?^\}$/m, /^latest\(\) \{[\s\S]*?^\}$/m].map(find).join('\n');
+  const look = (from, tags, files, { api = 403, feed } = {}) => {
+    const T = fs.mkdtempSync(path.join(os.tmpdir(), 'update-'));
+    fs.writeFileSync(path.join(T, 'atom'), feed ?? tags.map((v) => `<link rel="alternate" type="text/html" href="https://github.com/hearthold-app/hearthold/releases/tag/v${v}"/>\n<content>&lt;a href=&quot;https://github.com/hearthold-app/hearthold/releases/tag/v99.0.0&quot;</content>`).join('\n'));
+    fs.writeFileSync(path.join(T, 'curl'), `#!/bin/bash\nfor u; do :; done\ncase "$u" in *api.github.com*) printf '{}\\n${api}' ;; *.atom) cat ${T}/atom ;; ${Object.entries(files).map(([f, c]) => `*/hearthold-box-${f}) printf ${c} ;;`).join(' ')} *) printf 404 ;; esac\n`, { mode: 0o755 });
+    const r = spawnSync('bash', ['-c', `set -euo pipefail; PATH=${T}:$PATH OFFLINE=75 REPO=hearthold-app/hearthold WORK=${T} FROM=${from}\n${code}\nlist=$(releases) || exit $?; echo "all:" $list; echo "best:" $(latest)`], { encoding: 'utf8' });
+    const online = fs.existsSync(path.join(T, 'auto.online')); fs.rmSync(T, { recursive: true, force: true }); return { code: r.status, out: r.stdout, err: r.stderr, online };
+  };
+  const both = (v, c = 200) => ({ [`${v}.tar.gz`]: c, [`${v}.tar.gz.sigstore.json`]: c }), V = ['0.15.1-alpha.1', '0.15.0-alpha.1', '0.14.1-alpha.1'];
+  for (const api of [403, 429]) { const r = look(V[2], V, { ...both(V[0]), ...both(V[1]), ...both(V[2]) }, { api }); assert.equal(r.code, 0, r.err); assert.equal(r.out, `all: ${V[0]} ${V[1]}\nbest: ${V[0]}\n`); assert.ok(r.online, 'GitHub was reached'); }
+  let r = look(V[2], V, { [`${V[0]}.tar.gz`]: 200, ...both(V[1]) }); assert.equal(r.out, `all: ${V[1]}\nbest: ${V[1]}\n`, 'no signature: not a version to install');
+  r = look(V[2], V, { ...both(V[0], 503), ...both(V[1]) }); assert.equal(r.code, 75, 'unsure'); assert.ok(!r.online);
+  r = look(V[0], V, {}); assert.equal(r.code, 0, r.err); assert.equal(r.out, 'all:\nbest:\n', 'nothing newer');
+  r = look('1.0.0', ['1.1.0-alpha.1'], both('1.1.0-alpha.1')); assert.equal(r.out, 'all:\nbest:\n', 'no pre-release for a box that is not on one');
+  r = look(V[2], V, {}, { feed: '<html>sign in to this network</html>' }); assert.equal(r.code, 75, 'another page instead of the feed'); assert.match(r.err, /limits the requests/); assert.ok(!r.online);
 });
