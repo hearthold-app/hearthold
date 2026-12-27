@@ -67,6 +67,17 @@ test('photos: shows first, and refuses when there is no room', async () => {
   await assert.rejects(run('show', folder({ 'x.txt': A }), immich()), /no photo/); await assert.rejects(run('show', d, immich({ login: 401 })), /--key-file/);
 });
 
+test('photos: those in the bin of Google are not announced as to be added', async () => {
+  const card = (name, trashed) => ({ name: `${Y}/${name}.json`, data: Buffer.from(JSON.stringify({ title: 'x', ...(trashed && { trashed }) })) });
+  const D = Buffer.from('longer D'), photo = (n, data) => ({ name: `${Y}/${n}`, data });
+  const one = zip([photo('a.jpg', A), card('a.jpg.supplemental-metadata'), photo('b.jpg', B), photo('b(1).jpg', D), card('b.jpg.supplemental-metadata(1)', true), photo('trashed.jpg', Buffer.from('no description')), photo('e.jpg', Buffer.from('not a description')), { name: `${Y}/e.jpg.json`, data: Buffer.from('{cut') }]);
+  const d = folder({ 'takeout-1-001.zip': one, 'takeout-1-002.zip': zip([card('b.jpg.supplemental-me', true)]) }); // the description in another archive, its name cut
+  const first = await run('show', d, immich()); assert.equal(first.fresh, 3); assert.match(first.said, /About 3 to add/); assert.match(first.said, /^2 in the bin of Google Photos: they stay there$/m);
+  // A and B have the same size, and only one is there: which one cannot be known, nor need it be.
+  const again = await run('show', d, immich({ sizes: [7, 14, 17] }), { free: 0 }); assert.equal(again.fresh, 0); assert.match(again.said, /About 0 to add/); assert.match(again.said, /^2 in the bin/m);
+  const back = await run('show', d, immich({ sizes: [7, 7, 8, 14, 17] })); assert.equal(back.fresh, 0); assert.doesNotMatch(back.said, /in the bin/, 'all there, whatever Google says');
+});
+
 test('photos: a key for the time of the command only', async () => {
   const im = immich(), work = folder({}); await run('open', '/none', im, { work }); assert.equal(fs.readFileSync(path.join(work, 'key'), 'utf8'), 'SECRET'); assert.deepEqual(im.keys.map((k) => k.id), ['k0', 'new'], 'the one left by a command that was cut is gone');
   await run('done', '/none', im, { work }); assert.deepEqual(im.keys.map((k) => k.id), ['k0']); assert.equal(im.calls.at(-1), 'POST /auth/logout');
