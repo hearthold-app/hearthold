@@ -88,7 +88,9 @@ case "${1:-status}" in
     if [ ! -s "$CONF" ]; then say 'off'; elif find_door && there; then say 'open at %s, UDP port %s: %s phone(s)' "$AT" "$PORT" "$(inside wg show "$IF" peers | wc -l)"; else say 'CLOSED for now, though it is on: journalctl -u %s' "${UNIT##*/}"; exit 1; fi ;;
   run)
     [ -s "$KEY" ] || { echo "no key: $KEY" >&2; exit 1; }
-    said="" last=-9 seen="" fd=""
+    said="" last=-9 seen="" fd="" list=""
+    # Never more than a look: the file belongs to Hearthold (see tunnel-keep.sh).
+    glance() { list=""; [ -f "$LIST" ] && [ ! -L "$LIST" ] || return 0; IFS= read -rN 20000 -t 2 list < "$LIST" || true; }
     exec {fd}<> <(:)   # nothing ever comes there: « read -t » waits on it without starting a program each second
     while :; do
       # An update under way: the box stays closed until the new version is checked, and what is done meanwhile is lost if it is undone.
@@ -98,13 +100,14 @@ case "${1:-status}" in
         last=-99; read -rt 1 -u "$fd" _ || true; continue
       fi
       # Each second, with nothing started: is the list another one, or the container gone? The rest every ten seconds.
-      if [ -n "$NET" ] && [ -e "$NET" ] && [ "$(< "$LIST")" = "$seen" ] && [ $((SECONDS - last)) -lt 10 ]; then read -rt 1 -u "$fd" _ || true; continue; fi 2>/dev/null
-      last=$SECONDS seen=$(cat "$LIST" 2>/dev/null) || seen=""
+      glance 2>/dev/null
+      if [ -n "$NET" ] && [ -e "$NET" ] && [ "$list" = "$seen" ] && [ $((SECONDS - last)) -lt 10 ]; then read -rt 1 -u "$fd" _ || true; continue; fi
+      last=$SECONDS seen=$list
       if ! there; then
         now=closed; if find_door && open; then now=open; else shut || true; fi
         [ "$now" = "$said" ] || { echo "tunnel: $now"; said=$now; }
       fi
-      if there && ! TUNNEL_IF=$IF inside sh "$KEEP" "$LIST" once; then echo 'tunnel: the keys cannot follow the list, closed' >&2; shut; said=""; fi
+      if there && ! TUNNEL_IF=$IF inside timeout 10 sh "$KEEP" "$LIST" once; then echo 'tunnel: the keys cannot follow the list, closed' >&2; shut; said=""; fi
       [ -z "${NOTIFY_SOCKET:-}" ] || systemd-notify WATCHDOG=1 || true
       read -rt 1 -u "$fd" _ || true
     done ;;
@@ -131,6 +134,12 @@ RestartSec=2
 WantedBy=multi-user.target
 UNIT
     chmod 644 "$UNIT"; systemctl daemon-reload; systemctl enable "${UNIT##*/}"; systemctl restart "${UNIT##*/}" ;;   # restarted: after an update, the new program
-  check) if there || { find_door && there; }; then TUNNEL_IF=$IF inside sh "$KEEP" "$LIST" check; fi ;;
+  check) # yes only when it was seen: Docker, « ip » or « wg » that fails is a no
+    if ! state=$(docker inspect -f '{{.State.Running}}' "$DOOR" 2>&1); then
+      case "$state" in *[Nn]'o such'*) exit 0 ;; esac   # no door, no tunnel
+    elif [ "$state" = false ]; then exit 0
+    elif find_door && TUNNEL_IF=$IF inside timeout 20 sh "$KEEP" "$LIST" check; then exit 0; fi
+    shut || true
+    die 'this phone sees nothing of Hearthold any more, but its key may still open the tunnel: sudo box tunnel off' ;;
   *) say 'sudo box tunnel on --at NAME_OR_ADDRESS [--port N] | off | status' >&2; exit 2 ;;
 esac

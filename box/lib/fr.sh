@@ -612,3 +612,4 @@ FR['open at %s, UDP port %s: %s phone(s)']='ouvert à %s, port UDP %s : %s tél�
 FR['CLOSED for now, though it is on: journalctl -u %s']='FERMÉ pour l’instant, bien qu’allumé : journalctl -u %s'
 FR['the access from outside stays closed: sudo box tunnel status']='l’accès de l’extérieur reste fermé : sudo box tunnel status'
 FR['run it as root: sudo box devices remove']='à lancer en administrateur : sudo box devices remove'
+FR['this phone sees nothing of Hearthold any more, but its key may still open the tunnel: sudo box tunnel off']='ce téléphone ne voit plus rien de Hearthold, mais sa clé ouvre peut-être encore le tunnel : sudo box tunnel off'

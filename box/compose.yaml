@@ -362,7 +362,7 @@ services:
 networks:
   default: {}
   vault: {}        # with Caddy only
-  phones: {}       # Hearthold and the door of the phones away from home only
+  phones: { internal: true }    # Hearthold and the door of the phones away from home only: taken over, the door reaches neither the Internet nor the home
   paperless: {}
   pdf: {}          # Hearthold and Gotenberg only: the papers of a file in one PDF
   immich: {}       # its machine learning downloads its models: Internet stays open

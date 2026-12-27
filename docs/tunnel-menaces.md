@@ -16,7 +16,7 @@ Essai, pas une fonction. Rien ne sort avant que la dernière section soit vide.
 | La box compromise | remonter vers les téléphones | `to_phones` tant que son noyau est sain | une box compromise lit déjà tout : hors de portée du tunnel |
 | L'opérateur, le Wi-Fi d'un café | lire, modifier | WireGuard, puis le HTTPS de la box vérifié par l'application | l'heure, la quantité et l'adresse de la maison se voient |
 
-**Une entrée pour les téléphones seulement** (8460) : `/home/` et rien d'autre. Le port 8444, qui sert aussi l'accès des IA (MCP), n'est pas joignable par le tunnel, même avec un jeton valide. `try-phone-door.sh`, avec le vrai Caddy et le vrai Hearthold : 19 façons d'écrire `/mcp`, le calendrier ou l'état, avec et sans jeton, aucune ne passe.
+**Une entrée pour les téléphones seulement** (8460) : `/home/` et rien d'autre. Le port 8444, qui sert aussi l'accès des IA (MCP), n'est pas joignable par le tunnel, même avec un jeton valide. **Contourné le 27/12/2026** par W2 : `//home/calendar.ics` passait, avec la clé de l'agenda. Hearthold refuse maintenant ces chemins, et l'entrée aussi (`box/test/e2e-tunnel.sh`).
 
 **Règles à tenir**
 1. Le tunnel ajoute une porte, il n'en remplace aucune : le cookie de l'appareil et les règles de confidentialité restent exigés.
@@ -65,10 +65,8 @@ Le tunnel arrive dans le conteneur de l'entrée, sans transfert de paquets ; `li
 Souhaitable : retirer un téléphone depuis un autre téléphone de tout le foyer ; un message clair quand la box ne répond pas.
 
 **Pas réglé**
-- L'entrée des téléphones (`box/phones.caddy`) est à brancher dans la box, avec son certificat habituel : l'essai en crée un à la demande.
-- Règles 2 et 4, et le retrait de la clé avec l'appareil : à écrire dans la box, puis à essayer.
-- Remettre `wg0` dans le conteneur de l'entrée à chacun de ses redémarrages (règle 2) : d'ici là l'accès est fermé, pas ouvert.
-- La limite après un redémarrage de la machine et après `box update`.
+- `limit.nft`, le second verrou, n'est pas dans la box : il n'existe que dans l'essai du 26/12. Aujourd'hui, seuls l'espace réseau de l'entrée et l'absence de transfert de paquets limitent un téléphone.
+- L'entrée joint encore la machine par l'adresse de son réseau Docker. Docker récent sait l'enlever : version minimale à vérifier.
 - Limiter le nombre de connexions, par téléphone et au relais local.
 - Tout ce qui est marqué « pas écrit » plus haut, et le verrou de l'application.
 - Tout ce qui est propre à Android et à l'iPhone ; une box sans adresse publique (CGNAT).
@@ -80,3 +78,4 @@ Souhaitable : retirer un téléphone depuis un autre téléphone de tout le foye
 - **L'autorité de l'entrée n'est pas limitée à son adresse** : Caddy ne sait pas poser cette limite sur l'autorité qu'il crée (vu dans son code, `modules/caddypki`). Une entrée prise par un attaquant pourrait donc signer un certificat pour n'importe quel nom, mais seule l'application lui fait confiance, et seulement pour l'adresse de l'entrée : à tenir dans l'application, et à essayer. Cette autorité n'est jamais installée sur un téléphone. Sa clé reste dans le dossier de l'entrée, sur la box ; celle de la box n'y est pas.
 - **Service tué : fermé en 0,14 s. Service figé : fermé en 28 s** (mesuré ; le délai réglé est de 30 s). Pendant ce temps, `box devices remove` coupe quand même le téléphone : la commande retire sa clé elle-même. Un téléphone qui se retire lui-même (« Ne plus relier ») perd tout de suite son droit sur l'écran du foyer, mais sa clé reste jusqu'à la fermeture : il peut finir de recevoir un fichier déjà commencé, et revoir la page qui demande un code, rien d'autre. Même chose pour un téléphone oublié trop longtemps.
 - **Pendant une mise à jour, personne n'entre** tant que la nouvelle version n'est pas vérifiée, comme pour le reste de la box. Trouvé en essayant : le tunnel rouvrait avant la fin des contrôles. L'essai échoue avec l'ancien code.
+- **Attaqué par W2 le 27/12/2026, corrigé** : chemins `//home/…` ; 3 000 certificats créés à la demande, 48 Mo en 17 s (un seul maintenant, pour 10.77.0.1) ; liste remplacée par un tube, un lien ou un fichier sans fin, lue par root (lecture bornée, liens refusés) ; retrait annoncé alors que `wg` avait échoué, et de même Docker ou `ip` (un échec dit non, et ferme). L'entrée n'a plus de route vers Internet.

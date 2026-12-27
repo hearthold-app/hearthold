@@ -68,6 +68,14 @@ pair ph1 1; pair ph2 2; back ph1 60 "first phone connected"; back ph2 60 "second
 road ph3 3; wg genkey > "$W/ph3.k"; echo 10.77.0.9 > "$W/ph3.a"; plug ph3 3; [ "$(page ph3)" = 000 ] || fail "a phone the box does not know comes in"
 ok "a phone the box does not know gets nothing"
 [ "$(page ph1 /mcp) $(page ph1 /health) $(page ph1 /) $(page ph1 /home/ -H 'Authorization: Bearer x')" = '404 404 404 404' ] || fail "the door gives more than the screen"
+for p in //home/health //home/calendar.ics //home/mcp '/home/..%2fhealth' '/home/%2e%2e/health' '/home/../health'; do
+  c=$(page ph1 "$p" --path-as-is); case "$c" in 400|404) ;; *) fail "the door lets « $p » through: $c" ;; esac
+done
+files() { find "$DATA/caddy-phones" -type f | wc -l; }
+n=$(files); for i in $(seq 40); do ns ph1 curl -sk -m 3 -o /dev/null --resolve "x$i.example:8460:10.77.0.1" "https://x$i.example:8460/home/" || true; done
+[ "$(files)" = "$n" ] || fail "a phone has certificates made: $n files, then $(files)"
+[ -z "$(door ip route show default)" ] || fail "the door has a way out to the Internet"
+ok "twisted paths refused, no certificate made on demand, no way out for the door"
 for t in "$IP:443" "$IP:8443" "$IP:22" $(docker ps -q | xargs docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' | tr ' ' '\n' | grep . | sed 's/$/:8000/; p; s/:8000$/:443/; p; s/:443$/:8765/'); do
   ! ns ph1 timeout 1 bash -c "exec 3<>/dev/tcp/${t%:*}/${t#*:}" 2>/dev/null || fail "the phone reaches $t through the tunnel"
 done
@@ -94,6 +102,23 @@ docker start hearthold-box-hearthold-1 >/dev/null; ok "Hearthold stopped for mor
 id=$(grep -lF "$(wg pubkey < "$W/ph2.k")" "$DATA"/hearthold/home/devices/*.json 2>/dev/null || grep -rlF "$(wg pubkey < "$W/ph2.k")" "$DATA/hearthold" --include='*.json' | head -1); id=$(basename "$id" .json)
 box devices remove "$id" >/dev/null || fail "box devices remove"; [ "$(page ph2)" = 000 ] || fail "the phone removed still comes in"; [ "$(page ph1)" = 200 ] || fail "the other phone lost"
 ok "a phone removed: gone when the command answers, the other one stays"
+# What Hearthold writes is read by root: taken over, it must neither hold the service nor open the tunnel.
+L="$DATA/hearthold/tunnel-peers"; pid=$(main); docker pause hearthold-box-hearthold-1 >/dev/null
+nobody() { for _ in $(seq 25); do [ "$(door wg show wg0 peers | wc -l)" != 0 ] || return 0; sleep 1; done; return 1; }
+for w in pipe link hole; do
+  rm -f "$L"; case $w in pipe) mkfifo "$L" ;; link) ln -s /dev/zero "$L" ;; hole) truncate -s 200G "$L" ;; esac
+  nobody || fail "list made a $w: still open"
+  timeout 30 bash "$BOX/lib/tunnel.sh" check || fail "list made a $w: check says no, or never ends"
+done
+[ "$(main)" = "$pid" ] || fail "a trapped list stops the service"
+rm -f "$L"; docker unpause hearthold-box-hearthold-1 >/dev/null; ok "a list made a pipe, a link or endless: nobody, and the service goes on"; back ph1 120 "a good list again"
+# A tool that fails must never make « removed » be said.
+broken() { printf '#!/bin/sh\nexit 1\n' > "/usr/local/sbin/$1"; chmod 755 "/usr/local/sbin/$1"; }
+for w in wg docker ip; do
+  kill -STOP "$(main)"; broken $w; hash -r; r=0; bash "$BOX/lib/tunnel.sh" check >/dev/null 2>&1 || r=$?; rm -f "/usr/local/sbin/$w"; hash -r; kill -CONT "$(main)" 2>/dev/null || true
+  [ "$r" != 0 ] || fail "$w fails, and the command says the phone is out"
+  back ph1 120 "$w failed, the command said so, and works again"
+done
 [ -z "${KEEP:-}" ] || { echo "box left as it is"; exit 0; }
 
 box tunnel off || fail "box tunnel off"
