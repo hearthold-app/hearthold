@@ -4,13 +4,13 @@ import { nothing } from './house.mjs';
 const T = fr ? {
   title: 'Budget', spent: 'dépensés', of: (m) => `dépensés sur ${m} reçus`, left: (m) => `Il reste ${m}.`, beyond: (m) => `${m} de plus que ce qui est entré.`, asof: (d) => `Relevé du ${d}.`, partial: 'Le mois n\'est pas fini.',
   months: 'Mois par mois', look: 'À regarder', goes: 'Où va l\'argent', over: (m) => `${m} de plus que prévu`, usual: (m) => `${m} de plus que d'habitude`, plan: (m) => `${m} prévus`, room: (m) => `Il reste ${m} sur le budget`,
-  masked: 'Catégories gardées secrètes', none: 'Sans catégorie', empty: 'Aucune dépense ce mois-ci.', wait: 'Un instant…', down: 'Indisponible pour le moment.', open: 'Ouvrir le budget complet', bar: (m, v) => `${m} : ${v} dépensés`,
+  again: 'Budget : reliez de nouveau ce téléphone pour le voir', masked: 'Catégories gardées secrètes', none: 'Sans catégorie', empty: 'Aucune dépense ce mois-ci.', wait: 'Un instant…', down: 'Indisponible pour le moment.', open: 'Ouvrir le budget complet', bar: (m, v) => `${m} : ${v} dépensés`,
 } : {
   title: 'Budget', spent: 'spent', of: (m) => `spent of ${m} received`, left: (m) => `${m} left.`, beyond: (m) => `${m} more than what came in.`, asof: (d) => `As of ${d}.`, partial: 'The month is not over.',
   months: 'Month by month', look: 'Worth a look', goes: 'Where the money goes', over: (m) => `${m} more than planned`, usual: (m) => `${m} more than usual`, plan: (m) => `${m} planned`, room: (m) => `${m} left in the budget`,
-  masked: 'Categories kept secret', none: 'No category', empty: 'Nothing spent this month.', wait: 'One moment…', down: 'Not available for now.', open: 'Open the full budget', bar: (m, v) => `${m}: ${v} spent`,
+  again: 'Budget: connect this phone again to see it', masked: 'Categories kept secret', none: 'No category', empty: 'Nothing spent this month.', wait: 'One moment…', down: 'Not available for now.', open: 'Open the full budget', bar: (m, v) => `${m}: ${v} spent`,
 };
-export const title = T.title;
+export const title = T.title, again = T.again;
 const nameOf = (l) => l.name ?? (l.masked ? T.masked : T.none);
 
 /** What a category costs above its habit: the mean of the full months before, three at least. Said only when it is already passed, never guessed. */

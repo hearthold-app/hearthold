@@ -159,6 +159,8 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
     const part = async (f) => { try { return await f(); } catch (e) { log(`home: ${e.message}`); return null; } }; // one source down: the rest still shows
     const cal = buildTools({ calendar: sources.calendar, policy, audit: seen }).find((t) => t.name === 'upcoming_events');
     const spending = showsBudget(who, device) && sources.finances ? buildTools({ finances: sources.finances, policy, audit: seen }).find((t) => t.name === 'spending_by_category') : null;
+    // Connected before the budget was turned on: told what to do, once there is a budget to show.
+    const untold = !spending && home.budget && who.id === null && sources.finances && await sources.finances.snapshot().then(() => true, () => false);
     const [week, due, money] = await Promise.all([
       cal ? part(() => cal.run({ days: 7 })) : undefined,
       sources.documents || sources.subscriptions ? part(async () => (await collectDeadlines({ ...sources, policy }, addDays(today(), -7), addDays(today(), HORIZON)))
@@ -169,7 +171,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
     if (due) seen.record({ tool: 'home_deadlines', args: {}, shown: due.filter((e) => e.document_id).map((e) => e.document_id) });
     return { today: today(), fresh: fresh || undefined, events: week && week.events, tasks: week && week.tasks,
       deadlines: due && due.map((e) => ({ date: e.date, title: e.source === 'documents (confidential)' ? null : e.title, ...parts(e), link: (!demo && e.link) || undefined, paper: (papers && e.file && e.document_id) || undefined })),
-      budget: money && month(money), links: home.links, papers: papers && who.sources.documents ? true : undefined,
+      budget: spending ? money && month(money) : untold ? 'again' : undefined, links: home.links, papers: papers && who.sources.documents ? true : undefined,
       box: who.id !== null ? undefined : demo ? demoHealth() : home.health_file ? boxHealth(home.health_file) : undefined, // the whole household only, never the phone of one member
       moving: moving && who.id === null ? true : undefined, privacy: who.id === null || undefined, demo: demo || undefined, photos: photos && who.id === null ? (demo || device.photos ? true : 'again') : undefined, // « again »: connected before the photos were announced
       assistant: assistant ? assistant.where : undefined, push: push && device.id ? { key: push.key, at: push.at, on: push.has(device.id) } : undefined, deposit: deposit && device.deposit ? (who.id === null ? 'household' : 'member') : undefined };

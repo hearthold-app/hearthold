@@ -8,7 +8,7 @@ const T = fr ? {
   next: 'Prochaine échéance', inDays: (n) => ['jour', 'jours'][+(n > 1)], calm: 'Rien à l\'horizon', calmWhy: 'Aucune échéance dans les 30 jours.', month: 'Les 30 jours à venir', lateN: (n) => `${n} en retard`, see: 'Voir', at: { kitchen: 'Dans la cuisine', study: 'Au bureau', attic: 'Au grenier', door: 'À la porte', post: 'Dans la boîte aux lettres', cat: 'Le chat veille' }, quiet: 'La maison est tranquille', saved: 'Rien n\'attend, et tout est sauvegardé.', rest: 'Rien n\'attend aujourd\'hui.',
   free: 'Rien de prévu aujourd\'hui.', nothing: 'Rien de prévu ces 7 prochains jours.', tasks: 'À faire', late: 'En retard', soon: 'Dans les 7 jours', later: 'Plus tard', none: 'Aucune échéance dans les 30 jours.', pay: 'À payer d\'ici 30 jours', payments: (n) => `${n} paiement${n > 1 ? 's' : ''} d'abonnement`,
   when: (n, d) => (n < -1 ? `En retard de ${-n} jours` : n === -1 ? 'En retard d\'un jour' : n === 0 ? 'Aujourd\'hui' : n === 1 ? 'Demain' : n <= 7 ? `Dans ${n} jours` : `Le ${day(d, { day: 'numeric', month: 'long' })}`), others: (n) => (n > 1 ? `Et ${n} autres` : 'Et une autre'), boxIll: 'La box a besoin d\'un coup d\'œil',
-  papers: 'Papiers', photos: 'Photos', ask: 'Demander', roomPapers: 'Tout est rangé ici', roomPhotos: 'Vos souvenirs', roomSubs: 'Ce qui revient chaque mois', roomPays: (m) => `${m} d'ici 30 jours`, roomBudget: 'Vos comptes', roomKeys: 'Le coffre du foyer', roomAsk: 'Une question ? La maison répond', roomMoving: 'Apporter agendas et contacts', roomPrivacy: 'Tout est bien gardé',
+  papers: 'Papiers', photos: 'Photos', ask: 'Demander', roomPapers: 'Tout est rangé ici', roomPhotos: 'Vos souvenirs', roomSubs: 'Ce qui revient chaque mois', roomPays: (m) => `${m} d'ici 30 jours`, roomBudget: 'Vos comptes', roomAgain: 'À relier de nouveau', roomKeys: 'Le coffre du foyer', roomAsk: 'Une question ? La maison répond', roomMoving: 'Apporter agendas et contacts', roomPrivacy: 'Tout est bien gardé',
   secret: 'Papier confidentiel', busy: 'Occupé', all: 'Journée', end: 'Fin d\'abonnement', payment: 'Abonnement', overN: (n) => (n > 1 ? `${n} budgets dépassés` : 'Un budget dépassé'), links: 'Applications', device: 'Cet appareil',
   down: 'Indisponible pour le moment.', away: 'La box est injoignable', offline: 'Rien n\'est perdu : tout est resté sur la box.', checks: ['Cet appareil est-il sur le Wi-Fi de la maison ?', 'La box est-elle allumée ? Après une coupure, laissez-lui quelques minutes.'], retry: 'Réessayer',
   pair: 'Bienvenue à la maison', how: 'Tapez le code affiché par la box pour relier cet appareil.', keep: 'Pour garder Hearthold comme une appli, ajoutez d\'abord cette page à votre écran d\'accueil (menu du navigateur), puis ouvrez-la.', code: 'Code', go: 'Relier cet appareil', other: 'Scanner le QR code d\'une box',
@@ -18,14 +18,14 @@ const T = fr ? {
   next: 'Next deadline', inDays: (n) => ['day', 'days'][+(n > 1)], calm: 'Nothing ahead', calmWhy: 'No deadline in the next 30 days.', month: 'The next 30 days', lateN: (n) => `${n} late`, see: 'See', at: { kitchen: 'In the kitchen', study: 'In the study', attic: 'In the attic', door: 'At the door', post: 'In the letter box', cat: 'The cat keeps watch' }, quiet: 'The house is quiet', saved: 'Nothing is waiting, and all is backed up.', rest: 'Nothing is waiting today.',
   free: 'Nothing planned today.', nothing: 'Nothing planned in the next 7 days.', tasks: 'To do', late: 'Late', soon: 'Within 7 days', later: 'Later', none: 'No deadline in the next 30 days.', pay: 'To pay within 30 days', payments: (n) => `${n} subscription payment${n > 1 ? 's' : ''}`,
   when: (n, d) => (n < -1 ? `${-n} days late` : n === -1 ? 'One day late' : n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n <= 7 ? `In ${n} days` : `On ${day(d, { day: 'numeric', month: 'long' })}`), others: (n) => `And ${n} more`, boxIll: 'The box needs a look',
-  papers: 'Papers', photos: 'Photos', ask: 'Ask', roomPapers: 'Everything is filed here', roomPhotos: 'Your memories', roomSubs: 'What comes back each month', roomPays: (m) => `${m} within 30 days`, roomBudget: 'Your accounts', roomKeys: 'The vault of the household', roomAsk: 'A question? The house answers', roomMoving: 'Bring calendars and contacts', roomPrivacy: 'All is well kept',
+  papers: 'Papers', photos: 'Photos', ask: 'Ask', roomPapers: 'Everything is filed here', roomPhotos: 'Your memories', roomSubs: 'What comes back each month', roomPays: (m) => `${m} within 30 days`, roomBudget: 'Your accounts', roomAgain: 'Connect again to see it', roomKeys: 'The vault of the household', roomAsk: 'A question? The house answers', roomMoving: 'Bring calendars and contacts', roomPrivacy: 'All is well kept',
   secret: 'Confidential paper', busy: 'Busy', all: 'All day', end: 'Subscription ends', payment: 'Subscription', overN: (n) => (n > 1 ? `${n} budgets exceeded` : 'One budget exceeded'), links: 'Applications', device: 'This device',
   down: 'Not available for now.', away: 'The box cannot be reached', offline: 'Nothing is lost: everything stayed on the box.', checks: ['Is this device on the home Wi-Fi?', 'Is the box switched on? After a power cut, give it a few minutes.'], retry: 'Try again',
   pair: 'Welcome home', how: 'Type the code shown by the box to connect this device.', keep: 'To keep Hearthold as an app, first add this page to your home screen (browser menu), then open it.', code: 'Code', go: 'Connect this device', other: 'Scan the QR code of a box',
   bad: 'Code refused: it works once, for 5 minutes. Ask the box for a new one.', leave: 'Disconnect this device', sure: 'Tap again to confirm', demo: 'Demonstration: this household is invented.', close: 'Close',
 };
 const { askBar, askView, forget, title: askTitle } = await import('./ask.mjs');
-const { budgetView, title: budgetTitle } = await import('./budget.mjs');
+const { again: budgetAgain, budgetView, title: budgetTitle } = await import('./budget.mjs');
 const { pushSection } = await import('./push.mjs');
 const { papersView, paperView, forget: forgetPapers, title: papersTitle } = await import('./papers.mjs');
 const { corner, house, nothing } = await import('./house.mjs');
@@ -96,7 +96,7 @@ const SCREENS = {
   privacy: (d) => (d.privacy ? privacyView(d) : []),
   start: (d) => startView(d, { kindOf: linkIcon, add: () => sheet?.showModal() }),
   moving: (d) => (d.moving ? movingView() : []),
-  budget: (d) => (d.budget !== undefined ? budgetView(d.links.find((l) => linkIcon(l.name) === 'wallet' && web(l.url))?.url) : []),
+  budget: (d) => (d.budget === 'again' ? [photosAgain(budgetAgain)] : d.budget !== undefined ? budgetView(d.links.find((l) => linkIcon(l.name) === 'wallet' && web(l.url))?.url) : []),
   week(d) {
     if (!d.events) return [d.events === null ? empty(T.down) : nothing(T.nothing)];
     const map = days(d);
@@ -138,7 +138,7 @@ function rooms(d) {
   const inside = {
     paper: [d.papers && '#/papers', late ? T.lateN(late) : T.roomPapers], photo: [d.photos && '#/photos', T.roomPhotos],
     repeat: [null, one ? T.roomPays(money(pays.reduce((n, e) => n + e.amount, 0), pays[0].currency, 2)) : T.roomSubs],
-    wallet: [b && '#/budget', b?.over.length ? T.overN(b.over.length) : T.roomBudget], key: [null, T.roomKeys],
+    wallet: [b && '#/budget', b === 'again' ? T.roomAgain : b?.over.length ? T.overN(b.over.length) : T.roomBudget], key: [null, T.roomKeys],
   };
   const linked = d.links.map((l) => { const k = linkIcon(l.name), [own, why] = inside[k] || []; return room(k, l.name, why, own || l.url); }), has = (k) => d.links.some((l) => linkIcon(l.name) === k);
   return [d.papers && !has('paper') ? room('paper', T.papers, inside.paper[1], '#/papers') : null, d.photos && !has('photo') ? room('photo', T.photos, T.roomPhotos, '#/photos') : null, ...linked,

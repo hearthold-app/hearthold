@@ -45,7 +45,7 @@ export function photosHome(d) {
 }
 
 /** A phone connected before the photos came was not told that it would show them: what to do, not a silence. */
-export const photosAgain = () => el('section', { className: 'photos' }, el('div', { className: 'panel' }, text('h2', '', T.again), el('ol', { className: 'plain' }, ...T.how.map((t) => text('li', '', t))), el('details', { className: 'tech' }, el('summary', {}, T.tech), text('p', 'why', T.command))));
+export const photosAgain = (title = T.again) => el('section', { className: 'photos' }, el('div', { className: 'panel' }, text('h2', '', title), el('ol', { className: 'plain' }, ...T.how.map((t) => text('li', '', t))), el('details', { className: 'tech' }, el('summary', {}, T.tech), text('p', 'why', T.command))));
 
 /** The page: the latest month at once, the next ones as they come near the screen. */
 export function photosView(d) {
