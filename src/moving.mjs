@@ -8,7 +8,7 @@ import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 
 const MB = 1 << 20;
-export const MAX_EXPORT = 60 * MB;
+const MAX_EXPORT = 60 * MB;
 const LIMITS = { archive: MAX_EXPORT, file: 64 * MB, total: 64 * MB, items: 100_000, item: 10 * MB };
 // Measured in the image of the box: with these, the worst file goes through or is refused with 700 MB of memory. Above, it took the whole server down.
 const KEEP = 30 * 60e3, UPLOAD = 280e3, LOOK = 180e3, SHOWN = 20, UNDO_FOR = 30 * 864e5;

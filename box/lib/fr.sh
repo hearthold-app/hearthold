@@ -126,6 +126,7 @@ FR['Paperless had %s papers, it now has %s']='Paperless avait %s papiers, il en 
 FR['%s: this disk has no hard links, no local copy of it (the update does not touch these files on purpose)']='%s : ce disque n’a pas de liens physiques, pas de copie locale (exprès : la mise à jour ne touche pas à ces fichiers)'
 FR['the data of the box is not in %s: is its disk mounted? Nothing was touched. Once it is: sudo box update']='les données de la box ne sont pas dans %s : son disque est-il monté ? Rien n’a été touché. Quand il le sera : sudo box update'
 FR['Starting the box again, unchanged']='Redémarrage de la box, inchangée'
+FR['\nWARNING: papers hidden from the members of the household: %s. Their tag belongs to one Paperless account. In Paperless, edit the tag and leave its owner empty.\n']='\nATTENTION : papiers cachés aux membres du foyer : %s. Leur étiquette appartient à un seul compte Paperless. Dans Paperless, modifiez l’étiquette et laissez son propriétaire vide.\n'
 FR['the box did not start again: see box status, box logs']='la box n’a pas redémarré : voir box status, box logs'
 FR['Putting version %s back, with its data']='Remise en place de la version %s, avec ses données'
 FR['could not finish: the box is stopped, nothing is deleted. The copy is in %s/.update and %s. To try again: sudo box update']='impossible de terminer : la box est arrêtée, rien n’est supprimé. La copie est dans %s/.update et %s. Pour réessayer : sudo box update'

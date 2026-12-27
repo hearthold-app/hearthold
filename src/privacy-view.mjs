@@ -8,7 +8,7 @@ const OURS = new Set(['notify', 'recap', 'dossier', 'triage.apply', 'triage.undo
 // Used by the screen itself as well as by an AI. Before the label « ask: » existed, both were written « home: ».
 const SCREEN = new Set(['upcoming_events', 'spending_by_category']);
 /** Was this line written for an AI? */
-export const byAi = (e) => typeof e?.tool === 'string' && !e.tool.startsWith('home_') && !OURS.has(e.tool) && !(String(e.client || '').startsWith('home:') && SCREEN.has(e.tool));
+const byAi = (e) => typeof e?.tool === 'string' && !e.tool.startsWith('home_') && !OURS.has(e.tool) && !(String(e.client || '').startsWith('home:') && SCREEN.has(e.tool));
 
 /** The end of the log only: it grows for years. `cut`: older lines were left out. Null: no log yet. */
 function lines(file) {

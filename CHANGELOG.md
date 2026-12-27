@@ -4,6 +4,32 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ## [Unreleased]
 
+### Ajouté
+
+- **Commencer de zéro** : tant que la maison est vide, l'accueil propose deux chemins au même niveau, commencer sans rien importer ou emmener ses données. Le premier montre quoi faire d'abord ; le transfert reste possible plus tard, dans Maison.
+- **Des scans propres** depuis le téléphone, au lieu de photos brutes : la feuille est trouvée, redressée, mise en A4 et blanchie, avec un aperçu et des coins à ajuster au doigt. Rien ne quitte le téléphone avant « Envoyer ». Essayé dans Chrome avec une caméra simulée, pas encore sur un vrai téléphone.
+- **Expliquer un courrier**, dans les papiers du téléphone quand l'assistant est allumé : qui écrit, ce qu'on vous demande, avant quand, en mots simples. Un nombre ou une date absents du papier ne sont pas affichés, ni aucun lien ou numéro de téléphone, et l'écran dit quand il a écarté quelque chose ; un papier confidentiel n'est pas envoyé à l'IA. Essayé avec des réponses préparées, pas encore avec un vrai modèle.
+- `box status` prévient quand des papiers sont cachés aux membres parce que leur étiquette a un propriétaire dans Paperless, et dit quoi faire.
+
+### Corrigé
+
+- Un nom d'outil qui n'est pas du texte est refusé, au lieu d'une erreur interne.
+
+### Sécurité du projet
+
+- Une box jetable est installée puis attaquée chaque semaine : ports, téléphones retirés, papiers des autres membres, fichiers piégés, demandes au hasard.
+
+## [0.14.1-alpha.1] - 2026-12-27
+
+### Corrigé
+
+- Un message de l'IA qui n'était pas un objet JSON (un simple texte, un nombre) arrêtait Hearthold, relancé aussitôt par la box. Il fallait le jeton d'accès. Il est maintenant refusé.
+- Paperless passe en 3.6.3.
+
+### Sécurité du projet
+
+- Les images des applications, le code et les pipelines sont analysés chaque semaine et à chaque changement ; les failles étudiées et laissées de côté sont listées avec leur raison et une date de fin.
+
 ## [0.14.0-alpha.1] - 2026-12-27
 
 ### Ajouté

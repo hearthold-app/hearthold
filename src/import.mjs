@@ -290,7 +290,7 @@ export const inWords = ({ code, value }) => NOTES[code](value);
 
 const day = (d) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
 /** The same figures, as lines for a terminal. */
-export function reportLines(r, go) {
+function reportLines(r, go) {
   const out = [];
   for (const p of r.parts) {
     const label = p.kind === 'contacts' ? tr('Contacts') : tr('Calendar « %s »', p.name);

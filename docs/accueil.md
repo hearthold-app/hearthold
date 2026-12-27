@@ -17,6 +17,8 @@ Une page pour le téléphone, à l'adresse `/home/` de Hearthold : les rendez-vo
 
 `"budget": true` ajoute le budget du mois : dépensé, reçu et budgets dépassés. Seuls les téléphones reliés avec `--household` le voient. C'est éteint par défaut, car un écran de téléphone se montre facilement. Les catégories masquées comptent dans le total, sans être nommées.
 
+**Au début, la maison est vide** : l'accueil propose de commencer de zéro (un premier papier, un rendez-vous, un abonnement) ou d'emmener vos données de Google, d'Apple ou d'ailleurs. Rien n'oblige à importer, et vous pouvez le faire plus tard, dans Maison. Ces deux choix disparaissent au premier papier rangé ou au premier rendez-vous proche.
+
 ## Ajouter un papier depuis le téléphone
 
 `"deposit": true` permet à **certains** téléphones d'envoyer des papiers dans Paperless : photo d'une ou plusieurs pages (réunies en un PDF sur le téléphone), fichier déjà présent ou, sur Android, menu « Partager » une fois l'écran installé. C'est éteint par défaut.
@@ -26,6 +28,7 @@ Une page pour le téléphone, à l'adresse `/home/` de Hearthold : les rendez-vo
 3. Reliez le téléphone avec `--deposit` : `hearthold home pair --household --deposit --config …`. Un téléphone déjà relié ne gagne pas ce droit : reliez-le de nouveau.
 
 - **L'IA reste en lecture seule** : aucun outil MCP ne reçoit ce jeton, ni ne peut ajouter un papier.
+- **Un scan propre** : la feuille photographiée est trouvée, redressée, mise au format A4 et blanchie, ombres comprises. Vous voyez la page avant de la garder, en couleur, en noir et blanc ou en photo, et vous pouvez déplacer les quatre coins au doigt. Tout se fait sur le téléphone. Une feuille blanche sur une table claire n'est pas trouvée : placez alors les coins, ou posez-la sur un fond foncé.
 - PDF, JPEG, PNG, WebP et TIFF, 30 Mo au plus, 60 envois par heure et par téléphone. Le type est vérifié sur le contenu.
 - Hearthold ne garde pas le fichier sur son disque. Le journal d'audit note le téléphone, le type et la taille, pas le nom.
 - Rien ne part d'un « Partager » sans un appui sur « Envoyer » : un site malveillant pourrait imiter ce menu.
@@ -51,6 +54,15 @@ La clé éventuelle va dans `HEARTHOLD_LLM_KEY`. Le modèle doit savoir appeler 
 - **Pas de facture surprise** : la limite du jour vaut pour tout le foyer et tient après un redémarrage. En plus, 30 questions par heure et par téléphone.
 - Sous chaque réponse : les papiers montrés à l'IA. La conversation n'est gardée ni sur le téléphone ni sur la box ; le journal d'audit note les outils appelés, avec leurs mots de recherche.
 - Une IA peut se tromper : ouvrez le papier avant de payer ou de signer.
+
+### Expliquer un courrier
+
+Avec l'assistant et les papiers allumés (`"papers": true`), un papier ouvert sur le téléphone a un bouton « Expliquer ce courrier » : qui écrit et pourquoi, ce qu'on vous demande, avant quand. Rien n'est envoyé avant d'avoir touché ce bouton.
+
+- **Mêmes règles que pour les questions** : un papier confidentiel n'est pas montré à l'IA, les numéros longs sont masqués, la limite du jour est commune.
+- **Vérifié sur le papier** : un nombre ou une date que le courrier ne contient pas n'est pas affiché. Un lien, un numéro de téléphone, une adresse e-mail ou un compte ne l'est jamais, même s'il y est : c'est ce qu'une arnaque voudrait vous faire suivre. Quand une partie est écartée, l'écran le dit.
+- Ce contrôle ne voit pas tout, par exemple une phrase fausse sans aucun chiffre.
+- L'IA peut quand même se tromper : vérifiez sur le papier avant de payer ou de répondre. Elle ne dit jamais qu'un courrier est authentique.
 
 ## Lire ses papiers
 

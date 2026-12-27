@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import { addMonths, isDate, today as todayUtc } from './dates.mjs';
 import { ZipWriter } from './zip-write.mjs';
+import { fold } from './words.mjs';
 import { tr } from './lang.mjs';
 import { INVENTORY, isPurchase, itemOf, describeItem, inventoryCsv } from './inventory.mjs';
 
@@ -17,7 +18,7 @@ const RENT = { name: 'Quittance de loyer', title: ['quittance'], count: 3, month
 const maybe = (name, ...title) => ({ name, title, optional: true, all: true });
 
 /** Usual lists, in French. A household changes them or adds its own in « dossiers » (configuration). */
-export const DOSSIERS = {
+const DOSSIERS = {
   inventaire: INVENTORY,
   logement: { title: 'Dossier de location', papers: [ID, TAX, PAY, JOB, RENT] },
   pret: { title: 'Dossier de prêt', papers: [ID, HOME, { ...TAX, count: 2, months: 30 }, PAY, JOB,
@@ -36,7 +37,6 @@ const MAX_FILE = 32 << 20, MAX_TOTAL = 300 << 20, MAX_PDF = 100 << 20;   // one 
 const STDOUT = '-';
 const exists = (file) => new Error(tr('%s already exists: choose another name with --out', file));
 const unwritable = (file, e) => new Error(tr('cannot write %s (%s): choose another place with --out', file, e.code || e.message));
-const fold = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 function patterns(list, where) {
   if (!Array.isArray(list) || list.some((s) => typeof s !== 'string' || !s || s.length > 300)) throw new Error(`${where}: list of patterns (300 characters max)`);

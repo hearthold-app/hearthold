@@ -49,7 +49,7 @@ mount "$SHOP" "$T/m"   # as a desktop does: open now, gone at the next start
 typed 1 || fail "the disk from the shop is refused"
 grep -q "My \"disk\" » (${SHOP#/dev/}), 1 GB: its files stay" "$T/out" || fail "the disk is not described"
 grep -q "(${LOOPS[2]#/dev/}), 1 GB: cannot be used as it is (swap)" "$T/out" || fail "the swap is not set aside"
-grep -q "${DEV#/dev/}" "$T/out" && fail "a tiny disk is offered"
+grep -qF "(${DEV#/dev/})" "$T/out" && fail "a tiny disk is offered"
 [ "$(cat /mnt/hearthold-backup/photo.txt)" = holidays ] || fail "the file of the household is gone"
 umount "$T/m"
 findmnt -no OPTIONS /mnt/hearthold-backup | grep noexec | grep nosuid | grep -q nodev || fail "programs of the disk can run"
