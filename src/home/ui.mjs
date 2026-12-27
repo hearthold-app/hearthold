@@ -54,6 +54,10 @@ export function picture(name) {
   return s;
 }
 
+/** Who runs an AI, by its usual name; an address that says nothing to us is shown as it is. */
+const MAKERS = { 'microsoft.com': 'Microsoft', 'azure.com': 'Microsoft', 'openai.com': 'OpenAI', 'anthropic.com': 'Anthropic', 'mistral.ai': 'Mistral', 'googleapis.com': 'Google', 'scaleway.ai': 'Scaleway', 'openrouter.ai': 'OpenRouter' };
+export const maker = (host) => { const h = String(host || '').toLowerCase(); return Object.entries(MAKERS).find(([d]) => h === d || h.endsWith(`.${d}`))?.[1] || host || '?'; };
+
 // Days are plain dates (YYYY-MM-DD), without a time zone: counted and written in UTC.
 const at = (s) => Date.parse(s.slice(0, 10) + 'T00:00:00Z');
 export const daysTo = (from, to) => Math.round((at(to) - at(from)) / 864e5);

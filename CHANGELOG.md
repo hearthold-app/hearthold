@@ -17,6 +17,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 - **La barre du bas flotte**, arrondie.
 - **Relier un appareil, box injoignable** : la maison, porte ouverte ou lumières éteintes, et quoi vérifier. **Emménager** et **Ajouter un papier** montrent quand c'est arrivé, disent quoi faire sinon, et « Réessayer » renvoie le papier.
+- **Expliquer un courrier** : le résumé, ce qu'on vous demande et les alertes sont séparés, l'arnaque prend toute la place. L'IA est appelée par son nom courant (Microsoft, Mistral…), son adresse reste écrite dans Vigie.
 - **La page de départ de la box** a la même maison et les mêmes couleurs que l'application, et suit le thème sombre. Les premiers pas viennent un à la fois. Les commandes et les noms techniques sont repliés sous « Pour les technos ». La maison s'éteint quand la box ne donne plus de nouvelles.
 
 ### Corrigé

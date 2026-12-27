@@ -72,17 +72,17 @@ export async function open({ camera, box } = {}) {
   let state = {};
   const json = (res, code, x) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(x)); };
   const between = http.createServer((req, res) => {
-    const { pathname } = new URL(req.url, 'http://x'), name = pathname.replace(/^\/(home|box)\//, ''), a = state[name];
+    const { pathname } = new URL(req.url, 'http://x'), name = pathname.replace(/^\/(home|box)\//, ''), a = Object.hasOwn(state, name) ? state[name] : null, change = typeof a === 'function' ? a : null;
     if (a === 'dead') return req.socket.destroy();
     if (typeof a === 'number') return json(res, a, { error: 'model' });
-    if (a && typeof a !== 'function') return json(res, 200, a);
+    if (a && !change) return json(res, 200, a);
     if (box && pathname.startsWith('/box/')) {
       const f = path.join(box, path.basename(pathname)), there = fs.existsSync(f);
       res.writeHead(there ? 200 : 404, { 'Content-Type': f.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream' }); return res.end(there ? fs.readFileSync(f) : '');
     }
     const up = http.request({ host: '127.0.0.1', port, path: req.url, method: req.method, headers: { ...req.headers, host: `127.0.0.1:${port}`, origin: `http://127.0.0.1:${port}` } }, (r) => {
-      if (!a) { res.writeHead(r.statusCode, r.headers); return r.pipe(res); }
-      let t = ''; r.setEncoding('utf8'); r.on('data', (d) => { t += d; }); r.on('end', () => json(res, r.statusCode, a(JSON.parse(t))));
+      if (!change) { res.writeHead(r.statusCode, r.headers); return r.pipe(res); }
+      let t = ''; r.setEncoding('utf8'); r.on('data', (d) => { t += d; }); r.on('end', () => json(res, r.statusCode, change(JSON.parse(t))));
     });
     up.on('error', () => res.destroy()); req.pipe(up);
   });

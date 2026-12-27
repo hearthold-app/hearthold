@@ -128,6 +128,10 @@ export async function run(src, { commands = true } = {}) {
       }
     }
     world.mode = null;
+    const before = devices.list().map((d) => d.id); await post('pair', null, { code: devices.newCode(null) });
+    const cut = await post('unpair', phones.household, { id: devices.list().find((d) => !before.includes(d.id)).id });
+    if (devices.list().length !== before.length) throw new Error('home unpair: nothing was cut');
+    look('home unpair', NOBODY, cut.text);
     look('home leave', NOBODY, (await post('leave', phones.alex, {})).text);
     child.kill(); await until(() => child.exitCode !== null || child.signalCode !== null, 'the end of the server');
     look('logs of the server', NOBODY, stderr);

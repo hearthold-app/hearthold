@@ -3,10 +3,10 @@
 import { nothing } from './house.mjs';
 import { capital, day, el, fr, icon, text } from './ui.mjs';
 const T = fr ? {
-  title: 'Photos', count: (n) => `${n} photos`, ago: (n) => (n === 1 ? 'Il y a un an' : `Il y a ${n} ans`), all: 'Toutes les photos', again: 'Photos : reliez de nouveau ce téléphone pour les voir', how: ['Sur la machine de la box, tapez : sudo box devices add', 'Ici, onglet Maison, touchez « Ne plus relier cet appareil ».', 'Scannez le code affiché par la box, ou tapez-le.'], none: 'Aucune photo pour le moment.', down: 'Les photos ne répondent pas pour le moment.', wait: 'Chargement…', close: 'Fermer', before: 'Photo précédente', after: 'Photo suivante', lost: 'Cette image n\'est pas disponible.',
+  title: 'Photos', count: (n) => `${n} photos`, ago: (n) => (n === 1 ? 'Il y a un an' : `Il y a ${n} ans`), all: 'Toutes les photos', again: 'Photos : reliez de nouveau ce téléphone pour les voir', tech: 'La commande, pour les technos', command: 'Sur la machine de la box : sudo box devices add', how: ['Demandez un nouveau code à la personne qui s\'occupe de la box.', 'Ici, onglet Maison, touchez « Ne plus relier cet appareil ».', 'Scannez le code affiché par la box, ou tapez-le.'], none: 'Aucune photo pour le moment.', down: 'Les photos ne répondent pas pour le moment.', wait: 'Chargement…', close: 'Fermer', before: 'Photo précédente', after: 'Photo suivante', lost: 'Cette image n\'est pas disponible.',
   photo: (d) => `Photo du ${d}`, video: (d) => `Vidéo du ${d}`, still: 'Vidéo : seule son image s\'affiche ici.',
 } : {
-  title: 'Photos', count: (n) => `${n} photos`, ago: (n) => (n === 1 ? 'One year ago' : `${n} years ago`), all: 'All photos', again: 'Photos: connect this phone again to see them', how: ['On the machine of the box, type: sudo box devices add', 'Here, in the House tab, tap "Disconnect this device".', 'Scan the code shown by the box, or type it.'], none: 'No photo yet.', down: 'The photos do not answer for now.', wait: 'Loading…', close: 'Close', before: 'Previous photo', after: 'Next photo', lost: 'This image is not available.',
+  title: 'Photos', count: (n) => `${n} photos`, ago: (n) => (n === 1 ? 'One year ago' : `${n} years ago`), all: 'All photos', again: 'Photos: connect this phone again to see them', tech: 'The command, for the technical ones', command: 'On the machine of the box: sudo box devices add', how: ['Ask whoever looks after the box for a new code.', 'Here, in the House tab, tap "Disconnect this device".', 'Scan the code shown by the box, or type it.'], none: 'No photo yet.', down: 'The photos do not answer for now.', wait: 'Loading…', close: 'Close', before: 'Previous photo', after: 'Next photo', lost: 'This image is not available.',
   photo: (d) => `Photo of ${d}`, video: (d) => `Video of ${d}`, still: 'Video: only its image shows here.',
 };
 export const title = T.title;
@@ -45,7 +45,7 @@ export function photosHome(d) {
 }
 
 /** A phone connected before the photos came was not told that it would show them: what to do, not a silence. */
-export const photosAgain = () => el('section', { className: 'photos' }, el('details', { className: 'panel' }, el('summary', {}, T.again), el('ol', {}, ...T.how.map((t) => text('li', '', t)))));
+export const photosAgain = () => el('section', { className: 'photos' }, el('div', { className: 'panel' }, text('h2', '', T.again), el('ol', { className: 'plain' }, ...T.how.map((t) => text('li', '', t))), el('details', { className: 'tech' }, el('summary', {}, T.tech), text('p', 'why', T.command))));
 
 /** The page: the latest month at once, the next ones as they come near the screen. */
 export function photosView(d) {
