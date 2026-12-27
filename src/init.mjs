@@ -8,8 +8,8 @@ import readline from 'node:readline';
 import { ENV_PREFIX, HOMEPAGE, NAME } from './meta.mjs';
 import { Policy, readJson } from './privacy.mjs';
 import { loadConfig } from './config.mjs';
+import { fold } from './words.mjs';
 
-const fold = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 // Checked in this order: a name that matches a refused word is refused even if it also says « facture ».
 const RULES = [
