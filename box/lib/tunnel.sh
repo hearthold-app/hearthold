@@ -91,8 +91,8 @@ case "${1:-status}" in
     said="" last=-9 seen="" fd=""
     exec {fd}<> <(:)   # nothing ever comes there: « read -t » waits on it without starting a program each second
     while :; do
-      # Each second, with nothing started: is the list another one, or the container gone? The rest every five seconds.
-      if [ -n "$NET" ] && [ -e "$NET" ] && [ "$(< "$LIST")" = "$seen" ] && [ $((SECONDS - last)) -lt 5 ]; then read -rt 1 -u "$fd" _ || true; continue; fi 2>/dev/null
+      # Each second, with nothing started: is the list another one, or the container gone? The rest every ten seconds.
+      if [ -n "$NET" ] && [ -e "$NET" ] && [ "$(< "$LIST")" = "$seen" ] && [ $((SECONDS - last)) -lt 10 ]; then read -rt 1 -u "$fd" _ || true; continue; fi 2>/dev/null
       last=$SECONDS seen=$(cat "$LIST" 2>/dev/null) || seen=""
       if ! there; then
         now=closed; if find_door && open; then now=open; else shut || true; fi
