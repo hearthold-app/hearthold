@@ -99,18 +99,23 @@ export class Devices {
   }
 
   /** The keys of the devices that still exist and are still used: { key, address, member }. */
-  tunnels() {
+  tunnels(days = KEEP_DAYS) {
     let names = [];
     try { names = fs.readdirSync(this.dir); } catch (e) { if (e.code !== 'ENOENT') throw e; }
     return names.filter((f) => /^[0-9a-f]{8}\.json$/.test(f)).sort().flatMap((f) => {
       const file = path.join(this.dir, f), d = Devices.read(file), t = d?.tunnel;
-      try { return t && KEY.test(t.key) && Date.now() - fs.statSync(file).mtimeMs <= KEEP_DAYS * DAY ? [{ key: t.key, address: t.address, member: d.member }] : []; } catch { return []; } // removed meanwhile
+      try { return t && KEY.test(t.key) && Date.now() - fs.statSync(file).mtimeMs <= days * DAY ? [{ id: f.slice(0, 8), key: t.key, address: t.address, member: d.member }] : []; } catch { return []; } // removed meanwhile
     });
   }
 
   /** `members`: the ids of today, null for the household. A key shared by two devices opens to neither. */
   syncTunnel(file, members) {
     writePeers(file, () => { const l = this.tunnels(); return l.filter((t) => members.includes(t.member) && l.filter((x) => x.key === t.key || x.address === t.address).length === 1); });
+  }
+
+  /** The tunnel is turned off: no device keeps a key. They stay connected at home, with the date of their last use. */
+  closeTunnel() {
+    for (const t of this.tunnels(Infinity)) { const f = path.join(this.dir, `${t.id}.json`), at = fs.statSync(f).mtime, { tunnel: _, ...d } = Devices.read(f); this.write(f, d); fs.utimesSync(f, at, at); }
   }
 
   remove(id) {

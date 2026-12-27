@@ -535,7 +535,11 @@ devices() {
   cmd+=(-e "BOX_MESSAGES=$MSG_LANG" hearthold node /app/src/cli.mjs home)
   case "$action" in
     devices|list) compose "${cmd[@]}" devices --config /config/hearthold.json "$@" ;;
-    remove) compose "${cmd[@]}" remove "${1:-}" --config /config/hearthold.json ;;
+    remove)
+      if [ -s "$BOX_DIR/tunnel.env" ] && [ "$(id -u)" != 0 ]; then say 'run it as root: sudo box devices remove' >&2; exit 1; fi
+      compose "${cmd[@]}" remove "${1:-}" --config /config/hearthold.json
+      # Its key too, before this command answers: a download under way stops there.
+      if [ -s "$BOX_DIR/tunnel.env" ]; then bash "$BOX_DIR/lib/tunnel.sh" check; fi ;;
     add)
       check_address   # the code would lead to the old address
       local a deposit=0 internet=0 args=()
@@ -548,6 +552,7 @@ devices() {
   esac
 }
 
+no_tunnel() { [ ! -s "$BOX_DIR/tunnel.env" ] || bash "$BOX_DIR/lib/tunnel.sh" remove || true; }   # closed; installed again, it comes back as it was
 no_timer() { # nightly backup, automatic updates and alerts; the backups themselves stay where they are
   local units=/etc/systemd/system/hearthold-box
   [ -f "$units-backup.timer" ] || [ -f "$units-update.timer" ] || [ -f "$units-alerts.timer" ] || return 0
@@ -582,8 +587,8 @@ uninstall() {
     local a; read -r a || a=""
     [ "$a" = supprimer ] || { say 'nothing deleted'; exit 1; }
     compose down --remove-orphans
-    rm -f /usr/local/bin/box; no_timer; no_name
-    rm -rf -- "${DATA_DIR:?}/paperless" "${DATA_DIR:?}/caddy" "${DATA_DIR:?}/hearthold" "${DATA_DIR:?}/radicale" "${DATA_DIR:?}/actual" "${DATA_DIR:?}/wallos" "${DATA_DIR:?}/vaultwarden" "${DATA_DIR:?}/adguard" "${DATA_DIR:?}/tailscale" "${DATA_DIR:?}/immich" "${DATA_DIR:?}/.update" "${DATA_DIR:?}/.backup" "${DATA_DIR:?}/.restore" "${DATA_DIR:?}"/.replaced-* "${DATA_DIR:?}/.hearthold-box"
+    no_tunnel; rm -f /usr/local/bin/box; no_timer; no_name
+    rm -rf -- "${DATA_DIR:?}/paperless" "${DATA_DIR:?}/caddy" "${DATA_DIR:?}/caddy-phones" "${DATA_DIR:?}/hearthold" "${DATA_DIR:?}/radicale" "${DATA_DIR:?}/actual" "${DATA_DIR:?}/wallos" "${DATA_DIR:?}/vaultwarden" "${DATA_DIR:?}/adguard" "${DATA_DIR:?}/tailscale" "${DATA_DIR:?}/immich" "${DATA_DIR:?}/.update" "${DATA_DIR:?}/.backup" "${DATA_DIR:?}/.restore" "${DATA_DIR:?}"/.replaced-* "${DATA_DIR:?}/.hearthold-box"
     rmdir -- "$DATA_DIR" 2>/dev/null || say 'kept %s: it holds other files' "$DATA_DIR"
     rm -rf -- "${BOX_DIR:?}/secrets" "${BOX_DIR:?}/caddy" "${BOX_DIR:?}/home" "${BOX_DIR:?}/lib" "${BOX_DIR:?}/src" "${BOX_DIR:?}/src.new" "${BOX_DIR:?}/hearthold" "${BOX_DIR:?}/radicale" "${BOX_DIR:?}/.update"
     rm -f -- "$BOX_DIR/compose.yaml" "$BOX_DIR/versions.lock" "$BOX_DIR/.env" "$BOX_DIR/state.env" "$BOX_DIR/box" "$BOX_DIR/wire-paperless.log" "$BOX_DIR/backup.env" "$BOX_DIR/backup.last" "$BOX_DIR/backup.checked" "$BOX_DIR/backup.noted" "$BOX_DIR/backup.waiting" "$BOX_DIR/alerts.state" "$BOX_DIR/alerts.phones" "$BOX_DIR/stopped"
@@ -591,7 +596,7 @@ uninstall() {
     say 'box and data deleted'
   else
     compose down --remove-orphans
-    rm -f /usr/local/bin/box; no_timer; no_name
+    no_tunnel; rm -f /usr/local/bin/box; no_timer; no_name
     say 'box stopped and removed; data kept in %s, secrets and settings in %s (the installation command finds them again)' "$DATA_DIR" "$BOX_DIR"
   fi
 }
@@ -616,6 +621,7 @@ case "${1:-}" in
   apps) shift; apps "$@" ;;
   setup) shift; setup "$@" ;;
   remote) remote ;;
+  tunnel) shift; exec bash "$BOX_DIR/lib/tunnel.sh" "$@" ;;
   uninstall) shift; uninstall "$@" ;;
   ''|-h|--help|help) usage ;;
   *) usage >&2; exit 2 ;;

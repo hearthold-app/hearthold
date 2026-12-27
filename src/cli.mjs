@@ -223,6 +223,7 @@ async function main(argv) {
       if (cfg.home.tunnel_file) devices.syncTunnel(cfg.home.tunnel_file, [null, ...members.map((m) => m.id)]);
       return console.log(tr('device disconnected'));
     }
+    if (action === 'close-tunnel') return devices.closeTunnel(); // by « box tunnel off »
     if (action === 'alert') { // the box, about itself; nothing of it goes to the log
       const push = cfg.home.notifications && createPush({ stateDir: cfg.home.state_dir, devices, principals: [{ id: null }], policy: null, at: cfg.home.notifications_at, timezone: cfg.home.timezone, log });
       if (!push) throw new Error('notifications are off: set home.notifications to true');

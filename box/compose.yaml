@@ -38,6 +38,26 @@ services:
     depends_on:
       hearthold: { condition: service_healthy }
 
+  # The door of the phones away from home: /home/ of Hearthold and nothing else, for what comes out of the tunnel (lib/tunnel.sh).
+  # No port of the machine leads here. Its authority is its own: the one of the box must not be within reach of the outside.
+  phones:
+    <<: *common
+    networks: [phones]
+    image: ${IMG_CADDY}
+    profiles: [tunnel]
+    sysctls: { net.ipv4.ip_forward: "0", net.ipv6.conf.all.disable_ipv6: "1" }
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]    # the program of this image asks for it, or does not start
+    read_only: true
+    tmpfs: [/config, /tmp]
+    environment:
+      TUNNEL_ADDRESS: 0.0.0.0    # the address of the tunnel comes later than the container
+    volumes:
+      - ./lib/phones.caddy:/etc/caddy/Caddyfile:ro
+      - ${DATA_DIR}/caddy-phones:/data
+    depends_on:
+      hearthold: { condition: service_healthy }
+
   paperless-db:
     <<: *common
     networks: [paperless]
@@ -297,7 +317,7 @@ services:
 
   hearthold:
     <<: *common
-    networks: [default, pdf]
+    networks: [default, pdf, phones]
     image: ${IMG_HEARTHOLD}
     read_only: true
     cap_drop: [ALL]
@@ -316,6 +336,7 @@ services:
       HEARTHOLD_IMMICH_VIEW_KEY_FILE: /run/secrets/immich_view_key
       HEARTHOLD_LLM_KEY_FILE: /run/secrets/llm_key
       HEARTHOLD_BOX_HEALTH: /health/health.json
+      HEARTHOLD_BOX_TUNNEL: ${TUNNEL_LIST:-}    # empty: no phone from outside
     secrets: [hearthold_token, paperless_chat_ro, paperless_deposit, radicale_hearthold_password, radicale_import_password, immich_api_key, immich_view_key, llm_key]
     volumes:
       - ./hearthold/config:/config:ro
@@ -341,6 +362,7 @@ services:
 networks:
   default: {}
   vault: {}        # with Caddy only
+  phones: {}       # Hearthold and the door of the phones away from home only
   paperless: {}
   pdf: {}          # Hearthold and Gotenberg only: the papers of a file in one PDF
   immich: {}       # its machine learning downloads its models: Internet stays open

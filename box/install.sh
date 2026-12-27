@@ -224,7 +224,7 @@ remember() {
     [ -n "$DOMAIN" ] || DOMAIN=$(setting BOX_DOMAIN)
     [ -n "$LOCAL_NAME" ] || LOCAL_NAME=$(setting BOX_NAME)
     [ -n "$BOX_LANG" ] || { BOX_LANG=$(setting BOX_LANG); load_lang "$BOX_LANG"; }
-    [ -n "${APPS_OPT:-}" ] || APPS_OPT=$(setting COMPOSE_PROFILES)
+    [ -n "${APPS_OPT:-}" ] || APPS_OPT=$(setting COMPOSE_PROFILES | sed 's/,tunnel$//')
     WAS_PUBLIC=$(setting BOX_PUBLIC)
     if [ -z "$PUBLIC" ]; then
       PUBLIC=$(setting BOX_PUBLIC)
@@ -478,7 +478,8 @@ render() {
 
   cat > "$INSTALL_DIR/.env" <<EOF
 # Written by install.sh: no secret here (they are in secrets/). Re-run install.sh rather than editing.
-COMPOSE_PROFILES=$(printf '%s' "$APPS" | tr ' ' ',')
+COMPOSE_PROFILES=$(printf '%s' "$APPS" | tr ' ' ',')$([ ! -s "$INSTALL_DIR/tunnel.env" ] || echo ,tunnel)
+TUNNEL_LIST=$([ ! -s "$INSTALL_DIR/tunnel.env" ] || echo /data/tunnel-peers)
 DATA_DIR=$DATA_DIR
 TZ=$TZ_NAME
 BOX_LANG=$BOX_LANG
@@ -1116,6 +1117,7 @@ main() {
   wire
   answers
   if [ -s "$INSTALL_DIR/backup.env" ]; then BOX_DIR="$INSTALL_DIR" bash "$INSTALL_DIR/lib/backup.sh" timer; fi
+  if [ -s "$INSTALL_DIR/tunnel.env" ]; then BOX_DIR="$INSTALL_DIR" bash "$INSTALL_DIR/lib/tunnel.sh" unit || warn 'the access from outside stays closed: sudo box tunnel status'; fi
   rm -f -- "$INSTALL_DIR/stopped"
   # The state of the box on its home page, and the alerts if they are on.
   if [ -d /run/systemd/system ]; then
