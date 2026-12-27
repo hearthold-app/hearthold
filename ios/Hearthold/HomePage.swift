@@ -3,6 +3,19 @@ import WebKit
 
 enum Problem { case unreachable, refused }
 
+/// WebKit does not give the page the size of letters chosen in the settings of the phone: the whole page grows with it.
+final class PageView: WKWebView {
+    /// `scale`: what the phone asks for. The page is made to be read down to 187 points wide (test/screens.test.mjs): never narrower.
+    nonisolated static func zoom(scale: CGFloat, width: CGFloat) -> CGFloat { max(0.85, min(scale, 2, max(1, width / 187))) }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard bounds.width > 0 else { return }
+        let z = PageView.zoom(scale: UIFontMetrics(forTextStyle: .body).scaledValue(for: 100, compatibleWith: traitCollection) / 100, width: bounds.width)
+        if abs(pageZoom - z) > 0.01 { pageZoom = z }
+    }
+}
+
 /// /home/ of the box, and nothing else: the screens are the ones of the server.
 struct HomePage: UIViewRepresentable {
     let box: Box
@@ -17,7 +30,7 @@ struct HomePage: UIViewRepresentable {
         c.allowsInlineMediaPlayback = true   // the camera of « Add a paper »
         let app = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         c.applicationNameForUserAgent = "Mobile/15E148 HeartholdApp/\(app)"   // the page offers what only the application does
-        let view = WKWebView(frame: .zero, configuration: c)
+        let view = PageView(frame: .zero, configuration: c)
         view.navigationDelegate = context.coordinator
         view.uiDelegate = context.coordinator
         view.isOpaque = false   // no white flash before the page
@@ -27,6 +40,8 @@ struct HomePage: UIViewRepresentable {
     }
 
     func updateUIView(_ view: WKWebView, context: Context) {
+        _ = context.environment.dynamicTypeSize   // called again when the setting changes
+        view.setNeedsLayout()
         if context.coordinator.version != version { context.coordinator.version = version; view.reload() }
     }
     func makeCoordinator() -> Coordinator { Coordinator(self) }
