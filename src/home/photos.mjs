@@ -1,5 +1,6 @@
 // The photos of the household: « N years ago » on the first screen, then a page by month and a full screen. Nothing is kept on the phone:
 // each image is asked again, and the view goes away with the connection of the phone.
+import { nothing } from './house.mjs';
 import { capital, day, el, fr, icon, text } from './ui.mjs';
 const T = fr ? {
   title: 'Photos', count: (n) => `${n} photos`, ago: (n) => (n === 1 ? 'Il y a un an' : `Il y a ${n} ans`), all: 'Toutes les photos', again: 'Photos : reliez de nouveau ce téléphone pour les voir', how: ['Sur la machine de la box, tapez : sudo box devices add', 'Ici, onglet Maison, touchez « Ne plus relier cet appareil ».', 'Scannez le code affiché par la box, ou tapez-le.'], none: 'Aucune photo pour le moment.', down: 'Les photos ne répondent pas pour le moment.', wait: 'Chargement…', close: 'Fermer', before: 'Photo précédente', after: 'Photo suivante', lost: 'Cette image n\'est pas disponible.',
@@ -57,7 +58,7 @@ export function photosView(d) {
   seen = new IntersectionObserver((entries, o) => entries.filter((e) => e.isIntersecting).forEach((e) => { o.unobserve(e.target); e.target.fill(); }), { rootMargin: '800px' });
   const watch = seen;
   s.answer.then(({ months }) => {
-    status.textContent = T.none; status.hidden = months.length > 0;
+    if (months.length) status.hidden = true; else status.replaceWith(page.nodes[1] = nothing(T.none));
     list.append(...months.map((m) => {
       const grid = el('div', { className: 'grid' }), head = text('h2', '', capital(day(`${m.month}-01`, { month: 'long', year: 'numeric' }))), sec = el('section', {}, head, grid);
       // Its height is known before its photos: the page does not jump, and only what is near is asked.

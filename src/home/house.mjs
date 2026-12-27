@@ -21,10 +21,32 @@ function season(now, zone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
   return [(m === 12 || m <= 2) && /^Europe\//.test(zone || '') ? 'snow' : '', m === 12 || (m === 1 && now.getDate() <= 6) ? 'feast' : ''].filter(Boolean);
 }
 
+const copy = () => document.importNode(new DOMParser().parseFromString(SCENE, 'image/svg+xml').documentElement, true);
+/** The corner of the house one is in, above the page of a room. Only a picture: the title below says it. */
+const CORNERS = { attic: '112 160 180 72', kitchen: '56 254 200 72', study: '152 254 210 75', door: '106 279 210 75', post: '180 319 210 75', cat: '165 319 210 75', house: '0 184 390 139' };
+export function corner(place, now = new Date()) {
+  const svg = copy(), box = el('div', { className: 'house corner' }, svg);
+  svg.setAttribute('viewBox', CORNERS[place]);
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+  svg.setAttribute('class', ['scene cooking working letters', ...season(now)].join(' '));
+  svg.setAttribute('aria-hidden', 'true');
+  box.dataset.part = partOfDay(now.getHours());
+  return box;
+}
+/** Nothing here: the cat sleeps, and one sentence. */
+export function nothing(words) {
+  const svg = copy();
+  svg.replaceChildren(svg.querySelector('.cat'));
+  svg.setAttribute('viewBox', '238 308 64 80');
+  svg.setAttribute('class', 'scene asleep');
+  svg.setAttribute('aria-hidden', 'true');
+  return el('div', { className: 'empty calm' }, svg, text('p', '', words));
+}
+
 let drawn = null;
 /** `s`: { waiting, unknown, letters, events, soon, car, ill }. `to`: where each thing leads ({ attic: '#/photos' … }); without an address, it is only drawn. */
 export function house(s, to, now = new Date()) {
-  drawn ??= document.importNode(new DOMParser().parseFromString(SCENE, 'image/svg+xml').documentElement, true);
+  drawn ??= copy();
   const part = partOfDay(now.getHours()), calm = !s.waiting && !s.unknown, asleep = calm || part === 'night';
   drawn.setAttribute('class', ['scene', ...season(now), s.letters && 'letters', s.car && 'parked', s.events && 'cooking', s.soon && 'working', asleep && 'asleep', s.ill && 'cold'].filter(Boolean).join(' '));
   drawn.setAttribute('role', 'group');

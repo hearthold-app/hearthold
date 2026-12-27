@@ -5,7 +5,7 @@ const ua = navigator.userAgent, apple = /iPhone|iPad/.test(ua) || (/Macintosh/.t
 document.documentElement.dataset.os = apple ? 'apple' : /Android/.test(ua) ? 'android' : 'other';
 const T = fr ? {
   tabs: { home: 'Accueil', week: 'Agenda', due: 'Échéances', more: 'Maison' }, nav: 'Écrans', add: 'Ajouter un papier', today: "Aujourd'hui", tomorrow: 'Demain',
-  next: 'Prochaine échéance', inDays: (n) => ['jour', 'jours'][+(n > 1)], calm: 'Rien à l\'horizon', calmWhy: 'Aucune échéance dans les 30 jours.', month: 'Les 30 jours à venir', lateN: (n) => `${n} en retard`, see: 'Voir', quiet: 'La maison est tranquille', saved: 'Rien n\'attend, et tout est sauvegardé.', rest: 'Rien n\'attend aujourd\'hui.',
+  next: 'Prochaine échéance', inDays: (n) => ['jour', 'jours'][+(n > 1)], calm: 'Rien à l\'horizon', calmWhy: 'Aucune échéance dans les 30 jours.', month: 'Les 30 jours à venir', lateN: (n) => `${n} en retard`, see: 'Voir', at: { kitchen: 'Dans la cuisine', study: 'Au bureau', attic: 'Au grenier', door: 'À la porte', post: 'Dans la boîte aux lettres', cat: 'Le chat veille' }, quiet: 'La maison est tranquille', saved: 'Rien n\'attend, et tout est sauvegardé.', rest: 'Rien n\'attend aujourd\'hui.',
   free: 'Rien de prévu aujourd\'hui.', nothing: 'Rien de prévu ces 7 prochains jours.', tasks: 'À faire', late: 'En retard', soon: 'Dans les 7 jours', later: 'Plus tard', none: 'Aucune échéance dans les 30 jours.', pay: 'À payer d\'ici 30 jours', payments: (n) => `${n} paiement${n > 1 ? 's' : ''} d'abonnement`,
   when: (n, d) => (n < -1 ? `En retard de ${-n} jours` : n === -1 ? 'En retard d\'un jour' : n === 0 ? 'Aujourd\'hui' : n === 1 ? 'Demain' : n <= 7 ? `Dans ${n} jours` : `Le ${day(d, { day: 'numeric', month: 'long' })}`), others: (n) => (n > 1 ? `Et ${n} autres` : 'Et une autre'), boxIll: 'La box a besoin d\'un coup d\'œil',
   papers: 'Papiers', photos: 'Photos', ask: 'Demander', roomPapers: 'Tout est rangé ici', roomPhotos: 'Vos souvenirs', roomSubs: 'Ce qui revient chaque mois', roomPays: (m) => `${m} d'ici 30 jours`, roomBudget: 'Vos comptes', roomKeys: 'Le coffre du foyer', roomAsk: 'Une question ? La maison répond', roomMoving: 'Apporter agendas et contacts', roomPrivacy: 'Ce que l\'IA a vu',
@@ -15,7 +15,7 @@ const T = fr ? {
   bad: 'Code refusé : il ne sert qu\'une fois et pendant 5 minutes. Demandez-en un nouveau sur la box.', leave: 'Ne plus relier cet appareil', sure: 'Toucher encore pour confirmer', demo: 'Démonstration : ce foyer est inventé.', close: 'Fermer',
 } : {
   tabs: { home: 'Home', week: 'Calendar', due: 'Deadlines', more: 'House' }, nav: 'Screens', add: 'Add a paper', today: 'Today', tomorrow: 'Tomorrow',
-  next: 'Next deadline', inDays: (n) => ['day', 'days'][+(n > 1)], calm: 'Nothing ahead', calmWhy: 'No deadline in the next 30 days.', month: 'The next 30 days', lateN: (n) => `${n} late`, see: 'See', quiet: 'The house is quiet', saved: 'Nothing is waiting, and all is backed up.', rest: 'Nothing is waiting today.',
+  next: 'Next deadline', inDays: (n) => ['day', 'days'][+(n > 1)], calm: 'Nothing ahead', calmWhy: 'No deadline in the next 30 days.', month: 'The next 30 days', lateN: (n) => `${n} late`, see: 'See', at: { kitchen: 'In the kitchen', study: 'In the study', attic: 'In the attic', door: 'At the door', post: 'In the letter box', cat: 'The cat keeps watch' }, quiet: 'The house is quiet', saved: 'Nothing is waiting, and all is backed up.', rest: 'Nothing is waiting today.',
   free: 'Nothing planned today.', nothing: 'Nothing planned in the next 7 days.', tasks: 'To do', late: 'Late', soon: 'Within 7 days', later: 'Later', none: 'No deadline in the next 30 days.', pay: 'To pay within 30 days', payments: (n) => `${n} subscription payment${n > 1 ? 's' : ''}`,
   when: (n, d) => (n < -1 ? `${-n} days late` : n === -1 ? 'One day late' : n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n <= 7 ? `In ${n} days` : `On ${day(d, { day: 'numeric', month: 'long' })}`), others: (n) => `And ${n} more`, boxIll: 'The box needs a look',
   papers: 'Papers', photos: 'Photos', ask: 'Ask', roomPapers: 'Everything is filed here', roomPhotos: 'Your memories', roomSubs: 'What comes back each month', roomPays: (m) => `${m} within 30 days`, roomBudget: 'Your accounts', roomKeys: 'The vault of the household', roomAsk: 'A question? The house answers', roomMoving: 'Bring calendars and contacts', roomPrivacy: 'What the AI saw',
@@ -27,7 +27,7 @@ const T = fr ? {
 const { askBar, askView, forget, title: askTitle } = await import('./ask.mjs');
 const { pushSection } = await import('./push.mjs');
 const { papersView, paperView, forget: forgetPapers, title: papersTitle } = await import('./papers.mjs');
-const { house } = await import('./house.mjs');
+const { corner, house, nothing } = await import('./house.mjs');
 const { forget: forgetMoving, movingView, title: movingTitle } = await import('./moving.mjs');
 const { privacyView, title: privacyTitle } = await import('./privacy.mjs');
 const { startHome, startView, title: startTitle } = await import('./start.mjs');
@@ -99,22 +99,22 @@ const SCREENS = {
   start: (d) => startView(d, { kindOf: linkIcon, add: () => sheet?.showModal() }),
   moving: (d) => (d.moving ? movingView() : []),
   week(d) {
-    if (!d.events) return [empty(d.events === null ? T.down : T.nothing)];
+    if (!d.events) return [d.events === null ? empty(T.down) : nothing(T.nothing)];
     const map = days(d);
     const strip = el('div', { className: 'strip7' }, ...Array.from({ length: 7 }, (_, i) => { const k = plus(d.today, i); return el('div', { className: `${i ? '' : 'now '}${map.has(k) ? 'has' : ''}` }, text('span', '', day(k, { weekday: 'narrow' })), text('b', '', String(+k.slice(8)))); }));
     strip.setAttribute('aria-hidden', 'true');
     const tasks = d.tasks?.length ? section(T.tasks, list(d.tasks.map((t) => taskRow(t, d.today)))) : null;
-    return [strip, ...(map.size ? [...map].sort(([a], [b]) => a.localeCompare(b)).map(([k, l]) => section(dayName(k, d.today), list(l.map((e) => eventRow(e, k))))) : [empty(T.nothing)]), tasks];
+    return [strip, ...(map.size ? [...map].sort(([a], [b]) => a.localeCompare(b)).map(([k, l]) => section(dayName(k, d.today), list(l.map((e) => eventRow(e, k))))) : [nothing(T.nothing)]), tasks];
   },
   due(d) {
-    if (!d.deadlines) return [empty(d.deadlines === null ? T.down : T.none)];
+    if (!d.deadlines) return [d.deadlines === null ? empty(T.down) : nothing(T.none)];
     const next = dues(d).find((e) => !isLate(e)), big = next && (next.days <= 1 ? text('span', 'word', next.days ? T.tomorrow : T.today) : el('span', { className: 'count' }, text('b', '', String(next.days)), text('span', '', T.inDays(next.days))));
     const all = dues(d), paid = all.filter((e) => e.kind === 'payment' && e.amount > 0 && e.days <= 30), sums = new Map();
     for (const e of paid) sums.set(e.currency, (sums.get(e.currency) || 0) + e.amount);
     const part = (title, f) => { const l = all.filter(f); return l.length ? section(title, list(l.map(dueRow))) : null; };
     const hero = next && el('section', { className: 'hero' }, text('h2', '', T.next), el('div', { className: 'lead' }, big, el('div', { className: 'what' }, text('p', 'name', next.name), text('p', 'why', [next.why, cost(next)].filter(Boolean).join(' · ') || day(next.date, { day: 'numeric', month: 'long' })))), ribbon(d, all));
     return [hero, paid.length ? el('section', { className: 'total' }, text('h2', '', T.pay), text('p', 'sum', [...sums].map(([c, n]) => money(n, c, 2)).join(' + ')), text('p', 'why', T.payments(paid.length))) : null,
-      part(T.late, isLate), part(T.soon, (e) => e.days >= 0 && e.days <= 7), part(T.later, (e) => e.days > 7), all.length ? null : empty(T.none)];
+      part(T.late, isLate), part(T.soon, (e) => e.days >= 0 && e.days <= 7), part(T.later, (e) => e.days > 7), all.length ? null : nothing(T.none)];
   },
   more(d) {
     const out = [], b = d.budget, box = d.box === undefined ? null : healthSection(d.box);
@@ -133,7 +133,7 @@ const SCREENS = {
     if (d.push) out.push(pushSection(d.push, load));
     let armed = false;
     const leave = button('quiet', async () => { if (!armed) { armed = true; leave.textContent = T.sure; return; } try { await post('leave'); load(); } catch { offline(); } }, T.leave);
-    return [...out, section(T.device, button('quiet again', tour, visitTitle), leave)];
+    return [...out, section('', button('quiet again', tour, visitTitle)), el('details', { className: 'device' }, text('summary', '', T.device), leave)];
   },
 };
 function days(d) {
@@ -157,6 +157,8 @@ function rooms(d) {
 }
 
 // ---------------------------------------------------------------- the frame
+// Where one is in the house: [corner, words above the title].
+const PLACE = { week: 'kitchen', due: 'study', photos: 'attic', ask: 'door', papers: 'post', privacy: 'cat', more: 'house', start: 'house', moving: 'house' };
 const tab = () => { const t = /^#\/([a-z]+)(\/\d+)?$/.exec(location.hash)?.[1]; return t && Object.hasOwn(SCREENS, t) ? t : 'home'; };
 const ICON = { home: 'home', week: 'calendar', due: 'due', more: 'more' };
 function draw(moved) {
@@ -164,7 +166,7 @@ function draw(moved) {
   const t = (tab() === 'ask' && !data.assistant) || (/^paper/.test(tab()) && !data.papers) || (tab() === 'privacy' && !data.privacy) ? 'home' : tab(), d = data, late = dues(d).filter(isLate).length;
   const paint = () => {
     main.className = `on-${t}`;
-    main.replaceChildren(...(t === 'home' ? [] : [el('header', {}, text('p', 'eyebrow', 'Hearthold'), text('h1', '', T.tabs[t] || ({ ask: askTitle, photos: photosTitle, privacy: privacyTitle, moving: movingTitle, start: startTitle }[t] || papersTitle)))]), ...SCREENS[t](d).filter(Boolean));
+    main.replaceChildren(...(t === 'home' ? [] : [PLACE[t] ? corner(PLACE[t]) : null, el('header', {}, T.at[PLACE[t]] ? text('p', 'eyebrow', T.at[PLACE[t]]) : null, text('h1', '', T.tabs[t] || ({ ask: askTitle, photos: photosTitle, privacy: privacyTitle, moving: movingTitle, start: startTitle }[t] || papersTitle)))]).filter(Boolean), ...SCREENS[t](d).filter(Boolean));
     const tabs = Object.keys(ICON).map((k) => { const a = el('a', { href: `#/${k}`, className: 'tab' }, el('span', { className: 'pill' }, icon(ICON[k]), k === 'due' && late ? text('i', 'badge', String(late)) : null), text('span', '', T.tabs[k])); if (k === t || (k === 'more' && /^(paper|photos|privacy|moving|start)/.test(t))) a.setAttribute('aria-current', 'page'); return a; });
     if (d.deposit) { const add = button('add', () => sheet.showModal(), icon('add')); add.setAttribute('aria-label', T.add); tabs.splice(2, 0, add); }
     nav.replaceChildren(...tabs); nav.hidden = false; nav.setAttribute('aria-label', T.nav);

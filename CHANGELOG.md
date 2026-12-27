@@ -11,6 +11,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 ### Modifié
 
 - **Accueil plus calme** : une carte « La maison est tranquille » quand rien n'attend, un seul souvenir en photo au lieu de trois bandeaux, « Posez une question » juste après ce qui attend, et de petits dessins en couleur.
+- **Chaque pièce montre son coin de la maison**, éclairé comme dehors : l'agenda dans la cuisine, les échéances au bureau, les photos au grenier. Quand il n'y a rien, le chat dort. « Ne plus relier cet appareil » est rangé dans un volet.
+
+### Corrigé
+
+- Sans aucun papier, la page Papiers disait « Le texte de ce papier n'a pas pu être lu ».
 
 ## [0.15.1-alpha.1] - 2026-12-27
 

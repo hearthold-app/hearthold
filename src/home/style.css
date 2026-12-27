@@ -213,3 +213,8 @@ section>.again{color:var(--ink);margin-bottom:.6rem}
 @media (prefers-reduced-motion:reduce){.tour .light{transition:none}}
 .drawn{fill:none;stroke:none!important}.under .face .drawn{width:2.1rem;height:2.1rem}.face.cake{background:#fbd9e4}
 .under .photos{display:grid;gap:.7rem}.under .photos>*{margin:0}.shot.memory{width:100%;height:11.5rem;aspect-ratio:auto;border-radius:var(--r);box-shadow:var(--lift)}.memory .when{position:absolute;left:.8rem;bottom:.8rem;padding:.4rem .9rem;border-radius:2rem;background:#fff;color:#43233f;font-size:.9rem;font-weight:800}
+.house.corner{margin:0 0 1.1rem;border-radius:var(--r)}.corner .scene{height:8rem}.corner .scene .flake{display:none}
+.empty.calm{display:grid;justify-items:center;gap:.6rem;padding:1.6rem 1.15rem;text-align:center;font-weight:700}.calm .scene{width:5.5rem;height:6.9rem}.calm .zz path:last-child{stroke:var(--soft)}
+.room:last-child:nth-child(odd){grid-column:1/-1;min-height:0}
+.device{margin-top:1.4rem}.device summary{min-height:2.75rem;padding:.6rem .25rem;font-weight:800;cursor:pointer}
+.search+div>.empty{margin-top:1rem}

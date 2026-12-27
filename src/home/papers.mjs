@@ -1,14 +1,15 @@
 // Papers: the latest ones, a search, and one paper with its file. Nothing is kept on the phone.
+import { nothing } from './house.mjs';
 import { day, el, fr, icon, text } from './ui.mjs';
 const T = fr ? {
-  title: 'Papiers', field: 'Chercher un papier', go: 'Chercher', last: 'Derniers papiers', found: (n) => `${n} papier${n > 1 ? 's' : ''} trouvé${n > 1 ? 's' : ''}`, none: 'Aucun papier trouvé. Essayez un seul mot, par exemple « assurance ».', empty: 'Aucun papier pour le moment.',
+  title: 'Papiers', field: 'Chercher un papier', go: 'Chercher', last: 'Derniers papiers', found: (n) => `${n} papier${n > 1 ? 's' : ''} trouvé${n > 1 ? 's' : ''}`, none: 'Aucun papier trouvé. Essayez un seul mot, par exemple « assurance ».', blank: 'Aucun papier pour le moment.',
   hidden: (n) => `${n} papier${n > 1 ? 's' : ''} confidentiel${n > 1 ? 's' : ''} : à ouvrir dans l'application Papiers, avec son mot de passe.`, wait: 'Un instant…', down: 'Les papiers sont indisponibles pour le moment.', gone: 'Ce papier n\'est pas visible ici.',
   explain: 'Expliquer ce courrier', fraud: 'Attention, ce papier a des signes d\'arnaque. Ne payez pas, ne donnez aucun code et n\'appelez pas le numéro écrit dessus. En cas de doute, contactez l\'organisme par un moyen que vous connaissez déjà.', reading: 'Je lis le courrier…', todo: 'Ce qu\'on vous demande', nothing: 'L\'IA n\'a rien trouvé à faire dans ce courrier.', bank: 'Ce papier donne un nouveau compte bancaire. Avant de payer, vérifiez auprès de l\'organisme, par un numéro que vous connaissez déjà : c\'est aussi une arnaque fréquente.', unsure: 'Une partie n\'a pas pu être vérifiée et n\'est pas montrée : lisez le papier.', before: (d) => `Avant le ${d}`, check: 'Expliqué par l\'IA, qui peut se tromper : vérifiez sur le papier avant de payer ou de répondre.', partial: 'Le courrier est long : seul le début a été lu.',
   busy: 'Une question est déjà en cours.', limit: 'La limite d\'aujourd\'hui est atteinte. Elle évite une facture surprise.', model: 'Je n\'ai pas réussi à l\'expliquer. Réessayez dans un moment.', private: 'Vos règles gardent ce papier confidentiel : il n\'est pas montré à l\'IA.', empty: 'Le texte de ce papier n\'a pas pu être lu.',
   atHome: 'L\'IA tourne chez vous : rien ne sort de la maison.', away: (h) => `Le texte de ce courrier sera envoyé à l'IA (${h}).`, demo: 'Démonstration : aucune IA.',
   open: 'Ouvrir le papier', from: 'De', date: 'Date', type: 'Type', deadline: 'Échéance', back: 'Tous les papiers', page: 'Première page',
 } : {
-  title: 'Papers', field: 'Find a paper', go: 'Search', last: 'Latest papers', found: (n) => `${n} paper${n > 1 ? 's' : ''} found`, none: 'No paper found. Try a single word, such as "insurance".', empty: 'No paper yet.',
+  title: 'Papers', field: 'Find a paper', go: 'Search', last: 'Latest papers', found: (n) => `${n} paper${n > 1 ? 's' : ''} found`, none: 'No paper found. Try a single word, such as "insurance".', blank: 'No paper yet.',
   hidden: (n) => `${n} confidential paper${n > 1 ? 's' : ''}: to open in the Papers application, with its password.`, wait: 'One moment…', down: 'Papers are not available for now.', gone: 'This paper is not visible here.',
   explain: 'Explain this letter', fraud: 'Careful, this paper has signs of a fraud. Do not pay, give no code and do not call the number written on it. If in doubt, contact the organisation in a way you already know.', reading: 'Reading the letter…', todo: 'What you are asked to do', nothing: 'The AI found nothing to do in this letter.', bank: 'This paper gives a new bank account. Before paying, check with the organisation, by a number you already know: it is also a common fraud.', unsure: 'A part could not be verified and is not shown: read the paper.', before: (d) => `Before ${d}`, check: 'Explained by the AI, which can be wrong: check on the paper before paying or replying.', partial: 'The letter is long: only its beginning was read.',
   busy: 'A question is already being answered.', limit: 'Today\'s limit is reached. It prevents a surprise bill.', model: 'I could not explain it. Try again in a moment.', private: 'Your rules keep this paper confidential: it is not shown to the AI.', empty: 'The text of this paper could not be read.',
@@ -43,7 +44,7 @@ export function papersView(d, lost) {
     try { r = await get(`papers?q=${encodeURIComponent(words)}`, lost); } catch { r = undefined; }
     if (mine !== turn || r === null) return; // a newer search, or a phone disconnected
     if (!r) return out.replaceChildren(note(T.down));
-    out.replaceChildren(...[r.papers.length ? el('section', {}, text('h2', '', words ? T.found(r.papers.length) : T.last), el('ul', { className: 'list' }, ...r.papers.map((p) => row(p, !d.demo)))) : note(words ? T.none : T.empty),
+    out.replaceChildren(...[r.papers.length ? el('section', {}, text('h2', '', words ? T.found(r.papers.length) : T.last), el('ul', { className: 'list' }, ...r.papers.map((p) => row(p, !d.demo)))) : nothing(words ? T.none : T.blank),
       r.hidden ? el('p', { className: 'where' }, T.hidden(r.hidden)) : null].filter(Boolean));
   }
   let later;
