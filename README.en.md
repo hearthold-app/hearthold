@@ -135,7 +135,9 @@ Report a vulnerability: [SECURITY.md](SECURITY.md).
 - **0.9**: the box adds photos (Immich), passwords (Vaultwarden) and optional ad blocking (AdGuard Home); one-command updates (`box update`), encrypted nightly backups and restore (`box backup`, `box restore`).
 - **0.10**: the household on phones (the week, deadlines, adding a paper), Claude Desktop in three steps, optional automatic updates, alerts and access from outside; paper bundles, monthly summary and subscription checks.
 - **0.11**: everything found again on another machine (`box restore`), backup to a USB disk in one command.
-- **0.12**: a bundle of papers ready to send (`box dossier`), backup to a NAS. *(you are here)*
+- **0.12**: a bundle of papers ready to send (`box dossier`), backup to a NAS.
+- **0.13**: a new household screen, an AI of your choice that is off by default (`box ai`), notifications on the phone.
+- **0.14**: leaving Google or Apple (calendars, contacts, photos); papers, photos and the state of the box on the household screen. *(you are here)*
 - **Next**: packages for existing platforms, a security and privacy dashboard for the household.
 
 ## License

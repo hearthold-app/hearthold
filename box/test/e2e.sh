@@ -505,10 +505,10 @@ docker network create --subnet 203.0.113.0/24 e2e-outside >/dev/null
 CADDY_ID=$(docker ps -q --filter label=com.docker.compose.project=hearthold-box --filter label=com.docker.compose.service=caddy)
 docker network connect --ip 203.0.113.10 e2e-outside "$CADDY_ID"
 # Asked by its usual address (--resolve), so that only the source address differs from a family's request.
-out=$(docker run --rm --network e2e-outside --ip 203.0.113.20 curlimages/curl:8.11.1 -sk -o /dev/null -w '%{http_code}' \
+out=$(docker run --rm --network e2e-outside --ip 203.0.113.20 curlimages/curl:8.11.1@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377cdd33e90473c6f9f9a69 -sk -o /dev/null -w '%{http_code}' \
   --resolve "$IP:8443:203.0.113.10" "https://$IP:8443/api/" || true)
 case "$out" in 000) ;; *) fail "Paperless answered a client outside the local network ($out)" ;; esac
-out=$(docker run --rm --network e2e-outside --ip 203.0.113.20 curlimages/curl:8.11.1 -sk -o /dev/null -w '%{http_code}' \
+out=$(docker run --rm --network e2e-outside --ip 203.0.113.20 curlimages/curl:8.11.1@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377cdd33e90473c6f9f9a69 -sk -o /dev/null -w '%{http_code}' \
   --resolve "$IP:8444:203.0.113.10" -H 'Content-Type: application/json' -d '{}' "https://$IP:8444/mcp" || true)
 case "$out" in 000) ;; *) fail "Hearthold answered a client outside the local network ($out)" ;; esac
 docker network disconnect e2e-outside "$CADDY_ID"; docker network rm e2e-outside >/dev/null
@@ -528,7 +528,7 @@ outside() { # HTTP code a client outside the local network gets from Paperless (
   local id; id=$(docker ps -q --filter label=com.docker.compose.project=hearthold-box --filter label=com.docker.compose.service=caddy)
   docker network create --subnet 203.0.113.0/24 e2e-outside >/dev/null
   docker network connect --ip 203.0.113.10 e2e-outside "$id"
-  docker run --rm --network e2e-outside --ip 203.0.113.20 curlimages/curl:8.11.1 -sk -o /dev/null -w '%{http_code}' \
+  docker run --rm --network e2e-outside --ip 203.0.113.20 curlimages/curl:8.11.1@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377cdd33e90473c6f9f9a69 -sk -o /dev/null -w '%{http_code}' \
     --resolve "$IP:8443:203.0.113.10" "https://$IP:8443/api/" || true
   docker network disconnect e2e-outside "$id" >/dev/null; docker network rm e2e-outside >/dev/null
 }

@@ -21,6 +21,42 @@ jobs:
       - run: docker run --rm --network none -v "$PWD:/repo:ro" ghcr.io/zizmorcore/zizmor@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516 --offline --no-progress --min-severity low /repo/.github
       - run: docker run --rm --network none -v "$PWD:/repo:ro" -w /repo rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
 
+  # Rules and program frozen; the scan itself has no network: nothing leaves, no account.
+  # The licence of the rules does not allow handing them out: fetched here, never copied into this repository.
+  semgrep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: semgrep/semgrep-rules
+          ref: bcee624f7732fd29d7fea9a3256a4aa9d3a9bbe3 # 2026-12-14
+          path: .semgrep-rules
+          persist-credentials: false
+      # Left out, each read on 2026-12-27: patterns built from our own texts or the settings of the household, calls chosen
+      # in a closed list, XML (not HTML) in templates, IFS kept inside a function, a password drawn by install.sh.
+      - name: Semgrep (offline)
+        run: |
+          docker run --rm --network none -v "$PWD:/src:ro" -v "$PWD/.semgrep-rules:/rules:ro" -w /src \
+            semgrep/semgrep@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40 \
+            semgrep scan --error --metrics=off --disable-version-check --no-git-ignore --severity ERROR --severity WARNING \
+            --config /rules/javascript/lang/security --config /rules/javascript/node-crypto/security \
+            --config /rules/javascript/browser/security --config /rules/dockerfile/security \
+            --config /rules/yaml/github-actions/security --config /rules/bash \
+            --config /rules/python/django/security --config /rules/generic/secrets/security \
+            --exclude-rule rules.javascript.lang.security.audit.detect-non-literal-regexp \
+            --exclude-rule rules.javascript.lang.security.audit.unsafe-dynamic-method \
+            --exclude-rule rules.javascript.lang.security.html-in-template-string \
+            --exclude-rule rules.javascript.lang.security.insecure-object-assign \
+            --exclude-rule rules.bash.lang.security.ifs-tampering \
+            --exclude-rule rules.python.django.security.audit.unvalidated-password \
+            src box .github scripts Dockerfile
+
   # The applications of the box come from others: every image of versions.lock, each week and when one changes.
   list:
     runs-on: ubuntu-latest
