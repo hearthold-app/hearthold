@@ -105,11 +105,11 @@ test('box check: the facts for the screen of the household, without a path nor a
   const x = make(), file = path.join(x.B, 'hearthold/health/health.json'), facts = () => JSON.parse(fs.readFileSync(file, 'utf8')), put = (f, s) => fs.writeFileSync(path.join(x.B, f), s);
   let r = x.run('alerts.sh', 'check'), f = facts(); assert.equal(r.code, 0); assert.match(r.said, /nothing is backed up yet/); assert.match(x.read('home/status.json'), /"problems":\[\],"backup":false/);
   assert.deepEqual([f.problems, f.backup, f.update], [[], { set: false, waiting: false, unplugged: false, last: null }, { auto: false, offline: false, last: null }]);
-  assert.ok(f.disk.total_mb > 0 && f.disk.free_mb >= 0 && Date.now() / 1000 - f.checked < 60); const fd = fs.openSync(file, 'r'); assert.equal(fs.fstatSync(fd).mode & 0o777, 0o644); fs.closeSync(fd); assert.equal(fs.statSync(path.dirname(file)).mode & 0o777, 0o755);
+  assert.ok(f.disk.total_mb > 0 && f.disk.free_mb >= 0 && Date.now() / 1000 - f.checked < 60); assert.equal(fs.statSync(file).mode & 0o777, 0o644); assert.equal(fs.statSync(path.dirname(file)).mode & 0o777, 0o755);
   put('backup.env', `BACKUP_REPO=${x.T}/usb\nBACKUP_LOCAL=1\n`); put('backup.last', '1700000000\n'); put('backup.waiting', ''); x.flag('down'); fs.rmSync(path.join(x.T, 'my data/.hearthold-box'));
   x.run('alerts.sh', 'watch'); f = facts();
   assert.deepEqual(f.problems, ['data', 'app-wallos', 'backup']); assert.deepEqual(f.disk, { total_mb: null, free_mb: null }); assert.deepEqual(f.backup, { set: true, waiting: true, unplugged: true, last: 1700000000 });
-  assert.ok(!fs.readFileSync(file, 'utf8').includes('/'), 'no path');
+  assert.ok(!x.read('hearthold/health/health.json').includes('/'), 'no path');
   fs.mkdirSync(path.join(x.T, 'usb')); fs.writeFileSync(path.join(x.T, 'usb/config'), ''); fs.writeFileSync(path.join(x.T, 'my data/.hearthold-box'), ''); x.flag('down', false); put('backup.last', String(Math.floor(Date.now() / 1000))); r = x.run('alerts.sh', 'check');
   assert.equal(facts().backup.unplugged, false); assert.match(r.said, /All is well\./); assert.match(x.read('home/status.json'), /"backup":true/);
   put('backup.last', '"}bad'); x.run('alerts.sh', 'check'); assert.equal(facts().backup.last, null, 'always valid JSON');
