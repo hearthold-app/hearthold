@@ -31,7 +31,8 @@ La commande **montre d'abord** ce qu'elle a trouvé, par agenda, avec les dates 
 **Depuis un téléphone ou un ordinateur du foyer**, sans copier de fichier sur la box : `sudo box import on`, puis, dans l'écran du foyer, onglet Maison → **Emménager**. La page dit quoi demander et où. Vous choisissez le fichier, la box range tout toute seule, puis dit ce qui n'est pas arrivé. Pendant un mois, « Annuler » retire d'un coup ce qu'un fichier a apporté, sauf ce que quelqu'un a modifié depuis. Quand c'est fini : `sudo box import off`.
 
 - Éteint par défaut. Seuls les appareils reliés pour tout le foyer le voient, pas ceux d'un membre.
-- 60 Mo au plus, un seul emménagement à la fois. Le fichier reste en mémoire le temps de l'ajout (30 minutes au plus sans rien faire), jamais sur le disque.
+- 60 Mo au plus, et 64 Mo d'agendas et de contacts une fois l'archive ouverte, pour ne pas prendre la mémoire de la box. Au-dessus, copiez le fichier sur la box et lancez `sudo box import FICHIER` (200 Mo au plus, 256 Mo une fois ouvert).
+- Un seul emménagement à la fois. Le fichier reste en mémoire le temps de l'ajout (30 minutes au plus sans rien faire), jamais sur le disque.
 - Vous pouvez fermer la page pendant l'ajout. C'est lent : à l'essai, 500 événements ont pris un peu plus d'une minute. Si la box redémarre, donnez le même fichier : elle continue où elle en était.
 - La box utilise un compte d'agenda à part, qui n'écrit que dans les agendas et contacts apportés ainsi, jamais dans les vôtres.
 - Sur une box ouverte à Internet (`--public`), c'est refusé : utilisez la commande.

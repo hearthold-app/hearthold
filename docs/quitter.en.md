@@ -31,7 +31,8 @@ The command **shows first** what it found, for each calendar, with the dates and
 **From a phone or a computer of the household**, without copying a file to the box: `sudo box import on`, then, on the screen of the household, House tab → **Moving in**. The page says what to ask for and where. You choose the file, the box puts everything away by itself, then says what did not arrive. For a month, "Undo" takes back at once what a file brought, except what somebody edited since. When you are done: `sudo box import off`.
 
 - Off by default. Only devices connected for the whole household see it, not those of a member.
-- 60 MB at most, one at a time. The file stays in memory while it is added (30 minutes at most when nothing happens), never on the disk.
+- 60 MB at most, and 64 MB of calendars and contacts once the archive is opened, so as not to take the memory of the box. Above that, copy the file to the box and run `sudo box import FILE` (200 MB at most, 256 MB once opened).
+- One at a time. The file stays in memory while it is added (30 minutes at most when nothing happens), never on the disk.
 - You can close the page while it adds. It is slow: in our trial, 500 events took a little over a minute. If the box restarts, give the same file: it goes on from there.
 - The box uses a calendar account of its own, which writes only in the calendars and contacts brought this way, never in yours.
 - On a box open to the Internet (`--public`), this is refused: use the command.
