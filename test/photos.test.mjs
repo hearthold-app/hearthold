@@ -71,7 +71,8 @@ test('photos: each waits for its turn, given back when the image has left, not w
   const after = one(); assert.equal((await after.r).code, 200, 'no place lost'); after.res.leave();
 });
 
-test('photos: an Immich that is stuck lets go, before or in the middle of an image', async () => {
+test('photos: an Immich that is stuck lets go, before or in the middle of an image', async (t) => {
+  const awake = setInterval(() => {}, 1000); t.after(() => clearInterval(awake)); // AbortSignal.timeout does not keep Node running, and here no connection does
   for (const stuck of ['answer', 'body']) {
     const f = (u, { signal }) => (stuck === 'answer' ? new Promise((_, no) => signal.addEventListener('abort', () => no(signal.reason))) : Promise.resolve(new Response(new ReadableStream({ start(c) { c.enqueue(JPEG); signal.addEventListener('abort', () => c.error(signal.reason)); } }), { headers: { 'Content-Type': 'image/jpeg' } })));
     const view = new ImmichView({ url: 'http://immich', view_key: 'view-key' }, f, 30), p = createPhotos({ source: { key: 'x', month: async () => [{ id: uuid(1), day: '2024-07-01' }], image: (...a) => view.image(...a) }, audit: records() });

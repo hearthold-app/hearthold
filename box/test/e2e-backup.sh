@@ -74,7 +74,7 @@ at_night() {
   local at; at=$(systemctl show -p NextElapseUSecRealtime --value hearthold-box-backup.timer)
   [ -n "$at" ] || fail "$1: no next backup, or one running already"
   at=$(date -d "$at" +%H%M) || fail "$1: next backup not understood"
-  [ "$((10#$at))" -ge 330 ] && [ "$((10#$at))" -le 400 ] || fail "$1: the next backup is at $at, not at night"
+  if [ "$((10#$at))" -lt 330 ] || [ "$((10#$at))" -gt 400 ]; then fail "$1: the next backup is at $at, not at night"; fi
 }
 
 # 1. Nothing configured, then a destination.
