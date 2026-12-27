@@ -14,6 +14,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 - **Chaque pièce montre son coin de la maison**, éclairé comme dehors : l'agenda dans la cuisine, les échéances au bureau, les photos au grenier. Quand il n'y a rien, le chat dort. « Ne plus relier cet appareil » est rangé dans un volet.
 
 - **La barre du bas flotte**, arrondie.
+- **La page de départ de la box** a la même maison et les mêmes couleurs que l'application, et suit le thème sombre. Les premiers pas viennent un à la fois. Les commandes et les noms techniques sont repliés sous « Pour les technos ». La maison s'éteint quand la box ne donne plus de nouvelles.
 
 ### Corrigé
 

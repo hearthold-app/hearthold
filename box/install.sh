@@ -707,39 +707,55 @@ local_only_snippet() {
 }
 local_only_import() { [ "$PUBLIC" = 1 ] || printf '\timport local_only'; }  # its own line in the template
 
-card() { printf '<a class="app" href="%s"><b>%s</b><small>%s</small></a>' "$1" "$2" "$3"; }    # ADDRESS TITLE TEXT
+# A picture of the page, drawn here: nothing to fetch. The same as in the application (src/home/ui.mjs).
+picture() { # NAME
+  local d
+  case "$1" in
+    paper | sheet) d='M7 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-9.5A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5zM13.5 3.5V8H18M8.500 12.500h7M8.500 16h4.500' ;;
+    calendar) d='M5.5 5.5h13A1.5 1.5 0 0 1 20 7v11.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5V7a1.5 1.5 0 0 1 1.5-1.5zM4 10h16M8.5 3.5v4M15.5 3.5v4' ;;
+    wallet) d='M5.5 6.5H18A1.5 1.5 0 0 1 19.5 8v10a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 18V6a1.5 1.5 0 0 1 1.5-1.5H16M15 13h1.5' ;;
+    repeat) d='M5 11V9.5A2.5 2.5 0 0 1 7.5 7H19M16 4l3 3-3 3M19 13v1.5a2.5 2.5 0 0 1-2.5 2.5H5M8 20l-3-3 3-3' ;;
+    key) d='M8.5 11.5a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM11.5 12.7 19 5.2M16 8.2l2.5 2.5' ;;
+    photo) d='M5.5 5h13A1.5 1.5 0 0 1 20 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5v-11A1.5 1.5 0 0 1 5.5 5zM4 15.5l4.5-4 4 3.7 2.5-2.2 5 4M15.5 8.7v.1' ;;
+    shield) d='M12 3.8l7 2.7v5c0 4.2-2.9 7.3-7 8.7-4.1-1.4-7-4.5-7-8.7v-5zM9 11.8l2.2 2.2 4-4.2' ;;
+    *) d='M4 11.2 12 4.5l8 6.7V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19zM9.5 20.5V15a2.5 2.5 0 0 1 5 0v5.5' ;;
+  esac
+  printf '<span class="face %s"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="%s"/></svg></span>' "$1" "$d"
+}
+card() { printf '<a class="room" href="%s">%s<span><b>%s</b><small>%s</small></span></a>\n' "$1" "$(picture "$2")" "$3" "$4"; }    # ADDRESS PICTURE TITLE TEXT
+tech() { printf '<li><b>%s</b> : %s</li>\n' "$1" "$2"; }    # TITLE TEXT, for those who want to know how it is made
+typed() { printf '<details class="how"><summary>%s</summary><p>%s</p></details>' "$(t 'The command, for the technical ones')" "$1"; }    # HTML
 render_home() {
   local cert="" state="" first_steps
   # Filled in from status.json, written every 15 minutes by lib/alerts.sh; not on a box open to the Internet.
   [ "$PUBLIC" = 1 ] || state=$(
-    printf '<div id="state" role="status" hidden'
+    printf '<p id="state" role="status"'
     printf ' data-%s="%s"' ok "$(t 'All is well')" bare "$(t 'Everything works, but nothing is backed up yet')" bad "$(t 'Something needs your attention')" now "$(t 'checked just now')" \
       min "$(t 'checked # min ago')" hours "$(t 'The box has not checked itself for # hours')" days "$(t 'The box has not checked itself for # days')"
-    printf '></div>\n'
+    printf '></p>\n'
     cat <<'EOF'
 <script>
 fetch('status.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((s) => {
   if (!s) return;
   const box = document.getElementById('state'), say = (key, n) => box.dataset[key].replace('#', n), minutes = Math.max(0, Math.round((Date.now() / 1000 - s.checked) / 60));
-  const old = minutes > 60, bare = s.backup === false && !s.problems.length, bad = old || bare || s.problems.length > 0, title = document.createElement('b');
-  title.textContent = old ? (minutes < 2880 ? say('hours', Math.round(minutes / 60)) : say('days', Math.round(minutes / 1440))) : say(bare ? 'bare' : bad ? 'bad' : 'ok');
-  box.append(title);
-  if (!old) box.append(' (' + (minutes < 1 ? say('now') : say('min', minutes)) + ')');
+  const old = minutes > 60, bare = s.backup === false && !s.problems.length, ill = old || s.problems.length > 0, scene = document.querySelector('.scene').classList;
+  box.textContent = old ? (minutes < 2880 ? say('hours', Math.round(minutes / 60)) : say('days', Math.round(minutes / 1440))) : say(bare ? 'bare' : ill ? 'bad' : 'ok');
+  if (!old && !ill && !bare) box.append(' (' + (minutes < 1 ? say('now') : say('min', minutes)) + ')');
+  // The house says it too: no smoke when something is wrong, no light when it gives no news, and the cat sleeps when all is well.
+  scene.toggle('cold', ill); scene.toggle('dark', old); scene.toggle('asleep', !ill && !bare);
   if (s.problems.length) {
-    const list = document.createElement('ul');
+    const card = document.getElementById('problems'), list = document.createElement('ul');
     for (const p of s.problems) { const li = document.createElement('li'); li.textContent = p; list.append(li); }
-    box.append(list);
+    card.append(list); card.hidden = false;
   }
-  box.className = bad ? 'bad' : '';
-  box.hidden = false;
 }).catch(() => {});
 </script>
 EOF
 )
   [ -z "$DOMAIN" ] && cert=$(cat <<EOF
-<li><details id="cert"><summary>$(t 'Install the certificate of the box (once per device)')</summary>
-<p>$(t 'Without it, browsers warn at each visit, and the phone applications refuse the box.')</p>
-<p><a class="get" id="crt" href="hearthold-box-root.crt" download>$(t 'Download the certificate')</a><br><small>$(t 'In the lists, it is called « Caddy Local Authority ».')</small></p>
+<li class="step card"><h3>$(t 'Introduce the box to this device')</h3>
+<p>$(t 'The box gives this device a certificate, once. Without it, browsers warn at each visit, and the phone applications refuse the box.')</p>
+<a class="go" id="crt" href="hearthold-box-root.crt" download>$(t 'Download the certificate')</a>
 <p>$(t 'Then, on this device:')</p>
 <div id="devices">
 <details data-device="windows"><summary>Windows</summary><ol>
@@ -751,7 +767,7 @@ EOF
 <details data-device="android"><summary>Android</summary><ol>
 <li>$(t 'Open the settings of the phone, and search for « CA certificate » in them.')</li>
 <li>$(t 'Choose « CA certificate » (not « Wi-Fi », nor « VPN and app »), « Install anyway », then the downloaded file.')</li>
-</ol><p><small>$(t 'Not found? Security and privacy → More security settings → Encryption &amp; credentials → Install a certificate. The names change with the brand.') $(t 'Android then says that the network may be monitored: it says so for any certificate added by hand.')</small></p></details>
+</ol><details class="how"><summary>$(t 'Not found?')</summary><p><small>$(t 'Security and privacy → More security settings → Encryption &amp; credentials → Install a certificate. The names change with the brand.') $(t 'Android then says that the network may be monitored: it says so for any certificate added by hand.')</small></p></details></details>
 <details data-device="ios"><summary>iPhone, iPad</summary><ol>
 <li>$(t 'Do this in Safari: press the button above, then « Allow ».')</li>
 <li>$(t 'Settings → « Profile Downloaded », at the top → « Install ».')</li>
@@ -767,8 +783,9 @@ EOF
 <li>$(t 'Chrome and others: Settings → search for « certificates » → import the file among the authorities.')</li>
 </ul></details>
 </div>
-<p>$(t 'Close the browser completely, then open this page again: the warning is gone. It is the same for Firefox, which uses the certificates of Windows, macOS and Android.')</p>
-</details></li>
+<details class="others" hidden><summary>$(t 'Another device')</summary></details>
+<p><small>$(t 'In the lists, it is called « Caddy Local Authority ».') $(t 'Close the browser completely, then open this page again: the warning is gone. It is the same for Firefox, which uses the certificates of Windows, macOS and Android.')</small></p>
+</li>
 <script>
 /* The device that reads this page comes first. Decided here, in the browser: nothing is sent. */
 { const ua = navigator.userAgent, touch = navigator.maxTouchPoints > 1;
@@ -780,59 +797,107 @@ EOF
 </script>
 EOF
 )
-  local keep=""; [ -n "$LOCAL_NAME" ] || keep="<li>$(t 'Keep this address: in the settings of your router, reserve %s for the box (« static lease » or « DHCP reservation »). Otherwise, one day, nothing answers any more.' "<code>$BOX_IP</code>")</li>"
-  local phone; phone=$(t 'Connect your phone: %s shows a code to scan with it. It then shows the week, and the deadlines of the next 30 days.' '<code>box devices add</code>')
-  [ -n "$DOMAIN" ] || phone="$(t 'On your phone, on the home Wi-Fi, open this same page (%s shows a code to scan) and install the certificate there too.' '<code>box pair</code>') $phone"
-  phone="<li>$phone</li>"
-  # What to do the first time, in order. Folded once « Done » was pressed on that device.
+  local app="${URL_HEARTHOLD%/mcp}/home/" keep="" pair=""
+  [ -n "$LOCAL_NAME" ] || keep="<li class=\"step card\"><h3>$(t 'Keep this address')</h3><p>$(t 'In the settings of your router, reserve %s for the box (« static lease » or « DHCP reservation »). Otherwise, one day, nothing answers any more.' "<code>$BOX_IP</code>")</p></li>"
+  [ -n "$DOMAIN" ] || pair="<p>$(t 'On your phone, on the home Wi-Fi, open this same page and do the step before there too.')</p>"
+  # What to do the first time: all of it is written here, and the script below shows one step at a time.
   first_steps=$(cat <<EOF
-<details id="first" open>
-<summary><b>$(t 'To begin')</b></summary>
-<ol>
+<section id="first">
+<ol class="steps">
 $cert
-<li>$(t 'Get the passwords: on the machine of the box, type %s. They open on a page, with buttons to copy them.' '<code>sudo box secrets share</code>')</li>
-<li>$(t 'Add a first paper: open « Papers » below (user « admin »), and drop a PDF or a photo on the page. A minute later, open it: choose its type, and fill in « Deadline » if it has one.')</li>
-$phone
+<li class="step card"><h3>$(t 'Connect your phone')</h3>
+$pair<p>$(t 'The screen of the box shows a code, your phone scans it. It then shows the week, the papers and the deadlines.')</p>
+<a class="go" href="$app">$(t 'Open the house')</a>
+$(typed "$(t '%s shows the code to scan, %s the address of this page.' '<code>sudo box devices add</code>' '<code>box pair</code>')")</li>
+<li class="step card"><h3>$(t 'Get the passwords')</h3>
+<p>$(t 'The box made one for each application. Whoever installed it opens them on a page, with buttons to copy them.')</p>
+$(typed "$(t 'On the machine of the box: %s' '<code>sudo box secrets share</code>')")</li>
+<li class="step card"><h3>$(t 'Add a first paper')</h3>
+<p>$(t 'Open « Papers » (user « admin »), and drop a PDF or a photo on the page. A minute later, open it: choose its type, and fill in « Deadline » if it has one.')</p>
+<a class="go" href="$URL_PAPERLESS">$(t 'Open the papers')</a></li>
 $keep
-<li>$(t 'Plug in another disk, then: %s. Until then, nothing is backed up.' '<code>sudo box backup setup</code>')</li>
+<li class="step card"><h3>$(t 'Back everything up')</h3>
+<p>$(t 'Plug in another disk. Until then, nothing is backed up.')</p>
+$(typed "$(t 'Then, on the machine of the box: %s' '<code>sudo box backup setup</code>')")</li>
 </ol>
-<p><small>$(t 'The commands are typed on the machine of the box, on its own screen or from your computer with %s.' "<code>ssh $(t 'your-name')@$BOX_IP</code>")</small></p>
-<button type="button" id="done" hidden>$(t 'Done, fold this')</button>
-</details>
+</section>
+<button type="button" class="again" id="again" hidden>$(t 'See the first steps again')</button>
 <script>
-{ const first = document.getElementById('first'), done = document.getElementById('done');
-  try { if (localStorage.getItem('begun')) first.open = false; done.hidden = false; } catch { /* no storage: always open */ }
-  done.onclick = () => { localStorage.setItem('begun', '1'); first.open = false; }; }
+{ const first = document.getElementById('first'), again = document.getElementById('again'), steps = [...first.querySelectorAll('.step')];
+  // The instructions for the other devices wait in one fold.
+  const mine = document.querySelector('#devices > [open]'), others = document.querySelector('.others');
+  if (mine && others) { others.append(...document.querySelectorAll('#devices > :not([open])')); others.hidden = false; }
+  const keep = (k, v) => { try { localStorage.setItem(k, v); } catch { /* no storage: from the start each time */ } }, kept = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  let at = Math.min(Number(kept('step')) || 0, steps.length - 1);
+  const press = (className, words, f) => { const b = document.createElement('button'); b.type = 'button'; b.className = className; b.textContent = words; b.onclick = f; return b; };
+  const show = (moved) => { steps.forEach((s, i) => { s.hidden = i !== at; }); keep('step', at); if (moved) { const h = steps[at].querySelector('h3'); h.tabIndex = -1; h.focus({ preventScroll: true }); first.scrollIntoView({ block: 'nearest' }); } };
+  const done = (d) => { keep('begun', d ? '1' : ''); first.hidden = d; again.hidden = !d; };
+  steps.forEach((s, i) => {
+    const n = document.createElement('p'), ways = document.createElement('p'), last = i === steps.length - 1;
+    n.className = 'at'; n.textContent = "$(t 'Step # of @')".replace('#', i + 1).replace('@', steps.length); s.prepend(n); ways.className = 'ways';
+    if (i) ways.append(press('quiet', "$(t 'Back')", () => { at--; show(true); }));
+    ways.append(press('', last ? "$(t 'All done')" : "$(t 'Done, next')", () => { if (last) { at = 0; keep('step', 0); done(true); } else { at++; show(true); } })); s.append(ways);
+  });
+  again.onclick = () => { done(false); show(true); };
+  show(); done(kept('begun') === '1'); }
 </script>
 EOF
 )
   cat > "$INSTALL_DIR/home/index.html" <<EOF
 <!DOCTYPE html>
 <html lang="$BOX_LANG">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Hearthold box</title>
-<style>body{font-family:system-ui,sans-serif;max-width:42rem;margin:2rem auto;padding:0 1rem;line-height:1.5;color:#1d2b2a}
-a.app{display:block;padding:1rem;margin:.5rem 0;border:1px solid #cdd8d6;border-radius:.6rem;text-decoration:none;color:inherit}
-a.app b{display:block;font-size:1.1rem}small{color:#5b6b69}
-#state{padding:.6rem 1rem;border-radius:.6rem;background:#e6f2ec}#state.bad{background:#fdecd8}#first{padding:.8rem 1rem;margin:1rem 0;border-radius:.6rem;background:#f3f1e7}summary{cursor:pointer}#first li{margin:.5rem 0}code{background:#0001;padding:.1rem .3rem;border-radius:.3rem;overflow-wrap:anywhere}button{font:inherit;padding:.4rem .9rem}#state ul{margin:.3rem 0;padding-left:1.2rem}#devices details{margin:.4rem 0;padding:.5rem .8rem;border:1px solid #cdd8d6;border-radius:.5rem;background:#fff}a.get{display:inline-block;margin:.4rem 0;padding:.6rem 1.1rem;border-radius:.5rem;background:#1f5f4a;color:#fff;font-weight:600;text-decoration:none}</style></head>
-<body>
-<h1>Hearthold box</h1>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Hearthold box</title>
+<style>
+$(cat "$HERE/lib/home.css")
+</style></head>
+<body><main>
+<div class="house" data-part="noon">
+$(sed 's|<svg |<svg class="scene" aria-hidden="true" |' "$HERE/lib/house.svg")
+<header>
+<h1>$(t 'Welcome')</h1>
 $state
+</header></div>
+<script>
+/* The hour and the season of this device, as in the application. */
+{ const now = new Date(), h = now.getHours(), m = now.getMonth() + 1, scene = document.querySelector('.scene').classList, zone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  document.querySelector('.house').dataset.part = h < 5 || h >= 22 ? 'night' : h < 11 ? 'morning' : h < 18 ? 'noon' : 'evening';
+  scene.add('cooking', 'working'); if ((m === 12 || m <= 2) && zone.startsWith('Europe/')) scene.add('snow'); if (m === 12 || (m === 1 && now.getDate() <= 6)) scene.add('feast'); }
+</script>
+<div class="under">
+<section class="card bad" id="problems" hidden><h2>$(t 'To look at')</h2></section>
 $first_steps
-<h2>$(t 'Applications')</h2>
-$(card "$URL_PAPERLESS" "$(t 'Papers')" "$(t 'Paperless. Household papers: scan, search, deadlines. User « admin », password: sudo box secrets show paperless')")
-$(enabled radicale && card "$URL_RADICALE" "$(t 'Calendars')" "$(t 'On phones: DAVx5 (Android) or Settings → Calendar → Accounts (iPhone), address %s, user « %s », password: sudo box secrets show agenda' "$URL_RADICALE" "$CAL_USER")")
-$(enabled actual && card "$URL_ACTUAL" "$(t 'Budget')" "$(t 'Actual. Server password: sudo box secrets show budget')")
-$(enabled wallos && card "$URL_WALLOS" "$(t 'Subscriptions')" "$(t 'Wallos. User and password: sudo box secrets show subscriptions')")
-$(enabled vaultwarden && card "$URL_VAULTWARDEN" "$(t 'Passwords')" "$(t 'Vaultwarden. On phones: the Bitwarden app, « self-hosted », with this address. To open an account: sudo box invite ADDRESS')")
-$(enabled adguard && card "$URL_ADGUARD" "$(t 'Ad blocking')" "$(t 'AdGuard Home. User and password: sudo box secrets show dns')")
-$(enabled immich && card "$URL_IMMICH" "Photos" "$(t 'Immich. On phones: the Immich app, with this address. E-mail and password: sudo box secrets show photos')")
-$(card "guest-sheet.html?lang=$BOX_LANG" "$(t 'Sheet for a babysitter or a guest')" "$(t 'Fill in, print. What you type stays on your device')")
-$(card "${URL_HEARTHOLD%/mcp}/home/" "$(t 'The week, on your phone')" "$(t 'Appointments and deadlines. To connect a phone: box devices add')")
-$([ -s "$INSTALL_DIR/home/hearthold.mcpb" ] && printf '<a class="app" href="hearthold.mcpb" download><b>Claude Desktop</b><small>%s</small></a>' "$(t 'Windows and macOS: download, double-click, then paste the token: sudo box secrets share hearthold. If the address of the box changes, download it again here')")
-$(card "https://github.com/hearthold-app/hearthold#readme" "Hearthold" "$(t 'For your AI assistant (MCP): %s' "$URL_HEARTHOLD")")
-<p><small>$(t 'Backups: sudo box backup setup, then box status shows the last one.')</small></p>
-</body></html>
+<h2>$(t 'In the house')</h2>
+<a class="main" href="$app">$(picture home)<span><b>$(t 'The house')</b><small>$(t 'The week, the papers and the deadlines, on your phone')</small></span></a>
+<div class="rooms">
+$(card "$URL_PAPERLESS" paper "$(t 'Papers')" "$(t 'Everything is filed here')")
+$(enabled radicale && card "$URL_RADICALE" calendar "$(t 'Calendars')" "$(t 'The appointments of the household')")
+$(enabled immich && card "$URL_IMMICH" photo "Photos" "$(t 'Your memories, kept at home')")
+$(enabled actual && card "$URL_ACTUAL" wallet "$(t 'Budget')" "$(t 'What comes in, what goes out')")
+$(enabled wallos && card "$URL_WALLOS" repeat "$(t 'Subscriptions')" "$(t 'What leaves each month')")
+$(enabled vaultwarden && card "$URL_VAULTWARDEN" key "$(t 'Passwords')" "$(t 'The safe of the household')")
+$(enabled adguard && card "$URL_ADGUARD" shield "$(t 'Ad blocking')" "$(t 'For the whole house')")
+$(card "guest-sheet.html?lang=$BOX_LANG" sheet "$(t 'Sheet for a babysitter or a guest')" "$(t 'Fill in, print. What you type stays on your device')")
+</div>
+<details class="tech"><summary>$(t 'For the technical ones')</summary>
+<ul>
+$(tech "$(t 'Papers')" "$(t 'Paperless. Household papers: scan, search, deadlines. User « admin », password: sudo box secrets show paperless')")
+$(enabled radicale && tech "$(t 'Calendars')" "$(t 'On phones: DAVx5 (Android) or Settings → Calendar → Accounts (iPhone), address %s, user « %s », password: sudo box secrets show agenda' "$URL_RADICALE" "$CAL_USER")")
+$(enabled actual && tech "$(t 'Budget')" "$(t 'Actual. Server password: sudo box secrets show budget')")
+$(enabled wallos && tech "$(t 'Subscriptions')" "$(t 'Wallos. User and password: sudo box secrets show subscriptions')")
+$(enabled vaultwarden && tech "$(t 'Passwords')" "$(t 'Vaultwarden. On phones: the Bitwarden app, « self-hosted », with this address. To open an account: sudo box invite ADDRESS')")
+$(enabled adguard && tech "$(t 'Ad blocking')" "$(t 'AdGuard Home. User and password: sudo box secrets show dns')")
+$(enabled immich && tech "Photos" "$(t 'Immich. On phones: the Immich app, with this address. E-mail and password: sudo box secrets show photos')")
+$([ -s "$INSTALL_DIR/home/hearthold.mcpb" ] && printf '<li><a href="hearthold.mcpb" download><b>Claude Desktop</b></a> : %s</li>' "$(t 'Windows and macOS: download, double-click, then paste the token: sudo box secrets share hearthold. If the address of the box changes, download it again here')")
+<li><a href="https://github.com/hearthold-app/hearthold#readme"><b>Hearthold</b></a> : $(t 'For your AI assistant (MCP): %s' "$URL_HEARTHOLD")</li>
+<li>$(t 'Backups: sudo box backup setup, then box status shows the last one.')</li>
+</ul>
+<p><small>$(t 'The commands are typed on the machine of the box, on its own screen or from your computer with %s.' "<code>ssh $(t 'your-name')@$BOX_IP</code>")</small></p>
+</details>
+</div>
+</main></body></html>
 EOF
+  sed -i -e 's/« /« /g' -e 's/ »/ »/g' "$INSTALL_DIR/home/index.html"   # a quotation mark never stays alone at the end of a line
+  install -m 644 "$HERE/lib/nunito.woff2" "$INSTALL_DIR/home/nunito.woff2"
   cp "$HERE/lib/guest-sheet.html" "$INSTALL_DIR/home/guest-sheet.html"
   chmod 644 "$INSTALL_DIR/home/index.html" "$INSTALL_DIR/home/guest-sheet.html"
 }

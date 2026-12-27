@@ -3,13 +3,13 @@
 import assert from 'node:assert/strict';
 import { env } from 'node:process';
 import { test } from 'node:test';
-import { browser, open, outside, SCENES } from './screens.mjs';
+import { BOX_SCENES, boxPage, browser, open, outside, SCENES } from './screens.mjs';
 
 test('every screen fits, from 320 to 390 points and up to twice the size of the letters', { skip: (!browser || env.CI) && !env.BROWSER_EXPECTED && 'no browser here', timeout: 900_000 }, async () => {
   assert.ok(browser, 'a browser');
-  const b = await open(), wrong = [];
+  const box = boxPage(), b = await open({ box }), wrong = [];
   try {
-    for (const scene of SCENES) {
+    for (const scene of [...SCENES, ...(box ? BOX_SCENES : [])]) {
       await b.size(390); await b.look({}); await b.show(scene);
       for (const percent of [100, 130, 200]) for (const width of [320, 360, 390]) {
         await b.look({ percent }); await b.size(width);

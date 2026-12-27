@@ -276,7 +276,7 @@ come from a private network.
 
 ## First steps
 
-The home page of the box starts with "To begin": the certificate, the passwords, a first paper, a phone, the address to reserve, the backup. In detail, application by application:
+The home page of the box shows the first steps, one at a time: the certificate, a phone, the passwords, a first paper, the address to reserve, the backup. In detail, application by application:
 
 - **Papers**: drop a PDF or a photo in Paperless, then choose its type. Every new paper already bears the "Deadline" field:
   fill it in if there is a date not to miss.

@@ -287,7 +287,7 @@ pas d'un réseau privé.
 
 ## Premiers pas
 
-La page d'accueil de la box commence par « Pour commencer » : le certificat, les mots de passe, un premier papier, un téléphone, l'adresse à réserver, la sauvegarde. Le détail, application par application :
+La page d'accueil de la box montre les premiers pas, un à la fois : le certificat, un téléphone, les mots de passe, un premier papier, l'adresse à réserver, la sauvegarde. Le détail, application par application :
 
 - **Papiers** : déposez un PDF ou une photo dans Paperless, puis choisissez son type. Chaque nouveau papier porte déjà le champ
   « Échéance » : remplissez-le s'il y a une date à ne pas manquer.

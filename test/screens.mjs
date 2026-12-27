@@ -1,13 +1,13 @@
 // Every screen of the page of the household, in a real browser: the demo household behind a small go-between that brings about what the
 // demo never shows (a box out of reach, a letter explained, a move under way). Used by screens.test.mjs, and by hand for pictures:
 //   node test/screens.mjs FOLDER [light,dark,large] [part of a name]
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { argv, env, execPath } from 'node:process';
+import { argv, env, execPath, platform } from 'node:process';
 
 const ROOT = path.join(import.meta.dirname, '..'), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 export const browser = [env.CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -45,20 +45,38 @@ export const SCENES = [
   ['60 box injoignable', { data: 'dead' }, '#/home'], ['61 liaison', { data: 401 }, ''], ['62 liaison, code du lien', { data: 401 }, '#ABCDE-23456'], ['63 liaison, code refusé', { data: 401, pair: 403 }, '#ABCDE-23456', [["document.querySelector('form button').click()", 900]]],
 ];
 
+/** The start page of the box, as install.sh writes it: on Linux, or already written in the folder BOX_PAGE. → its folder, or null */
+export function boxPage() {
+  if (env.BOX_PAGE || platform !== 'linux') return env.BOX_PAGE || null;
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'hearthold-box-page-')), r = spawnSync('bash', [path.join(ROOT, 'box/install.sh'), '--dry-run', '--lang', 'fr', '--install-dir', folder, '--ip', '192.168.1.10'], { encoding: 'utf8' });
+  if (r.status) throw new Error(r.stderr);
+  return path.join(folder, 'home');
+}
+const checked = (x) => ({ 'status.json': { checked: Date.now() / 1000 - 300, problems: [], backup: true, ...x } }), onward = [["[...document.querySelectorAll('.step:not([hidden]) .ways button')].pop().click()", 200]];
+const folds = [["document.querySelectorAll('details').forEach((d) => { d.open = true; })", 200]];
+export const BOX_SCENES = [
+  ['70 page de la box', checked({}), '/box/index.html'], ['71 page de la box, tout ouvert', checked({ backup: false }), '/box/index.html', folds], ['72 page de la box, problème', checked({ problems: ['La dernière sauvegarde a échoué.'] }), '/box/index.html'],
+  ['73 page de la box, téléphone', checked({}), '/box/index.html', onward], ['74 page de la box, dernière étape', checked({}), '/box/index.html', [...onward, ...onward, ...onward, ...onward, ...onward, ...folds]], ['75 page de la box, tout est fait', checked({}), '/box/index.html', [...onward, ...onward, ...onward, ...onward, ...onward, ...onward]],
+  ['76 page de la box, sans nouvelles', checked({ checked: Date.now() / 1000 - 9 * 3600 }), '/box/index.html'],
+];
+
 const free = () => new Promise((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); });
 
-/** The demo, the go-between and the browser. `extra`: more pages, served as they are ({ address: HTML }). */
-export async function open({ camera, extra = {} } = {}) {
+/** The demo, the go-between and the browser. `box`: the folder of the start page of the box, served under /box/. */
+export async function open({ camera, box } = {}) {
   const [port, debug] = [await free(), await free()], folder = fs.mkdtempSync(path.join(os.tmpdir(), 'hearthold-screens-'));
   const demo = spawn(execPath, [path.join(ROOT, 'src/cli.mjs'), 'serve', '--http', '--demo'], { env: { ...env, HEARTHOLD_HOST: '127.0.0.1', HEARTHOLD_PORT: String(port), HEARTHOLD_TOKEN: 'x'.repeat(40) }, stdio: 'ignore' });
   let state = {};
   const json = (res, code, x) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(x)); };
   const between = http.createServer((req, res) => {
-    const { pathname } = new URL(req.url, 'http://x'), name = pathname.replace('/home/', ''), a = state[name];
-    if (Object.hasOwn(extra, pathname)) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(extra[pathname]); }
+    const { pathname } = new URL(req.url, 'http://x'), name = pathname.replace(/^\/(home|box)\//, ''), a = state[name];
     if (a === 'dead') return req.socket.destroy();
     if (typeof a === 'number') return json(res, a, { error: 'model' });
     if (a && typeof a !== 'function') return json(res, 200, a);
+    if (box && pathname.startsWith('/box/')) {
+      const f = path.join(box, path.basename(pathname)), there = fs.existsSync(f);
+      res.writeHead(there ? 200 : 404, { 'Content-Type': f.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream' }); return res.end(there ? fs.readFileSync(f) : '');
+    }
     const up = http.request({ host: '127.0.0.1', port, path: req.url, method: req.method, headers: { ...req.headers, host: `127.0.0.1:${port}`, origin: `http://127.0.0.1:${port}` } }, (r) => {
       if (!a) { res.writeHead(r.statusCode, r.headers); return r.pipe(res); }
       let t = ''; r.setEncoding('utf8'); r.on('data', (d) => { t += d; }); r.on('end', () => json(res, r.statusCode, a(JSON.parse(t))));
@@ -91,6 +109,7 @@ export async function open({ camera, extra = {} } = {}) {
     async show([, answers, address, press = []], pause = 500) {
       state = answers;
       await c('Page.navigate', { url: 'about:blank' });
+      await c('Storage.clearDataForOrigin', { origin: at, storageTypes: 'local_storage' });
       await c('Page.navigate', { url: at + (address.startsWith('/') ? address : `/home/${address}`) });
       await until('the page', () => js("document.readyState === 'complete' && !!document.body.innerText.trim()"));
       await wait(pause);
@@ -123,8 +142,8 @@ export const outside = (width) => `(() => {
 })()`;
 
 if (argv[1] === import.meta.filename) {
-  const [folder, looks = 'light,dark,large', only = ''] = argv.slice(2), b = await open({ camera: env.CAMERA });
-  for (const look of looks.split(',')) for (const scene of SCENES.filter(([name]) => name.includes(only))) {
+  const [folder, looks = 'light,dark,large', only = ''] = argv.slice(2), box = boxPage(), b = await open({ camera: env.CAMERA, box });
+  for (const look of looks.split(',')) for (const scene of [...SCENES, ...(box ? BOX_SCENES : [])].filter(([name]) => name.includes(only))) {
     await b.size(390, 844); await b.look({ dark: look === 'dark', percent: look === 'large' ? 144 : 100 }); await b.show(scene, 1000);
     const whole = await b.js("document.querySelector('dialog[open], .camera') ? 0 : document.documentElement.scrollHeight");
     if (whole > 844) { await b.size(390, Math.min(whole, 2400)); await wait(300); }
