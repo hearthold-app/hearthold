@@ -91,6 +91,12 @@ case "${1:-status}" in
     said="" last=-9 seen="" fd=""
     exec {fd}<> <(:)   # nothing ever comes there: « read -t » waits on it without starting a program each second
     while :; do
+      # An update under way: the box stays closed until the new version is checked, and what is done meanwhile is lost if it is undone.
+      if [ -s "$BOX_DIR/.update/phase" ]; then
+        if [ "$said" != update ]; then shut; echo 'tunnel: closed, an update is under way'; said=update; fi
+        [ -z "${NOTIFY_SOCKET:-}" ] || systemd-notify WATCHDOG=1 || true
+        last=-99; read -rt 1 -u "$fd" _ || true; continue
+      fi
       # Each second, with nothing started: is the list another one, or the container gone? The rest every ten seconds.
       if [ -n "$NET" ] && [ -e "$NET" ] && [ "$(< "$LIST")" = "$seen" ] && [ $((SECONDS - last)) -lt 10 ]; then read -rt 1 -u "$fd" _ || true; continue; fi 2>/dev/null
       last=$SECONDS seen=$(cat "$LIST" 2>/dev/null) || seen=""
@@ -124,7 +130,7 @@ RestartSec=2
 [Install]
 WantedBy=multi-user.target
 UNIT
-    chmod 644 "$UNIT"; systemctl daemon-reload; systemctl enable --now "${UNIT##*/}" ;;
+    chmod 644 "$UNIT"; systemctl daemon-reload; systemctl enable "${UNIT##*/}"; systemctl restart "${UNIT##*/}" ;;   # restarted: after an update, the new program
   check) if there || { find_door && there; }; then TUNNEL_IF=$IF inside sh "$KEEP" "$LIST" check; fi ;;
   *) say 'sudo box tunnel on --at NAME_OR_ADDRESS [--port N] | off | status' >&2; exit 2 ;;
 esac

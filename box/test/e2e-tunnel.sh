@@ -9,6 +9,7 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd) BOX=/opt/hearthold-box W=/
 fail() { echo "FAIL: $*" >&2; journalctl -u "$UNIT" -n 30 --no-pager -o cat >&2 || true; docker logs --tail 20 "$DOOR" >&2 || true; exit 1; }
 ok() { echo "ok - $*"; }
 ms() { date +%s%3N; }
+main() { systemctl show -p MainPID --value "$UNIT"; }
 ns() { ip netns exec "$@"; }
 door() { nsenter --net="$(docker inspect -f '{{.NetworkSettings.SandboxKey}}' "$DOOR")" "$@"; }
 H=https://10.77.0.1:8460
@@ -32,16 +33,19 @@ if [ "${2:-}" = after-reboot ]; then
     tar -czf "$W/$1/$d.tar.gz" -C "$W/$1" "$d"; echo "$W/$1/$d.tar.gz"
   }
   same() { cat "$BOX/secrets/tunnel_key" "$BOX/tunnel.env"; box devices list --json </dev/null | grep -oE '"id": *"[^"]*"' | sort; }
-  before=$(same); A=$(archive 90.0.0-alpha.1 'exit 1')
+  n=$(date +%s); before=$(same); A=$(archive "90.0.0-alpha.$n" 'exit 1')
+  rm -f "$W/done"; (while [ ! -e "$W/done" ]; do echo "$(page ph1) $(cat "$BOX/.update/phase" 2>/dev/null || true)"; sleep 0.5; done) > "$W/during" &
   ! box update --yes --unsigned --archive "$A" > "$W/update1.log" 2>&1 || fail "a broken update passes for a good one"
   back ph1 120 "an update that fails, undone"; [ "$(same)" = "$before" ] || fail "an update undone: the tunnel or the phones changed"
-  A=$(archive 90.0.0-alpha.2)
-  rm -f "$W/done"; (while [ ! -e "$W/done" ]; do echo "$(date +%s) $(page ph1)"; sleep 1; done) > "$W/during" &
+  n=$((n + 1)); A=$(archive "90.0.0-alpha.$n")
+  old=$(main)
   box update --yes --unsigned --archive "$A" > "$W/update2.log" 2>&1 || { tail -30 "$W/update2.log"; fail "box update"; }; touch "$W/done"
+  ! grep -E '^200 (installing|restoring|restored)' "$W/during" >&2 || fail "box update: a phone comes in before the new version is checked"
+  [ "$(main)" != "$old" ] || fail "box update: the former program of the tunnel still runs"
   back ph1 120 "box update"; [ "$(same)" = "$before" ] || fail "box update: the tunnel or the phones changed"
-  grep -q 90.0.0-alpha.2 "$BOX/state.env" || fail "box update: not the new version"
+  grep -q "90.0.0-alpha.$n" "$BOX/state.env" || fail "box update: not the new version"
   if [ "$(page ph1 /mcp)" != 404 ] || [ "$(systemctl is-enabled "$UNIT")" != enabled ]; then fail "box update: the door gives more, or will not come back"; fi
-  ok "box update: same key, same phones, closed for $(grep -vc ' 200$' "$W/during") s meanwhile"; echo "all good"; exit 0
+  ok "box update: same key, same phones, nobody before it was checked"; echo "all good"; exit 0
 fi
 
 rm -rf "$W"; mkdir -m 700 "$W"; for p in ph1 ph2 ph3; do ip netns del $p 2>/dev/null || true; done
@@ -73,7 +77,6 @@ ok "the screen only: neither /mcp, nor the machine, nor another container, nor t
 watch_closed() { # SECONDS: prints the time until wg0 is no longer in the door
   local a; a=$(ms); while door ip link show wg0 >/dev/null 2>&1; do [ $(( $(ms) - a )) -lt $(( $1 * 1000 )) ] || return 1; sleep 0.02; done; echo "$(( $(ms) - a )) ms"
 }
-main() { systemctl show -p MainPID --value "$UNIT"; }
 kill -9 "$(main)"; t=$(watch_closed 10) || fail "kill -9: the tunnel stays open"; ok "kill -9: closed after $t"; back ph1 30 "after kill -9"
 kill -STOP "$(main)"; t=$(watch_closed 90) || fail "stuck: the tunnel stays open"; ok "stuck (SIGSTOP): closed after $t"; back ph1 30 "after being stuck"
 systemctl stop "$UNIT"; ! door ip link show wg0 >/dev/null 2>&1 || fail "stopped: open"; ! listens || fail "stopped: port open"; ok "stopped: closed"; systemctl start "$UNIT"; back ph1 30 "started again"

@@ -174,7 +174,8 @@ restore() {
 }
 
 clean() { rm -rf -- "${DATA_DIR:?}/.update/before" "$WORK/before" "$WORK/new" "$WORK/download"; rmdir -- "$DATA_DIR/.update" 2>/dev/null || true; }
-finished() { rm -f -- "$WORK/phase" "$WORK/journal" "$WORK/kept" "$WORK"/data.* "$WORK"/box.*; }
+finished() { rm -f -- "$WORK/phase" "$WORK/journal" "$WORK/kept" "$WORK"/data.* "$WORK"/box.*
+  systemctl try-restart hearthold-box-tunnel.service 2>/dev/null || true; }   # with the program of the version that stays
 
 # Bring the box to a sane state from whatever phase was reached. Also run after a power cut, by the next « box update ».
 # The phase is erased last, once the box is open: cut before that, the next run opens it. When opening fails without a cut,
