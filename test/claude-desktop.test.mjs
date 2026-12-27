@@ -6,7 +6,8 @@ import path from 'node:path';
 import https from 'node:https';
 import { execFileSync, spawn } from 'node:child_process';
 import { claudeDesktopExtension } from '../src/claude-desktop.mjs';
-import { zipEntries, zipRead } from '../src/zip.mjs';
+import { zipRead } from '../src/zip.mjs';
+import { zipEntries } from './zip-entries.mjs';
 import { VERSION } from '../src/meta.mjs';
 
 const CERT = '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----';

@@ -1,6 +1,6 @@
 // iCalendar reading (RFC 5545) for the CalDAV connector: just what events and tasks need, no recurrence engine
 // (the CalDAV server expands recurring events itself), plus the writing of one reminder event.
-import { fold } from './ics.mjs';
+import { esc, fold } from './ics.mjs';
 import { NAME, VERSION } from './meta.mjs';
 
 const MAX_TEXT = 2_000_000;
@@ -33,7 +33,6 @@ function parseLine(line) {
 }
 
 export const unescapeText = (v) => String(v ?? '').replace(/\\([\\;,nN])/g, (_, c) => (c === 'n' || c === 'N' ? '\n' : c));
-const esc = (t) => String(t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 
 export function* walk(node, name) {
   for (const c of node.children) { if (c.name === name) yield c; yield* walk(c, name); }

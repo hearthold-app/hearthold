@@ -10,6 +10,7 @@ import dns from 'node:dns/promises';
 import { qrTerminal } from './qr.mjs';
 import { tr } from './lang.mjs';
 import { Llm, isLocalHost } from './llm.mjs';
+import { bearer, immichCall, must } from './immich-call.mjs';
 
 const SEED = {
   fr: {
@@ -41,8 +42,8 @@ export async function waitFor(url, { fetchImpl = fetch, tries = 90, delayMs = 20
   throw new Error(tr('%s did not answer', url));
 }
 
-export const READER_WORKFLOW = 'Hearthold: the read-only account sees new documents';
-export const DEADLINE_WORKFLOW = 'Hearthold: a deadline to fill in on every new document';
+const READER_WORKFLOW = 'Hearthold: the read-only account sees new documents';
+const DEADLINE_WORKFLOW = 'Hearthold: a deadline to fill in on every new document';
 
 /**
  * Paperless, with an administrator token given by install.sh: create what is missing: the starter document types (without owner, so every
@@ -129,31 +130,25 @@ export async function wireActual({ url, passwordFile, fetchImpl = fetch, log = (
  * read assets, for Hearthold; `view`: another one, which opens reduced images, for the phones of the household. Returns the key to store, or null: already there, or an account the box did not make.
  */
 export async function wireImmich({ url, user, passwordFile, haveKey, view = false, fetchImpl = fetch, log = () => {}, wait = {} }) {
-  const api = url.replace(/\/+$/, '') + '/api';
-  await waitFor(api + '/server/ping', { fetchImpl, ...wait });
-  const call = async (path, { body, token } = {}) => {
-    const r = await fetchImpl(api + path, { method: body ? 'POST' : 'GET', redirect: 'error', body: body && JSON.stringify(body),
-      headers: { Accept: 'application/json', ...(body && { 'Content-Type': 'application/json' }), ...(token && { Authorization: `Bearer ${token}` }) } });
-    return { status: r.status, ok: r.ok, body: await r.json().catch(() => ({})) };
-  };
-  const must = (r, what) => { if (!r.ok) throw new Error(tr('Immich: %s (HTTP %s)', what, r.status)); return r.body; };
+  await waitFor(url.replace(/\/+$/, '') + '/api/server/ping', { fetchImpl, ...wait });
+  const call = immichCall({ url, fetchImpl });
   const password = readSecret(passwordFile, 'Immich password');
   const email = `${user}@hearthold.invalid`;
-  const config = must(await call('/server/config'), tr('could not read its state'));
+  const config = must(await call('GET', '/server/config'), tr('could not read its state'));
   if (!config.isInitialized) {
-    must(await call('/auth/admin-sign-up', { body: { name: user, email, password } }), tr('refused the household account'));
+    must(await call('POST', '/auth/admin-sign-up', { body: { name: user, email, password } }), tr('refused the household account'));
     log(tr('immich: household account %s created', email));
   } else if (haveKey) { log(tr('immich: account and key already there')); return null; }
-  const login = await call('/auth/login', { body: { email, password } });
+  const login = await call('POST', '/auth/login', { body: { email, password } });
   if (config.isInitialized && !login.ok) { // the password was changed, or the account made by someone else: not ours to touch
     log(view ? tr('immich: the box cannot sign in, so the phones will not show the photos. Make a key with the permissions asset.read and asset.view in Immich, put it in secrets/immich_view_key and run install.sh again') : tr('immich: WARNING: the box cannot sign in, so Hearthold will not read the photos. Make a key with the permission asset.read in Immich, put it in secrets/immich_api_key and run install.sh again'));
     return null;
   }
-  const token = must(login, tr('refused to sign in')).accessToken;
-  if (!config.isOnboarded) must(await call('/system-metadata/admin-onboarding', { token, body: { isOnboarded: true } }), tr('could not finish its setup'));
-  const key = must(await call('/api-keys', { token, body: { name: view ? 'hearthold-photos' : 'hearthold', permissions: view ? ['asset.read', 'asset.view'] : ['asset.read'] } }), tr('refused the read-only key')).secret;
+  const auth = bearer(must(login, tr('refused to sign in')).accessToken);
+  if (!config.isOnboarded) must(await call('POST', '/system-metadata/admin-onboarding', { auth, body: { isOnboarded: true } }), tr('could not finish its setup'));
+  const key = must(await call('POST', '/api-keys', { auth, body: { name: view ? 'hearthold-photos' : 'hearthold', permissions: view ? ['asset.read', 'asset.view'] : ['asset.read'] } }), tr('refused the read-only key')).secret;
   if (!key) throw new Error(tr('Immich: no key in its answer'));
-  await call('/auth/logout', { token, body: {} });
+  await call('POST', '/auth/logout', { auth, body: {} });
   log(view ? tr('immich: read-only key for the photos on the phones created') : tr('immich: read-only key for Hearthold created'));
   return key;
 }
@@ -165,28 +160,22 @@ const INVENTORY_KEY = 'hearthold-inventory';
  * that was cut is removed by the next. done: remove it, nothing else. Returns the key, or null when the box cannot sign in.
  */
 export async function wireImmichInventory({ url, user, passwordFile, album = 'Inventaire', done = false, fetchImpl = fetch, log = () => {} }) {
-  const api = url.replace(/\/+$/, '') + '/api';
-  const call = async (method, path, { body, token } = {}) => {
-    const r = await fetchImpl(api + path, { method, redirect: 'error', body: body && JSON.stringify(body), signal: AbortSignal.timeout(30_000),
-      headers: { Accept: 'application/json', ...(body && { 'Content-Type': 'application/json' }), ...(token && { Authorization: `Bearer ${token}` }) } }).catch(() => { throw new Error(tr('Immich does not answer')); });
-    return { status: r.status, ok: r.ok, body: await r.json().catch(() => ({})) };
-  };
-  const must = (r, what) => { if (!r.ok) throw new Error(tr('Immich: %s (HTTP %s)', what, r.status)); return r.body; };
+  const call = immichCall({ url, fetchImpl, timeout: 30_000 });
   const login = await call('POST', '/auth/login', { body: { email: `${user}@hearthold.invalid`, password: readSecret(passwordFile, 'Immich password') } });
   if (!login.ok) { log(tr('immich: the box cannot sign in, so the inventory comes without photos')); return null; }
-  const token = login.body.accessToken;
+  const auth = bearer(login.body.accessToken);
   try {
-    for (const k of must(await call('GET', '/api-keys', { token }), tr('could not read its keys'))) if (k.name === INVENTORY_KEY) must(await call('DELETE', `/api-keys/${encodeURIComponent(k.id)}`, { token }), tr('could not remove the key of the inventory'));
+    for (const k of must(await call('GET', '/api-keys', { auth }), tr('could not read its keys'))) if (k.name === INVENTORY_KEY) must(await call('DELETE', `/api-keys/${encodeURIComponent(k.id)}`, { auth }), tr('could not remove the key of the inventory'));
     if (done) return null;
     const same = (x) => String(x ?? '').normalize('NFC').trim().toLowerCase();
-    if (!must(await call('GET', '/albums', { token }), tr('could not read its albums')).some((a) => same(a.albumName) === same(album))) {
-      must(await call('POST', '/albums', { token, body: { albumName: album } }), tr('refused the album'));
+    if (!must(await call('GET', '/albums', { auth }), tr('could not read its albums')).some((a) => same(a.albumName) === same(album))) {
+      must(await call('POST', '/albums', { auth, body: { albumName: album } }), tr('refused the album'));
       log(tr('immich: album « %s » created: put the photos of your objects in it', album));
     }
-    const key = must(await call('POST', '/api-keys', { token, body: { name: INVENTORY_KEY, permissions: ['album.read', 'asset.read', 'asset.view'] } }), tr('refused the read-only key')).secret;
+    const key = must(await call('POST', '/api-keys', { auth, body: { name: INVENTORY_KEY, permissions: ['album.read', 'asset.read', 'asset.view'] } }), tr('refused the read-only key')).secret;
     if (!key) throw new Error(tr('Immich: no key in its answer'));
     return key;
-  } finally { await call('POST', '/auth/logout', { token, body: {} }).catch(() => {}); }
+  } finally { await call('POST', '/auth/logout', { auth, body: {} }).catch(() => {}); }
 }
 
 /**
@@ -306,7 +295,6 @@ export function mergeMissing({ configFile, extraFile, writtenFile, log = () => {
     && cfg[k].public_url === written[k]?.public_url && cfg[k].public_url !== extra[k].public_url);
   for (const k of added) cfg[k] = extra[k];
   for (const k of moved) cfg[k].public_url = extra[k].public_url;
-  const save = (file, data) => { fs.writeFileSync(file + '.tmp', JSON.stringify(data, null, 2) + '\n', { mode: 0o644 }); fs.renameSync(file + '.tmp', file); };
   // The links of the home screen follow too, one by one: those the box wrote, not those changed or added by hand.
   const list = (o) => (Array.isArray(o?.home?.links) ? o.home.links : []);
   if (!added.includes('home') && list(cfg).length && list(written).length && extra.home) {
@@ -327,13 +315,16 @@ export function mergeMissing({ configFile, extraFile, writtenFile, log = () => {
   if (!added.includes('home') && cfg.home && extra.home?.photos && !('photos' in cfg.home)) { cfg.home.photos = true; added.push('home.photos'); }
   // Reading the papers: every phone was already told that it sees them, within the privacy rules. A « false » written by hand stays.
   if (!added.includes('home') && cfg.home && extra.home?.papers && !('papers' in cfg.home)) { cfg.home.papers = true; added.push('home.papers'); }
-  if (added.length || moved.length) save(configFile, cfg);
-  if (writtenFile) save(writtenFile, extra);
+  if (added.length || moved.length) writeConfig(configFile, cfg);
+  if (writtenFile) writeConfig(writtenFile, extra);
   if (!added.length && !moved.length) log(tr('hearthold: configuration already there, kept'));
   if (added.length) log(tr('hearthold: configuration kept, added: %s', added.join(', ')));
   if (moved.length) log(tr('hearthold: new address of the box for %s', moved.join(', ')));
   return { added, moved };
 }
+
+/** Whole or not at all: a cut never leaves half a configuration. */
+function writeConfig(file, cfg) { fs.writeFileSync(file + '.tmp', JSON.stringify(cfg, null, 2) + '\n', { mode: 0o644 }); fs.renameSync(file + '.tmp', file); }
 
 /** « box devices add --deposit »: let phones add papers (or not any more), in a configuration already there. */
 export function setDeposit({ configFile, on, log = () => {} }) {
@@ -341,19 +332,19 @@ export function setDeposit({ configFile, on, log = () => {} }) {
   if (on && !cfg.home?.enabled) throw new Error(tr('the screen of the household (home) is off in hearthold.json'));
   if (!!cfg.home?.deposit === on) return { changed: false };
   cfg.home.deposit = on;
-  fs.writeFileSync(configFile + '.tmp', JSON.stringify(cfg, null, 2) + '\n', { mode: 0o644 }); fs.renameSync(configFile + '.tmp', configFile);
+  writeConfig(configFile, cfg);
   log(tr('hearthold: papers added from a phone: %s', on ? tr('allowed, phone by phone') : tr('off')));
   return { changed: true };
 }
 
 /** « box import on »: bring calendars and contacts from a phone (or not any more), in a configuration already there. */
-export function setMoving({ configFile, on }) {
+function setMoving({ configFile, on }) {
   const cfg = JSON.parse(fs.readFileSync(configFile, 'utf8'));
   if (on && !cfg.home?.enabled) throw new Error(tr('the screen of the household (home) is off in hearthold.json'));
   if (on && !cfg.caldav) throw new Error(tr('the calendars (caldav) are not in hearthold.json'));
   if (!!cfg.home?.moving === on) return { changed: false };
   cfg.home.moving = on;
-  fs.writeFileSync(configFile + '.tmp', JSON.stringify(cfg, null, 2) + '\n', { mode: 0o644 }); fs.renameSync(configFile + '.tmp', configFile);
+  writeConfig(configFile, cfg);
   return { changed: true };
 }
 
@@ -400,7 +391,7 @@ export function setAi({ configFile, on, url, model, atHome = false }) {
     if (cfg.home?.assistant) cfg.home.assistant = false;
     if (cfg.triage?.enabled) cfg.triage.enabled = false;
   }
-  fs.writeFileSync(configFile + '.tmp', JSON.stringify(cfg, null, 2) + '\n', { mode: 0o644 }); fs.renameSync(configFile + '.tmp', configFile);
+  writeConfig(configFile, cfg);
 }
 
 export async function boxWire(app, { env = process.env, fetchImpl = fetch, log = (m) => process.stderr.write(m + '\n') } = {}) {
