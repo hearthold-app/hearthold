@@ -94,6 +94,7 @@ test('ask: over HTTP, off by default, for a paired phone and from the page only'
   const dir = temp(), devices = new Devices(dir), llm = model(say('Bonjour'));
   const start = async (home, more) => { const s = createHttpServer({ server: app.server, token: 'x'.repeat(40), sources: app.sources, cfg: { http: {} }, home: createHome({ home: { ...parseHome(home), state_dir: dir }, principals: app.principals, policy: cfg.policy, audit: app.audit, ...more }) }); await new Promise((r) => s.listen(0, '127.0.0.1', r)); return s; };
   const on = await start({ assistant: true }, { llm, llmUrl: 'https://ia.example/v1' }), off = await start({}, { llm });
+  const seen = model(say('Oui'), say('Oui')), screen = await start({ assistant: true, budget: 'screen' }, { llm: seen, llmUrl: 'https://ia.example/v1' }), open = await start({ assistant: true, budget: true }, { llm: seen, llmUrl: 'https://ia.example/v1' });
   const at = (s) => `http://127.0.0.1:${s.address().port}`, post = (s, name, body, h = {}) => fetch(`${at(s)}/home/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: at(s), ...h }, body: JSON.stringify(body) });
   try {
     assert.equal((await post(on, 'ask', { turns: user('?') })).status, 401);
@@ -104,9 +105,16 @@ test('ask: over HTTP, off by default, for a paired phone and from the page only'
     assert.equal((await post(off, 'ask', { turns: user('?') }, { Cookie })).status, 403);
     const r = await post(on, 'ask', { turns: user('Salut') }, { Cookie }); assert.equal(r.status, 200); assert.equal((await r.json()).text, 'Bonjour');
     assert.ok(!llm.seen[0].tools.some((n) => ['create_reminder', 'spending_by_category', 'account_balances', 'check_subscriptions'].includes(n)));
+    const budgetOf = async (s, cookie) => [(await fetch(at(s) + '/home/budget', { headers: { Cookie: cookie } })).status, (await (await fetch(at(s) + '/home/data', { headers: { Cookie: cookie } })).json()).budget !== undefined];
+    const told = (await post(screen, 'pair', { code: devices.newCode(null, false, false, true) })).headers.get('set-cookie').split(';')[0];
+    assert.deepEqual([await budgetOf(screen, Cookie), await budgetOf(screen, told), await budgetOf(open, Cookie)], [[403, false], [200, true], [200, true]], 'a phone connected before the budget was announced does not show it');
+    for (const [s, budget] of [[screen, false], [open, true]]) { // to the assistant, only when said so
+      assert.equal((await post(s, 'ask', { turns: user('Budget ?') }, { Cookie: told })).status, 200);
+      assert.equal(seen.seen.at(-1).tools.includes('spending_by_category'), budget);
+    }
     const shown = (s) => fetch(at(s) + '/home/data', { headers: { Cookie } }).then((x) => x.json()).then((d) => d.assistant);
     assert.deepEqual(await shown(on), { host: 'ia.example', local: false }); assert.equal(await shown(off), undefined);
-  } finally { on.close(); off.close(); }
+  } finally { on.close(); off.close(); screen.close(); open.close(); }
 });
 
 test('llm: a turn with tools, and the key never in an error', async () => {

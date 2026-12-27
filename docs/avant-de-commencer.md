@@ -99,7 +99,7 @@ L'installation vérifie la machine, puis demande si elle peut installer Docker, 
 
 À la fin, l'installation affiche l'adresse de la page d'accueil de la box, du genre `https://192.168.1.23`. Tapez-la **en entier, avec `https://`**, dans la barre d'adresse d'un navigateur, sur un ordinateur ou un téléphone connecté au Wi-Fi de la maison. Le navigateur dit que la connexion n'est pas privée : c'est normal la première fois. Choisissez « Paramètres avancés », « Avancé » ou « Afficher les détails », puis le lien pour continuer vers le site.
 
-Suivez ensuite **« Pour commencer »**, en haut de cette page, dans l'ordre : le certificat, les mots de passe, un premier papier, votre téléphone, l'adresse à réserver, la sauvegarde. Les commandes `box …` se tapent dans la fenêtre de l'étape 4 ; si l'une demande un mot de passe, c'est celui de l'étape 3.
+Suivez ensuite **les étapes**, en haut de cette page, une à la fois : le certificat, votre téléphone, les mots de passe, un premier papier, l'adresse à réserver, la sauvegarde. Les commandes sont sous « La commande, pour les technos ». Elles se tapent dans la fenêtre de l'étape 4 ; si l'une demande un mot de passe, c'est celui de l'étape 3.
 
 Ne sautez pas l'adresse à réserver, dans les réglages de votre box internet : si elle change, plus rien ne répond. Ces réglages s'ouvrent dans un navigateur, souvent à `http://192.168.1.1` (Freebox : `http://mafreebox.freebox.fr`, Bbox : `https://mabbox.bytel.fr`). Le mot de passe est en général sur l'étiquette de la box internet. Cherchez « DHCP », « bail fixe » ou « bail statique ».
 

@@ -4,6 +4,30 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ## [Unreleased]
 
+### Ajouté
+
+- **Visite de la maison** : une lumière sur une chose à la fois, avec quelques mots, pour comprendre l'écran d'accueil en une minute. Proposée quand la maison est vide ou que l'appareil vient d'être relié, jamais imposée ; on peut la passer à tout moment et la refaire depuis Maison.
+
+- **Vigie** remplace Vie privée : « La maison est bien gardée », ou ce qu'il y a à faire, une carte par chose. Un appareil perdu, inconnu ou qui ne sert plus se coupe d'ici, en deux touches, depuis un téléphone de tout le foyer. L'état de la box y est aussi.
+- **Budget** : ce qui est dépensé et ce qu'il reste, les six derniers mois, où va l'argent, et ce qui dépasse le budget prévu ou l'habitude. Des totaux par catégorie, jamais une opération. Sur les téléphones de tout le foyer seulement. La box l'affiche dès qu'un budget existe dans Actual, sans l'ouvrir à l'IA de l'appli (`"budget": "screen"`) ; un téléphone déjà relié ne le montre qu'après avoir été relié à nouveau.
+
+### Modifié
+
+- **Accueil plus calme** : une carte « La maison est tranquille » quand rien n'attend, un seul souvenir en photo au lieu de trois bandeaux, « Posez une question » juste après ce qui attend, et de petits dessins en couleur.
+- **Chaque pièce montre son coin de la maison**, éclairé comme dehors : l'agenda dans la cuisine, les échéances au bureau, les photos au grenier. Quand il n'y a rien, le chat dort. « Ne plus relier cet appareil » est rangé dans un volet.
+
+- **La barre du bas flotte**, arrondie.
+- **Relier un appareil, box injoignable** : la maison, porte ouverte ou lumières éteintes, et quoi vérifier. **Emménager** et **Ajouter un papier** montrent quand c'est arrivé, disent quoi faire sinon, et « Réessayer » renvoie le papier.
+- **Expliquer un courrier** : le résumé, ce qu'on vous demande et les alertes sont séparés, l'arnaque prend toute la place. L'IA est appelée par son nom courant (Microsoft, Mistral…), son adresse reste écrite dans Vigie.
+- **Couper un appareil** : les autres téléphones du foyer sont prévenus. Un téléphone qui ne fait que demander ses notifications, sans être ouvert, ne compte plus comme utilisé : Vigie le signale après 60 jours, la box l'oublie après 180.
+- **La page de départ de la box** a la même maison et les mêmes couleurs que l'application, et suit le thème sombre. Les premiers pas viennent un à la fois. Les commandes et les noms techniques sont repliés sous « Pour les technos ». La maison s'éteint quand la box ne donne plus de nouvelles.
+
+### Corrigé
+
+- **Grande police ou petit téléphone : plus rien ne sort de l'écran.** L'onglet Maison, « Garder » du scan et l'envoi d'une question étaient coupés dès 120 à 145 %. Un essai mesure maintenant chaque écran dans un navigateur, de 320 à 390 points et jusqu'à 200 %.
+- Sans aucun papier, la page Papiers disait « Le texte de ce papier n'a pas pu être lu ».
+- **Scan d'une feuille pliée** : la trace grise laissée par un pli est effacée, comme la teinte jaune d'une lampe placée d'un côté. Un trait ou un cadre imprimé garde sa couleur.
+
 ## [0.15.1-alpha.1] - 2026-12-27
 
 ### Corrigé

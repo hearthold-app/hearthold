@@ -15,7 +15,7 @@ Une page pour le téléphone, à l'adresse `/home/` de Hearthold : les rendez-vo
 
 `public_url` est l'adresse HTTPS de Hearthold vue du téléphone. **HTTPS est obligatoire** : sans lui, le navigateur refuse de garder la clé.
 
-`"budget": true` ajoute le budget du mois : dépensé, reçu et budgets dépassés. Seuls les téléphones reliés avec `--household` le voient. C'est éteint par défaut, car un écran de téléphone se montre facilement. Les catégories masquées comptent dans le total, sans être nommées.
+`"budget": true` ajoute la page Budget : dépensé et reçu, les six derniers mois, où va l'argent, et ce qui dépasse le budget prévu ou l'habitude (25 % et 20 € de plus que la moyenne, à partir de trois mois complets). Des totaux par catégorie, jamais une opération. Seuls les téléphones reliés avec `--household` le voient. C'est éteint par défaut, car un écran de téléphone se montre facilement. Les catégories masquées comptent dans le total, sans être nommées.
 
 **Au début, la maison est vide** : l'accueil propose de commencer de zéro (un premier papier, un rendez-vous, un abonnement) ou d'emmener vos données de Google, d'Apple ou d'ailleurs. Rien n'oblige à importer, et vous pouvez le faire plus tard, dans Maison. Ces deux choix disparaissent au premier papier rangé ou au premier rendez-vous proche.
 
@@ -50,7 +50,7 @@ La clé éventuelle va dans `HEARTHOLD_LLM_KEY`. Le modèle doit savoir appeler 
 - **Ce qui part vers le modèle** : la question, et ce que les outils ont trouvé, après les [règles de confidentialité](confidentialite.md) et le cloisonnement par membre. Les papiers confidentiels ne partent pas ; IBAN et numéros longs sont masqués, même tapés dans la question.
 - **`at_home: true`** affiche « rien ne sort de la maison ». Ne le mettez que si le modèle tourne vraiment chez vous : une passerelle locale peut tout transmettre à un service extérieur, et Hearthold ne peut pas le savoir.
 - **Service extérieur** : lisez ses conditions (entraînement sur vos données, conservation, pays) avant de le choisir.
-- **Lecture seule** : l'assistant n'a aucun outil qui écrit, même si les rappels sont permis à une autre IA. Le budget ne lui est ouvert que si l'écran le montre (`"budget": true`, téléphones du foyer).
+- **Lecture seule** : l'assistant n'a aucun outil qui écrit, même si les rappels sont permis à une autre IA. Le budget ne lui est ouvert qu'avec `"budget": true`, sur les téléphones du foyer. Avec `"budget": "screen"`, la page s'affiche et l'assistant n'en sait rien : c'est le réglage de la box, et seul un téléphone relié après l'avoir reçu montre le budget (les autres sont à relier à nouveau).
 - **Pas de facture surprise** : la limite du jour vaut pour tout le foyer et tient après un redémarrage. En plus, 30 questions par heure et par téléphone.
 - Sous chaque réponse : les papiers montrés à l'IA. La conversation n'est gardée ni sur le téléphone ni sur la box ; le journal d'audit note les outils appelés, avec leurs mots de recherche.
 - Une IA peut se tromper : ouvrez le papier avant de payer ou de signer.
@@ -74,9 +74,11 @@ Avec l'assistant et les papiers allumés (`"papers": true`), un papier ouvert su
 - Un membre ne voit que les papiers qui lui reviennent.
 - Le fichier passe par la box sans y être copié. S'il est ouvert ou enregistré sur le téléphone, il suit les réglages du téléphone.
 
-## Vie privée : ce que l'IA a vu
+## Vigie : la maison est-elle bien gardée ?
 
-Sur les téléphones de tout le foyer, la page « Vie privée » compte, sur 7 jours, les papiers montrés à une IA et ceux qui lui ont été cachés, dit où tourne l'IA de l'appli et liste les appareils reliés. Elle lit le journal d'audit (`audit.file`) : sans journal, elle le dit au lieu d'afficher zéro. Ni titre ni question n'y figurent.
+Sur les téléphones de tout le foyer, la page « Vigie » dit ce qu'il y a à faire, ou que tout va bien : l'état de la box, et les appareils qui ne servent plus depuis 60 jours. « Couper l'accès » ferme la maison à un appareil perdu ou inconnu, tout de suite, en deux touches. Le téléphone d'un seul membre n'a pas cette page.
+
+Elle compte aussi, sur 7 jours, les papiers montrés à une IA et ceux qui lui ont été cachés, dit où tourne l'IA de l'appli et liste les appareils reliés. Elle lit le journal d'audit (`audit.file`) : sans journal, elle le dit au lieu d'afficher zéro. Ni titre ni question n'y figurent.
 
 ## Les photos
 
@@ -124,7 +126,7 @@ Le code affiché sert **une seule fois, pendant 5 minutes** ; cinq essais ratés
 ## Ce qui est protégé
 
 - Mêmes règles de confidentialité que pour l'IA (docs/confidentialite.md), même cloisonnement par membre (docs/membres.md). Un membre retiré de la configuration perd ses téléphones au redémarrage de Hearthold.
-- Chaque téléphone a sa propre clé, qui n'ouvre que cette page : ni l'accès de l'IA, ni l'agenda ICS. Hearthold n'en garde qu'une empreinte. Un téléphone inutilisé pendant 180 jours est oublié.
+- Chaque téléphone a sa propre clé, qui n'ouvre que cette page : ni l'accès de l'IA, ni l'agenda ICS. Hearthold n'en garde qu'une empreinte. Un téléphone qui n'a pas ouvert la page pendant 180 jours est oublié, même s'il reçoit encore des notifications.
 - Les données ne sont pas enregistrées sur le téléphone, sauf les notifications affichées, tant que vous ne les effacez pas. Sans connexion à la box, la page le dit et n'affiche rien d'ancien.
 - **Après avoir restauré une sauvegarde**, un téléphone retiré depuis pourrait revenir : videz `state_dir`, puis reliez de nouveau les téléphones.
 

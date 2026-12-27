@@ -175,8 +175,63 @@ export function straighten(image, corners) {
   return { data: out, width: w, height: h };
 }
 
+/** A lamp on one side gives a tint that comes little by little; what is printed begins at once. Squares reached from the paper without a jump
+ * are paper too, unless the area has a sharp edge somewhere. Changes « shade ». */
+function tinted(shade, part, W, H) {
+  const jump = (i, j) => Math.max(...part.map((L) => Math.abs(L[i] - L[j]))), next = (i) => [i % W ? i - 1 : -1, i % W < W - 1 ? i + 1 : -1, i - W, i + W].filter((j) => j >= 0 && j < W * H);
+  const may = (i) => { const c = part.map((L) => L[i]), least = Math.min(...c); return !shade[i] && least >= 0.4 && Math.max(...c) - least < 0.45; }, paper = shade.slice(), seen = new Uint8Array(W * H);
+  for (let s = 0; s < W * H; s++) {
+    if (seen[s] || !may(s)) continue;
+    const all = [s]; let soft = 0, sharp = 0; seen[s] = 1;
+    for (const i of all) for (const j of next(i)) {
+      if (paper[j]) { if (jump(i, j) < 0.08) soft++; else sharp++; } else if (jump(i, j) >= 0.08) sharp++; else if (!seen[j] && may(j)) { seen[j] = 1; all.push(j); }
+    }
+    if (soft && sharp <= (soft + sharp) * 0.15) for (const i of all) shade[i] = 1;
+  }
+}
+
+/** A fold leaves a grey line from one edge of the sheet to the other, soft on its sides, as grey in each colour: its light is given back.
+ * A printed line is sharp, or stops before the edge, or has others beside it. Changes the picture. */
+function unfold({ data, width, height }) {
+  if (Math.min(width, height) < 300) return;
+  for (const [size, long, dx, dy] of [[width, height, 4, width * 4], [height, width, width * 4, 4]]) { // folds from top to bottom, then from side to side
+    const T = Math.round(Math.max(width, height) / 32), N = Math.max(1, Math.floor(long / T)), D = Math.round(Math.max(width, height) / 60), few = new Uint8Array(Math.ceil(T / 3));
+    // The paper along a short piece of a line is what is bright in it: writing leaves some between its lines.
+    const level = (x, n, l) => { for (let i = 0, o = x * dx + n * T * dy + l; i < few.length; i++, o += 3 * dy) few[i] = data[o]; return few.sort()[Math.floor(few.length * 0.8)]; };
+    const deep = Array.from({ length: N }, (_, n) => { const L = Float32Array.from({ length: size }, (_, x) => level(x, n, 1)); return L.map((v, x) => (x < D || x >= size - D ? 0 : Math.max(0, 1 - v / Math.max(1, Math.min(L[x - D], L[x + D]))))); });
+    const folds = [], free = new Uint8Array(size).fill(1);
+    for (let k = 0; k < 5; k++) { // the deepest way from one edge to the other, then the next one
+      const from = [], REACH = 3; let sum = Float32Array.from({ length: size }, (_, x) => (free[x] ? Math.min(0.3, deep[0][x]) : -9));
+      for (let n = 1; n < N; n++) {
+        const back = new Int16Array(size), now = new Float32Array(size);
+        for (let x = 0; x < size; x++) { let b = x; for (let u = Math.max(0, x - REACH); u <= Math.min(size - 1, x + REACH); u++) if (sum[u] > sum[b]) b = u; back[x] = b; now[x] = sum[b] + (free[x] ? Math.min(0.3, deep[n][x]) : -9); }
+        from.push(back); sum = now;
+      }
+      let x = sum.indexOf(Math.max(...sum)); const way = [x]; for (let n = N - 2; n >= 0; n--) way.unshift(x = from[n][x]);
+      const d = way.map((x, n) => deep[n][x]), there = d.map((v) => v > 0.04 && v < 0.5);
+      if (there.filter(Boolean).length < N * 0.8 || !(there[0] || there[1]) || !(there[N - 1] || there[N - 2])) break;
+      for (const x of way) free.fill(0, Math.max(0, x - D), x + D);
+      folds.push({ way, there });
+    }
+    if (folds.length > 3) continue; // squared paper
+    for (const { way, there } of folds) {
+      const pieces = way.map((x, n) => (there[n] ? [0, 1, 2].map((l) => { const L = Array.from({ length: 2 * D + 1 }, (_, i) => level(x - D + i, n, l)); return L.map((v, i) => { const t = i / (2 * D), paper = L[0] * (1 - t) + L[2 * D] * t; return Math.min(1, v / Math.max(1, paper)); }); }) : null));
+      const real = pieces.filter(Boolean), half = (f) => real.map(f).sort((a, b) => a - b)[real.length >> 1], w = Math.max(1, Math.round(D / 12));
+      if (half((p) => { const c = p.map((L) => 1 - L[D]); return Math.max(...c) - Math.min(...c); }) > 0.08) continue; // coloured: printed
+      if (half((p) => (2 - p[1][D - w] - p[1][D + w]) / 2 / (1 - p[1][D] + 1e-3)) < 0.35) continue; // thin and sharp: printed
+      if (half((p) => Math.max(...p[1].slice(w).map((v, i) => Math.abs(v - p[1][i]))) / (1 - Math.min(...p[1]) + 1e-3)) > 0.75) continue; // a bar with sharp sides: printed
+      for (let y = 0; y < long; y++) {
+        const p = Math.max(0, Math.min(N - 1, (y + 0.5) / T - 0.5)), a = p | 0, b = Math.min(N - 1, a + 1), t = p - a, A = pieces[a] || pieces[b], B = pieces[b] || pieces[a]; if (!A) continue;
+        const x0 = Math.round(way[a] * (1 - t) + way[b] * t) - D;
+        for (let i = 0, o = x0 * dx + y * dy; i <= 2 * D; i++, o += dx) for (let l = 0; l < 3; l++) data[o + l] /= Math.max(0.5, A[l][i] * (1 - t) + B[l][i] * t);
+      }
+    }
+  }
+}
+
 /** White paper and dark ink: the light that falls on the sheet is measured square by square, then taken away. Changes the picture. */
 export function whiten(image, { grey = false } = {}) {
+  unfold(image);
   const { data, width, height } = image, S = Math.max(16, Math.round(Math.max(width, height) / 48)), W = Math.ceil(width / S), H = Math.ceil(height / S);
   let light = [0, 1, 2].map(() => new Float32Array(W * H));
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (let l = 0; l < 3; l++) { // the paper is what is brightest in a square, a little under its top
@@ -188,6 +243,7 @@ export function whiten(image, { grey = false } = {}) {
   // A shadow takes up to half of the light, and as much of each colour. What is darker or tinted is a photo or a filled box: it takes the light of the paper around it.
   const R = 10, paper = light.map((L) => { const out = new Float32Array(L.length); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const near = []; for (let v = Math.max(0, y - R); v <= Math.min(H - 1, y + R); v++) for (let u = Math.max(0, x - R); u <= Math.min(W - 1, x + R); u++) near.push(L[v * W + u]); out[y * W + x] = Math.max(40, near.sort((a, b) => a - b)[Math.floor(near.length * 0.8)]); } return out; });
   const shade = Uint8Array.from(light[0], (_, i) => { const part = light.map((L, l) => L[i] / paper[l][i]), least = Math.min(...part); return least >= 0.5 && Math.max(...part) - least < 0.15; });
+  tinted(shade, light.map((L, l) => L.map((v, i) => v / paper[l][i])), W, H);
   light = light.map((L, l) => L.map((v, i) => Math.max(40, shade[i] ? v : paper[l][i])));
   light = light.map((L) => { const out = new Float32Array(L.length); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let s = 0, n = 0; for (let v = Math.max(0, y - 1); v <= Math.min(H - 1, y + 1); v++) for (let u = Math.max(0, x - 1); u <= Math.min(W - 1, x + 1); u++) { s += L[v * W + u]; n++; } out[y * W + x] = s / n; } return out; });
   const LOW = 0.12, HIGH = 0.88;

@@ -159,6 +159,9 @@ test('configuration: a new address of the box is followed, an address changed by
   // Home screen: added, then its links follow the address and the applications, unless changed by hand.
   const home = (ip, n = 1) => ({ ...urls('10.0.0.2'), home: { enabled: true, public_url: `https://${ip}:8444`, links: [{ name: 'Papiers', url: `https://${ip}:8443` }, { name: 'Photos', url: `https://${ip}:8448` }].slice(0, n) } });
   put('extra', home('10.0.0.2')); assert.deepEqual(run().added, ['home']);
+  const money = home('10.0.0.2'); money.home.budget = 'screen'; put('extra', money); assert.deepEqual(run().added, ['home.budget']);
+  put('cfg', { ...get('cfg'), home: { ...get('cfg').home, budget: false } }); assert.deepEqual(run().added, [], 'a false written by hand stays');
+  { const { budget, ...rest } = get('cfg').home; put('cfg', { ...get('cfg'), home: rest }); }
   put('extra', home('10.0.0.2', 2)); assert.deepEqual(run().moved, ['home']); assert.equal(get('cfg').home.links.length, 2);
   const mine = [{ name: 'Papiers', url: 'https://10.0.0.2:8443' }, { name: 'Photos', url: 'https://photos.mine.org' }, { name: 'École', url: 'https://ecole.example.org' }];
   put('cfg', { ...get('cfg'), home: { ...get('cfg').home, links: mine } });

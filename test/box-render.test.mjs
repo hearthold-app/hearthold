@@ -51,7 +51,7 @@ test('dry run: every file of the box, images pinned by digest, no secret outside
   assert.deepEqual(Object.keys(extra), ['paperless', 'caldav', 'actual', 'wallos', 'immich', 'pdf', 'home'], 'passwords are never linked to Hearthold');
   assert.equal(extra.home.enabled, true); assert.equal(extra.home.public_url, 'https://192.168.1.10:8444');
   assert.deepEqual(extra.home.links.map((l) => `${l.name} ${l.url.slice(-4)}`), ['Papiers 8443', 'Budget 8446', 'Abonnements 8447', 'Photos 8448', 'Coffre 8449']);
-  parseHome(extra.home); assert.equal(extra.home.notifications, true); assert.equal(extra.home.assistant, undefined, 'no AI until it is chosen');
+  parseHome(extra.home); assert.equal(extra.home.notifications, true); assert.equal(extra.home.assistant, undefined, 'no AI until it is chosen'); assert.equal(extra.home.budget, 'screen', 'the budget on the screen, not to an AI');
   assert.equal(extra.caldav.url, 'http://radicale:5232/famille/');
   assert.equal(extra.caldav.username, 'hearthold');
   assert.equal(extra.caldav.write, false);
@@ -87,6 +87,9 @@ test('dry run: every file of the box, images pinned by digest, no secret outside
     if (device) { assert.equal(first.open, true); assert.ok(home.includes(`data-device="${device}"`)); }
   }
   assert.match(home, /sudo box backup setup/);
+  // « box update » writes its notice after this line (box/lib/update.sh).
+  assert.match(home, /^<h1>.*<\/h1>$/m);
+  assert.ok(fs.existsSync(path.join(dir, 'home/nunito.woff2')));
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -353,4 +356,12 @@ test('installation: Docker that cannot be installed is said in plain words, whic
     const r = run(`apt-get() { [ "$DEBIAN_FRONTEND" = noninteractive ] || exit 9; case "$*" in *"${bad}"*) return 100 ;; esac; }; curl() { return 6; }; install() { :; }\n${piece('docker_failed')}\n${piece('install_docker')}\ninstall_docker`);
     assert.equal(r.status, 1, r.stderr); assert.match(r.stderr, /^Docker could not be installed: .*run the same command again$/m);
   }
+});
+
+test('start page of the box: the same house, letters and colours as the application', () => {
+  const at = (f) => new URL(`../${f}`, import.meta.url), read = (f) => fs.readFileSync(at(f), 'utf8');
+  assert.equal(read('box/lib/house.svg').trim(), /const SCENE = '(.*)';/.exec(read('src/home/house.mjs'))[1]);
+  assert.ok(fs.readFileSync(at('box/lib/nunito.woff2')).equals(fs.readFileSync(at('src/home/nunito.woff2'))));
+  const lines = new Set(read('src/home/style.css').split('\n')), copied = read('box/lib/home.css').split('/* Its own')[0].split('\n').slice(1, -1);
+  assert.ok(copied.length > 20); for (const l of copied) assert.ok(lines.has(l), `not the same any more: ${l.slice(0, 80)}`);
 });
