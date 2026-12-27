@@ -37,7 +37,7 @@ jobs:
           set -o pipefail
           phone=$(xcrun simctl list devices available -j | node -e 'const d = Object.entries(JSON.parse(require("fs").readFileSync(0)).devices).filter(([r]) => r.includes("iOS")).sort(([a], [b]) => b.localeCompare(a, "en", { numeric: true })).flatMap(([, l]) => l).find((x) => /^iPhone \d+/.test(x.name)); console.log(d.udid)')
           run() { xcodebuild "$@" -project ios/Hearthold.xcodeproj -scheme Hearthold -destination "id=$phone" CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- ; }
-          show() { tee -a "$RUNNER_TEMP/build.log" | grep -E "error:|warning: |Test Case|Executed|\*\* |failed"; }
+          show() { tee -a "$RUNNER_TEMP/build.log" | grep -E "error:|warning: |Test Case|Executed|NOTE: |\*\* |failed"; }
           run build-for-testing | show
           # Compiled first, then the simulator, waited for until it is really up: busy with both, it never starts the tests of the screen.
           for try in 1 2; do

@@ -113,7 +113,14 @@ final class PairUITests: XCTestCase {
         until("the banner is gone") { !banner.exists }
         change.tap()
         let off = app.buttons["Couper"].firstMatch
-        XCTAssertTrue(off.waitForExistence(timeout: 10))
+        // Seen twice: the first tap does nothing. A second one that works: the page was drawn again under the finger.
+        // One that does nothing either: the question is stuck in the application, and this must fail.
+        if !off.waitForExistence(timeout: 15) {
+            print("NOTE: the first tap on « Modifier » did nothing")
+            picture("7-first-tap-lost")
+            change.tap()
+            XCTAssertTrue(off.waitForExistence(timeout: 20), "the question is stuck: a second tap does nothing either")
+        }
         picture("7-change")
         off.tap()
         XCTAssertTrue(on.waitForExistence(timeout: 20), "the page says that they are off")
