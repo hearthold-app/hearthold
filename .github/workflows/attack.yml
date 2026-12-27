@@ -1,0 +1,33 @@
+name: Attack
+# A box installed on a machine made for it, then attacked, once a week (and when these files change, or by hand): ports,
+# routes without the right, removed phones, papers of another member, booby-trapped files, random requests. Never a real box.
+on:
+  schedule:
+    - cron: '41 3 * * 3'
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: 'Seed of the random requests, to send the same ones again'
+        required: false
+  pull_request:
+    paths: ['.github/workflows/attack.yml', 'box/test/e2e-attack.sh', 'box/test/attack.mjs']
+permissions:
+  contents: read
+concurrency:
+  group: attack-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  attack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t hearthold:ci .
+      - name: free the ports the box needs
+        run: sudo systemctl stop apache2 nginx 2>/dev/null || true
+      - run: sudo ATTACK_SEED="$ATTACK_SEED" box/test/e2e-attack.sh hearthold:ci
+        env:
+          ATTACK_SEED: ${{ inputs.seed }}
