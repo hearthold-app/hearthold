@@ -137,12 +137,18 @@ test('box import: shows, asks, and says what did not arrive', { skip: process.pl
 
 test('import: an event repeated without end never reaches Radicale, the ordinary ones do', async () => {
   const x = radicale(), rule = (uid, ...l) => event(uid, uid, ...l), big = `DESCRIPTION:${'x'.repeat(100_000)}`;
-  const bad = [['RRULE:FREQ=SECONDLY'], ['rrule;x=y:freq=minutely;count=5'], ['RRULE:FREQ=DAI', ' LY;BYHOUR=1,2,3,4,5;BYMINUTE=1,2,3,4,5'], ['RRULE:FREQ=HOURLY;BYMONTH=2;BYMONTHDAY=30'], ['RRULE:FREQ=DAILY', 'EXRULE:FREQ=SECONDLY'], ['RRULE:FREQ=DAILY', big], [`RDATE:${Array(5000).fill('20260105T180000').join(',')}`, big]];
+  const bad = [['RRULE:FREQ=SECONDLY'], ['rrule;x=y:freq=minutely;count=5'], ['RRULE:FREQ=DAI', ' LY;BYHOUR=1,2,3,4,5;BYMINUTE=1,2,3,4,5'], ['RRULE:FREQ=HOURLY;BYMONTH=2;BYMONTHDAY=30'], ['RRULE:FREQ=DAILY', 'EXRULE:FREQ=SECONDLY'], ['RRULE:FREQ=DAILY;INTERVAL=0'], ['RRULE:FREQ=YEARLY;interval=-1'], ['RRULE:FREQ=DAILY', big], [`RDATE:${Array(5000).fill('20260105T180000').join(',')}`, big]];
   const ancient = ['BEGIN:VEVENT', 'UID:bad-old', 'DTSTART:00010101T100000Z', 'RRULE:FREQ=HOURLY', 'END:VEVENT'];
-  const good = [['RRULE:FREQ=HOURLY'], ['RRULE:FREQ=DAILY;BYHOUR=8,12,20'], ['RRULE:FREQ=WEEKLY;BYDAY=MO', big], ['RRULE:FREQ=YEARLY', big], ['RRULE:FREQ=DAILY;COUNT=5', big], ['RRULE:FREQ=MONTHLY;BYDAY=1MO'], [big]];
+  const good = [['RRULE:FREQ=HOURLY'], ['RRULE:FREQ=DAILY;BYHOUR=8,12,20'], ['RRULE:FREQ=WEEKLY;INTERVAL=2'], ['RRULE:FREQ=WEEKLY;BYDAY=MO', big], ['RRULE:FREQ=YEARLY', big], ['RRULE:FREQ=DAILY;COUNT=5', big], ['RRULE:FREQ=MONTHLY;BYDAY=1MO'], [big]];
   const r = await x.run(cal('A', ancient, ...bad.map((l, i) => rule(`bad${i}`, ...l)), ...good.map((l, i) => rule(`good${i}`, ...l))), true, 'a.ics');
   assert.deepEqual([r.total, r.missing], [good.length, 0]); assert.deepEqual(r.notes, [{ code: 'too-often', value: bad.length + 1 }]);
   assert.ok([...[...x.store.values()][0].values()].every((d) => !/UID:bad/.test(d)));
+});
+
+test('import: a huge time zone is not written again with each event', () => {
+  const limits = { archive: 1e6, file: 1e6, total: 1e6, items: 1000, item: 1e6 }, of = (n) => Buffer.from(['BEGIN:VCALENDAR', 'BEGIN:VTIMEZONE', 'TZID:Big', ...Array(100).fill(`X-A:${'a'.repeat(1000)}`), 'END:VTIMEZONE', ...Array.from({ length: n }, (_, i) => ['BEGIN:VEVENT', `UID:${i}`, 'DTSTART;TZID=Big:20260105T180000', 'END:VEVENT']).flat(), 'END:VCALENDAR', ''].join('\r\n'));
+  assert.equal(readExport(of(5), 'a.ics', limits).calendars[0].items.length, 5);
+  assert.throws(() => readExport(of(20), 'a.ics', limits), { code: 'content-too-large' });
 });
 
 test('import: a contact cut half-way takes no other with it', () => {
