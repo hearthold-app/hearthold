@@ -196,6 +196,19 @@ mkdir -p "$T/limited"; printf '#!/bin/sh\nprintf "{}\\n403"\n' > "$T/limited/cur
 rc=0; PATH="$T/limited:$PATH" box update --auto >"$T/out" 2>&1 || rc=$?
 [ "$rc" = 75 ] || fail "GitHub limits the requests: code $rc instead of 75"
 grep -q 'try again in an hour' "$T/out" || fail "GitHub limits the requests: unexpected message"
+# The API only: the public feed gives the version, whose files are looked at.
+cat > "$T/limited/curl" <<'EOT'
+#!/bin/sh
+for u; do :; done
+case "$u" in
+  *api.github.com*) printf '{}\n403' ;;
+  *releases.atom) for v in 91.0.0-alpha.2 91.0.0-alpha.1; do echo "<link rel=\"alternate\" type=\"text/html\" href=\"https://github.com/hearthold-app/hearthold/releases/tag/v$v\"/>"; done ;;
+  */v91.0.0-alpha.1/*) printf 200 ;;
+  *) printf 404 ;;
+esac
+EOT
+PATH="$T/limited:$PATH" box update --check >"$T/out" 2>&1 || { cat "$T/out" >&2; fail "GitHub limits its API: the public feed was not enough"; }
+grep -q 'Version 91.0.0-alpha.1 is available' "$T/out" || { cat "$T/out" >&2; fail "GitHub limits its API: not the version of the public feed that has its files"; }
 touch -d '8 days ago' "$BOX/.update/auto.online"
 https_proxy=http://127.0.0.1:1 box update --auto >"$T/out" 2>&1 && fail "GitHub out of reach: reported as a success"
 status; grep -q 'for more than a week' "$T/st" || fail "box status does not tell that GitHub is out of reach for long"
