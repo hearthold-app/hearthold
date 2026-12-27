@@ -334,7 +334,7 @@ EOF
   systemctl daemon-reload
   # The last night of a box removed since is still in there: systemd would catch up at once, and back up an empty box before
   # « box restore ». A timer that starts here counts from now; one already running keeps its own.
-  systemctl is-active -q hearthold-box-backup.timer || { mkdir -p -m 755 "${STAMP%/*}" && touch -- "$STAMP"; } || true
+  systemctl is-active -q hearthold-box-backup.timer || { mkdir -p "${STAMP%/*}" && touch -- "$STAMP"; } || true
   systemctl enable --now hearthold-box-backup.timer >/dev/null 2>&1 || warn 'could not start the nightly backup (systemctl status hearthold-box-backup.timer)'
 }
 
