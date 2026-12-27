@@ -1,6 +1,6 @@
 # Zero dependency: the image is Node.js plus our own sources, nothing from npm.
 # Base image pinned by digest; Dependabot/Renovate moves it forward through a reviewed pull request.
-FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
 
 LABEL org.opencontainers.image.title="hearthold" \
       org.opencontainers.image.description="Household papers, subscriptions and deadlines for your AI assistant (MCP), with privacy rules enforced in code" \
