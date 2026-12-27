@@ -1,5 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import http from 'node:http';
 import { loadConfig } from '../src/config.mjs';
 import { buildApp } from '../src/app.mjs';
@@ -279,4 +280,14 @@ test('two accounts or calendars with a name given to somebody: not shared with t
   assert.deepEqual((await s.finances.snapshot()).accounts.map((a) => a.name), ['Livret', 'Livret'], 'given to nobody: shared, as asked');
   assert.deepEqual((await s.finances.snapshot()).rows.map((r) => r.account), ['Livret']);
   assert.deepEqual((await s.calendar.events()).map((e) => e.title), ['C']);
+});
+
+test('box status finds, in the words of « check », the papers hidden by a tag of somebody else', async () => {
+  const box = fs.readFileSync(new URL('../box/box', import.meta.url), 'utf8'), sed = /sed -n 's\/(\^WARNING: .*? Paperless .*?)\/\\1\/p'/.exec(box)[1];
+  const seen = new RegExp(sed.replaceAll('\\{0,1\\}', '?').replaceAll('\\(', '(').replaceAll('\\)', ')'));
+  for (const n of [1, 3]) {
+    const [said] = await ambiguities({ documents: { inventory: async () => [...Array(n).fill({ tags_unknown: true }), { tags_unknown: false }] } });
+    assert.equal(seen.exec(`WARNING: ${said}`)?.[1], String(n), said);
+  }
+  assert.deepEqual(await ambiguities({ documents: { inventory: async () => [{ tags_unknown: false }] } }), []);
 });
