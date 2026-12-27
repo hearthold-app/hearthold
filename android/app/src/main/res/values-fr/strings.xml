@@ -9,6 +9,8 @@
     <string name="or_type">Ou collez l’adresse entière affichée sous le code :</string>
     <string name="connect">Relier</string>
     <string name="connecting">Connexion…</string>
+    <string name="locked">Hearthold est verrouillé</string>
+    <string name="unlock">Déverrouiller</string>
     <string name="retry">Réessayer</string>
     <string name="cancel">Annuler</string>
     <string name="send">Envoyer</string>

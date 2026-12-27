@@ -9,6 +9,8 @@
     <string name="or_type">Or paste the whole address shown under the code:</string>
     <string name="connect">Connect</string>
     <string name="connecting">Connecting…</string>
+    <string name="locked">Hearthold is locked</string>
+    <string name="unlock">Unlock</string>
     <string name="retry">Try again</string>
     <string name="cancel">Cancel</string>
     <string name="send">Send</string>

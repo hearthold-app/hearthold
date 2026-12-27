@@ -2,7 +2,6 @@ package org.hearthold.app
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -24,16 +23,14 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.FrameLayout
 import android.widget.Toast
 import java.io.ByteArrayInputStream
 import java.util.concurrent.Executors
 
 /** /home/ of the box, and nothing else: the screens are the ones of the server. No bar is added here. */
-class MainActivity : Activity() {
+class MainActivity : LockedActivity() {
     private var box: Box? = null
     private var web: WebView? = null
-    private lateinit var frame: FrameLayout
     private val worker = Executors.newSingleThreadExecutor()
     private var verified: ByteArray? = null   // the certificate of the box, checked by BoxTls; main thread only
     private var files: ValueCallback<Array<Uri>>? = null
@@ -42,8 +39,6 @@ class MainActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         if (state == null) PaperActivity.sweep(this)
-        frame = FrameLayout(this).apply { respectSystemBars() }
-        setContentView(frame)
     }
 
     /** The WebView writes its cookies late: closed before that, the phone would have lost its right on the box. */

@@ -1,0 +1,88 @@
+package org.hearthold.app
+
+import android.app.Activity
+import android.app.KeyguardManager
+import android.content.Context
+import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK
+import android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+import android.hardware.biometrics.BiometricPrompt
+import android.os.Build
+import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.SystemClock
+import android.view.View
+import android.view.WindowManager
+import android.widget.FrameLayout
+
+/** Open or locked, for all the screens together. Main thread only; [now] never goes back, whatever the clock of the phone says. */
+internal class Door(private val now: () -> Long) {
+    var open = false
+        private set
+    private var screens = 0
+    private var left = 0L
+
+    /** A screen comes. Another one still there: the application was never left. */
+    fun enter() { if (screens++ == 0 && now() - left > AWAY) open = false }
+    fun leave() { if (--screens == 0) left = now() }
+    fun unlock() { open = true }
+
+    companion object { const val AWAY = 60_000L }   // the time to choose a file, or to read a code elsewhere
+}
+
+/** Is there a code, a pattern or a fingerprint on this phone? Without one, there is nothing to ask for. */
+internal fun hasScreenLock(c: Context) = c.getSystemService(KeyguardManager::class.java).isDeviceSecure
+
+/** A screen that shows what belongs to the household: nothing of it before the phone recognised its owner. */
+abstract class LockedActivity : Activity() {
+    protected lateinit var frame: FrameLayout   // what the screen shows; put away as long as it is locked
+    private lateinit var cover: FrameLayout
+    private var asking: CancellationSignal? = null
+    private var refused = false   // asked, and not recognised: from now on after a tap only
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        // The list of the last applications shows a picture of the screen.
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false) else window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        frame = FrameLayout(this).apply { visibility = View.INVISIBLE }   // never GONE: a page without a size comes back blank
+        cover = FrameLayout(this)
+        setContentView(FrameLayout(this).apply { respectSystemBars(); addView(frame); addView(cover) })
+    }
+
+    override fun onStart() { super.onStart(); door.enter(); draw() }
+
+    override fun onResume() { super.onResume(); if (closed() && !refused && !isFinishing) ask() }
+
+    override fun onStop() {
+        door.leave()
+        if (asking == null) refused = false
+        super.onStop()
+    }
+
+    override fun onDestroy() { asking?.cancel(); super.onDestroy() }
+
+    private fun closed() = !door.open && hasScreenLock(this)
+
+    private fun draw() {
+        val closed = closed()
+        frame.visibility = if (closed) View.INVISIBLE else View.VISIBLE
+        cover.visibility = if (closed) View.VISIBLE else View.GONE
+        cover.removeAllViews()
+        if (closed) cover.addView(messageView(R.string.locked, R.string.unlock, ::ask))
+    }
+
+    private fun ask() {
+        if (asking != null) return
+        val signal = CancellationSignal()
+        asking = signal
+        val prompt = BiometricPrompt.Builder(this).setTitle(getString(R.string.locked)).setConfirmationRequired(false).apply {
+            if (Build.VERSION.SDK_INT >= 30) setAllowedAuthenticators(BIOMETRIC_WEAK or DEVICE_CREDENTIAL)   // what already opens the phone
+            else @Suppress("DEPRECATION") setDeviceCredentialAllowed(true)
+        }.build()
+        prompt.authenticate(signal, mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) { asking = null; door.unlock(); draw() }
+            override fun onAuthenticationError(code: Int, why: CharSequence) { asking = null; refused = true }
+        })
+    }
+
+    private companion object { val door = Door(SystemClock::elapsedRealtime) }
+}

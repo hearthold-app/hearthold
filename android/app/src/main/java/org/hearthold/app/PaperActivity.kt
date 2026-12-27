@@ -1,7 +1,6 @@
 package org.hearthold.app
 
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -45,16 +44,13 @@ internal fun InputStream.upTo(most: Int): ByteArray? {
 }
 
 /** One paper, read here: the WebView shows no PDF, and the browser has no right on the box. No other application gets it. */
-class PaperActivity : Activity() {
-    private lateinit var frame: FrameLayout
+class PaperActivity : LockedActivity() {
     private val worker = Executors.newSingleThreadExecutor()
     private var web: WebView? = null
     private var reader: Reader? = null   // main thread only
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        frame = FrameLayout(this).apply { respectSystemBars() }
-        setContentView(frame)
         val id = intent.getStringExtra(ID)
         val box = Box.load(this)
         if (id == null || box?.cookie() == null) { finish(); return }
