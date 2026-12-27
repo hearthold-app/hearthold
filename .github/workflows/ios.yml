@@ -11,7 +11,7 @@ concurrency:
 jobs:
   simulator:
     runs-on: macos-26-intel   # standard machine: free for a public repository; the arm64 ones were often not to be had
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       BOX: ${{ github.workspace }}/ios-box
     steps:
@@ -49,10 +49,11 @@ jobs:
           done
           mkdir -p "$RUNNER_TEMP/pictures"
           # What the application does, seen from outside every few seconds, with the load of the machine.
-          ( while :; do p=$(pgrep -n -x Hearthold) && { date -u +%T; uptime; sample "$p" 1 5 -mayDie 2>/dev/null | sed -n '/Call graph/,/Total number/p' | head -60; echo =====; } >> "$RUNNER_TEMP/pictures/samples.txt"; sleep 3; done ) &
-          for n in 1 2 3 4 5 6; do
+          # « sample » may itself hang on this machine: written to a file, and stopped after 40 seconds.
+          ( set +e; while :; do p=$(pgrep -n -x Hearthold); if [ -n "$p" ]; then rm -f "$RUNNER_TEMP/one.txt"; date -u +%T; uptime; ps -Ao pcpu,comm -r | head -6; perl -e 'alarm 40; exec @ARGV' sample "$p" 1 5 -mayDie -file "$RUNNER_TEMP/one.txt" >/dev/null 2>&1 </dev/null; sed -n '/Call graph/,/Total number/p' "$RUNNER_TEMP/one.txt" 2>/dev/null | head -70; echo =====; fi; sleep 3; done ) >> "$RUNNER_TEMP/pictures/samples.txt" 2>/dev/null &
+          for n in 1 2 3 4; do
             echo "== $n $(date -u +%T)" | tee -a "$RUNNER_TEMP/pictures/samples.txt"
-            TEST_RUNNER_BOX_FOLDER="$BOX" run test-without-building -only-testing:HeartholdUITests/PairUITests/testNotifications -parallel-testing-enabled NO | show || true
+            TEST_RUNNER_BOX_FOLDER="$BOX" run test-without-building -parallel-testing-enabled NO | show || true
           done
           kill %1 || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
