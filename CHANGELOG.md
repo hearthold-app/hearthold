@@ -4,6 +4,17 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ## [Unreleased]
 
+## [0.14.1-alpha.1] - 2026-12-27
+
+### Corrigé
+
+- Un message de l'IA qui n'était pas un objet JSON (un simple texte, un nombre) arrêtait Hearthold, relancé aussitôt par la box. Il fallait le jeton d'accès. Il est maintenant refusé.
+- Paperless passe en 3.6.3.
+
+### Sécurité du projet
+
+- Les images des applications, le code et les pipelines sont analysés chaque semaine et à chaque changement ; les failles étudiées et laissées de côté sont listées avec leur raison et une date de fin.
+
 ## [0.14.0-alpha.1] - 2026-12-27
 
 ### Ajouté

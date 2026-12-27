@@ -14,6 +14,8 @@ jobs:
         node: ['22', '24', '26']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node }}
@@ -25,20 +27,23 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
       - name: gitleaks (whole history)
-        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --verbose
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git /repo --redact --verbose
 
   image:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: docker build -t hearthold:ci .
       - name: smoke test (demo household over HTTP)
         run: |
-          export HEARTHOLD_TOKEN="$(openssl rand -hex 24)"
+          HEARTHOLD_TOKEN="$(openssl rand -hex 24)"; export HEARTHOLD_TOKEN
           docker run -d --name hearthold -p 8765:8765 -e HEARTHOLD_TOKEN hearthold:ci serve --http --demo
-          for i in $(seq 1 20); do curl -fs localhost:8765/health && break; sleep 1; done
+          for _ in $(seq 1 20); do curl -fs localhost:8765/health && break; sleep 1; done
           curl -fs -H "Authorization: Bearer $HEARTHOLD_TOKEN" -H 'Content-Type: application/json' \
             -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"upcoming_deadlines","arguments":{"days":60}}}' \
             localhost:8765/mcp | grep -q '"deadlines"'
