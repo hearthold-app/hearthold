@@ -52,6 +52,14 @@ La clé éventuelle va dans `HEARTHOLD_LLM_KEY`. Le modèle doit savoir appeler 
 - Sous chaque réponse : les papiers montrés à l'IA. La conversation n'est gardée ni sur le téléphone ni sur la box ; le journal d'audit note les outils appelés, avec leurs mots de recherche.
 - Une IA peut se tromper : ouvrez le papier avant de payer ou de signer.
 
+### Expliquer un courrier
+
+Avec l'assistant et les papiers allumés (`"papers": true`), un papier ouvert sur le téléphone a un bouton « Expliquer ce courrier » : qui écrit et pourquoi, ce qu'on vous demande, avant quand. Rien n'est envoyé avant d'avoir touché ce bouton.
+
+- **Mêmes règles que pour les questions** : un papier confidentiel n'est pas montré à l'IA, les numéros longs sont masqués, la limite du jour est commune.
+- **Vérifié sur le papier** : une date ou un montant de trois chiffres ou plus que le courrier ne contient pas n'est jamais affiché ; un lien ou une adresse non plus.
+- L'IA peut quand même se tromper : vérifiez sur le papier avant de payer ou de répondre. Elle ne dit jamais qu'un courrier est authentique.
+
 ## Lire ses papiers
 
 `"papers": true` ajoute la page « Papiers » : les derniers arrivés, une recherche, la première page et le fichier. La box le règle seule. Ailleurs, c'est éteint par défaut.

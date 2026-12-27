@@ -180,6 +180,19 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
     return send(r.error ? { limit: 429, busy: 409 }[r.error] || 502 : 200, r);
   }
 
+  /** One letter in plain words: read as the AI may read it, with the rules and the limits of the member. */
+  async function explain(req, send, who, device, still) {
+    if (!assistant || !papers || !who.sources.documents) return send(403, { error: 'the assistant is off' }, { Connection: 'close' });
+    let text = '', b;
+    try { for await (const c of req) { text += c; if (text.length > 1024) return send(413, { error: 'too large' }, { Connection: 'close' }); } } catch { return; }
+    try { b = JSON.parse(text); } catch { /* refused below */ }
+    if (!Number.isInteger(b?.id) || b.id < 1) return send(400, { error: 'refused' });
+    const tool = buildTools({ documents: who.sources.documents, englishOnly, policy, audit: audit.forClient(`ask:${who.id || 'household'}`) }).find((t) => t.name === 'read_document');
+    const r = await assistant.explain({ device, read: () => tool.run({ id: b.id }), lang: b.lang === 'en' ? 'en' : 'fr', still });
+    if (r.error === 'gone') return send(401, { error: 'not paired' }, { 'Set-Cookie': cookie('', 0) });
+    return send(r.error ? { limit: 429, busy: 409, private: 403, empty: 422 }[r.error] || 502 : 200, r);
+  }
+
   /** The papers: a list, one of them, its first page, its file. The rules and the limits of the member are applied each time. */
   async function paper(name, send, who, q, req, res) {
     const { documents } = who.sources, seen = audit.forClient(`home:${who.id || 'household'}`), id = /^[1-9]\d{0,9}$/.test(q.get('id') || '') ? Number(q.get('id')) : null;
@@ -226,7 +239,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
     // Shared before the service worker was ready: nothing is taken, the page opens.
     if (name === 'share') { req.resume(); return send(303, '', { Location: '/home/' }); }
     const adding = (name === 'deposit' || name === 'moving') && req.method === 'POST', act = /^moving\/(resume|undo|drop)$/.exec(name)?.[1];
-    if (name === 'pair' || name === 'leave' || name === 'ask' || name === 'push' || adding || act) {
+    if (name === 'pair' || name === 'leave' || name === 'ask' || name === 'explain' || name === 'push' || adding || act) {
       if (req.method !== 'POST') return send(405, { error: 'POST only' }, { Allow: 'POST' }); // opening a link never uses the code
       let origin = null;
       try { origin = new URL(req.headers.origin).host; } catch { /* missing or « null » */ }
@@ -244,9 +257,10 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
       return send(200, { ok: true }, { 'Set-Cookie': cookie(d.cookie, KEEP_DAYS) });
     }
     const reading = name === 'papers' || name === 'paper' || name === 'paper-thumb' || name === 'paper-file';
-    if (reading || name === 'data' || name === 'privacy' || name === 'photos' || name === 'photo' || name === 'leave' || name === 'deposit' || name === 'ask' || name === 'push' || name === 'moving' || act) {
+    if (reading || name === 'data' || name === 'privacy' || name === 'photos' || name === 'photo' || name === 'leave' || name === 'deposit' || name === 'ask' || name === 'explain' || name === 'push' || name === 'moving' || act) {
       const given = String(req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1);
       if (demo && name === 'ask') return ask(req, send, principals[0], 'demo');
+      if (demo && name === 'explain') return explain(req, send, principals[0], 'demo');
       const picture = async (still) => { const r = await photos.handle(name, url, res, still); return r && !res.destroyed && send(r.code, r.body, r.type ? { 'Content-Type': r.type } : {}); };
       if (demo && photos && name.startsWith('photo')) return picture();
       if (demo && reading) return paper(name, send, principals[0], url.searchParams, req, res);
@@ -261,6 +275,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
       if (reading) return paper(name, send, who, url.searchParams, req, res);
       if (name === 'privacy') return privacy(send, who, d);
       if (name === 'ask') return ask(req, send, who, d.id, () => !!devices.find(given));
+      if (name === 'explain') return explain(req, send, who, d.id, () => !!devices.find(given));
       if (name === 'push') return notifications(req, send, d.id);
       if (name === 'moving' || act) {
         if (!moving || who.id !== null) return send(403, { error: 'not on this phone' }, { Connection: 'close' });

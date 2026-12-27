@@ -3,7 +3,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { today } from './dates.mjs';
-import { estimateTokens } from './llm.mjs';
+import { checkLetter, letterPrompt } from './letter.mjs';
+import { estimateTokens, parseJson } from './llm.mjs';
 
 const ROUNDS = 5, CALLS = 8, RESULT = 12000, TURNS = 12, QUESTION = 1000, PER_HOUR = 30, ANSWER = 1500, ARGS = 2000;
 const MONEY = ['spending_by_category', 'account_balances', 'check_subscriptions'];
@@ -42,15 +43,29 @@ class Allowance {
  *  `still()`: is this phone still allowed? Asked again before each step, as an answer takes time. */
 export function createAssistant({ llm, url = null, atHome = false, policy, stateDir, tokensPerDay, log = () => {} }) {
   const allowance = new Allowance(stateDir, tokensPerDay), asking = new Set(), recent = new Map();
+  /** One request at a time for each phone, so many an hour, within the allowance of the day. */
+  async function alone(device, work) {
+    const hour = (recent.get(device) || []).filter((t) => Date.now() - t < 3600e3);
+    if (asking.has(device)) return { error: 'busy' };
+    if (hour.length >= PER_HOUR || allowance.left() <= 0) return { error: 'limit' };
+    recent.set(device, [...hour, Date.now()]); asking.add(device);
+    try { return await work(); } catch (e) { log(`ask: ${e.message}`); return { error: 'model' }; } finally { asking.delete(device); }
+  }
+  /** Taken from the allowance BEFORE the call, corrected after: phones asking together share it, and a call that fails may be billed all the same. Null: not enough left. */
+  async function paid(messages, given, max_tokens) {
+    const held = estimateTokens(JSON.stringify(messages) + JSON.stringify(given)) + max_tokens;
+    if (allowance.left() < held) return null;
+    allowance.add(held);
+    let r;
+    try { r = await llm.chat(messages, given, { max_tokens }); } catch (e) { if (e.free) allowance.add(-held); throw e; }
+    if (r.usage) allowance.add(r.usage.input + r.usage.output - held);
+    return r;
+  }
   return {
     // A local address proves nothing: a gateway at home may pass everything on. Only the household can say that the model runs there.
     where: { host: url ? new URL(url).hostname : null, local: atHome },
-    async answer({ device, turns, tools, lang, still = () => true }) {
-      const hour = (recent.get(device) || []).filter((t) => Date.now() - t < 3600e3);
-      if (asking.has(device)) return { error: 'busy' };
-      if (hour.length >= PER_HOUR || allowance.left() <= 0) return { error: 'limit' };
-      recent.set(device, [...hour, Date.now()]); asking.add(device);
-      try {
+    answer({ device, turns, tools, lang, still = () => true }) {
+      return alone(device, async () => {
         // A bank account or social security number typed in a question does not leave either.
         const messages = [{ role: 'system', content: system(lang) }, ...turns.map((t) => ({ ...t, content: policy.redact(t.content, 4000) }))];
         const offered = tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } }));
@@ -59,13 +74,8 @@ export function createAssistant({ llm, url = null, atHome = false, policy, state
         for (let round = 0; round < ROUNDS; round++) {
           if (!still()) return { error: 'gone' };
           const last = round === ROUNDS - 1 || calls >= CALLS, given = last ? [] : offered;
-          // Taken from the allowance BEFORE the call, corrected after: phones asking together share it, and a call that fails may be billed all the same.
-          const held = estimateTokens(JSON.stringify(messages) + JSON.stringify(given)) + ANSWER;
-          if (allowance.left() < held) return { error: 'limit' };
-          allowance.add(held);
-          let r;
-          try { r = await llm.chat(messages, given, { max_tokens: ANSWER }); } catch (e) { if (e.free) allowance.add(-held); throw e; }
-          if (r.usage) allowance.add(r.usage.input + r.usage.output - held);
+          const r = await paid(messages, given, ANSWER);
+          if (!r) return { error: 'limit' };
           if (!still()) return { error: 'gone' };
           if (!r.calls.length || last) return r.text ? { text: r.text.replace(/\*\*/g, '').slice(0, 6000), papers: [...papers.values()], used: [...used] } : { error: 'model' };
           // What the model wrote goes back to it at each round, and is paid for each time: no more than a sound call needs.
@@ -86,7 +96,21 @@ export function createAssistant({ llm, url = null, atHome = false, policy, state
           }
         }
         return { error: 'model' };
-      } catch (e) { log(`ask: ${e.message}`); return { error: 'model' }; } finally { asking.delete(device); }
+      });
+    },
+    /** One letter in plain words. `read()`: the paper as the AI may see it (read_document). → { what, asks, partial } or { error }, 'private' and 'empty' too. */
+    explain({ device, read, lang, still = () => true }) {
+      return alone(device, async () => {
+        const d = await read();
+        if (d.refused) return { error: 'private' };
+        if ((d.text?.match(/\p{L}/gu)?.length ?? 0) < 20) return { error: 'empty' };
+        if (!still()) return { error: 'gone' };
+        const r = await paid([{ role: 'system', content: letterPrompt(lang) }, { role: 'user', content: JSON.stringify({ title: d.title, from: d.correspondent, received: d.created, text: d.text }) }], [], ANSWER);
+        if (!r) return { error: 'limit' };
+        if (!still()) return { error: 'gone' };
+        const said = checkLetter(parseJson(r.text), `${d.title}\n${d.text}`);
+        return said ? { ...said, partial: d.truncated || undefined } : { error: 'model' };
+      });
     },
   };
 }
@@ -103,6 +127,10 @@ function collect(tool, out, papers) {
 export class FakeChat {
   async chat(messages, tools) {
     const last = messages.at(-1), en = /in English/.test(messages[0].content), usage = { input: 0, output: 0 };
+    if (/explain a letter/.test(messages[0].content)) {
+      const d = JSON.parse(last.content), what = en ? `Demonstration, without AI. This paper is « ${d.title} »${d.from ? `, sent by ${d.from}` : ''}.` : `Démonstration, sans IA. Ce papier est « ${d.title} »${d.from ? `, envoyé par ${d.from}` : ''}.`;
+      return { text: JSON.stringify({ what, asks: [] }), usage, calls: [] };
+    }
     if (last.role === 'user' && tools.length) {
       const q = last.content.toLowerCase(), about = [[/assur|insur/, 'assurance'], [/imp[oô]t|taxe|tax/, 'taxe'], [/paie|salaire|payslip/, 'salaire'], [/garantie|warranty/, 'garantie']].find(([r]) => r.test(q));
       const [name, args] = about ? ['search_documents', { query: about[1] }] : /abonn|subscr/.test(q) ? ['list_subscriptions', {}] : ['upcoming_deadlines', { days: 30 }];

@@ -77,6 +77,14 @@ The key, if any, goes in `HEARTHOLD_LLM_KEY`. The model must be able to call too
 - Under each answer: the papers shown to the AI. The conversation is kept neither on the phone nor on the box; the audit log records the tools called, with their search words.
 - An AI can be wrong: open the paper before paying or signing.
 
+### Explain a letter
+
+With the assistant and the papers on (`"papers": true`), a paper opened on the phone has an "Explain this letter" button: who writes and why, what you are asked to do, before when. Nothing is sent before you tap it.
+
+- **Same rules as for questions**: a confidential paper is not shown to the AI, long numbers are masked, the daily limit is shared.
+- **Checked against the paper**: a date, or an amount of three digits or more, that the letter does not contain is never shown; nor is a link or an address.
+- The AI can still be wrong: check on the paper before paying or replying. It never says that a letter is genuine.
+
 ## The photos
 
 `"photos": true` shows those of Immich: "3 years ago" on the first screen, then a page by month, with a full screen. The box sets it by itself when Immich is installed. Elsewhere, it needs `immich` in the configuration and an Immich key **of its own**, with the permissions `asset.read` and `asset.view`, in `HEARTHOLD_IMMICH_VIEW_KEY`.

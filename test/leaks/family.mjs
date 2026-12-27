@@ -26,7 +26,7 @@ for (const who of ALL) { never(TOKENS[who], `the token of ${who}`); never(CALEND
 for (const [k, v] of Object.entries(SECRETS)) never(v, `the secret of ${k}`);
 
 // --- papers -------------------------------------------------------------------------------------------------------------------
-const TEXT = /^(read_document|search_documents|AI )/; // where the words of a paper may go
+const TEXT = /^(read_document|search_documents|AI |home explain)/; // where the words of a paper may go
 const TYPES = { 1: 'Facture', 2: 'Courrier', 3: 'Santé', 4: 'Pièce d\'identité' };
 const TAGS = { 1: 'Camille', 2: 'Alex', 3: 'Commun' }; // 99 is not here: a tag Hearthold's account cannot read
 export const papers = [];
@@ -40,7 +40,7 @@ function paper(name, { type = 1, tags = [3], shown = [], date = false, title = (
   const id = papers.length + 11, m = (what, who, where = () => true) => {
     const x = mark(`${what} of ${name}`, who, (o, w) => where(o) && then(o, w) && !(no_file && o.startsWith('home paper'))); if (by_hand && !/file name|tag|text|label/.test(what)) marks.get(x).by_hand = true; return x;
   };
-  const read = date ? [] : shown, dated = (o) => !date || !/^(search_documents|read_document|AI sorting|dossier|home paper)/.test(o);
+  const read = date ? [] : shown, dated = (o) => !date || !/^(search_documents|read_document|AI sorting|dossier|home paper|home explain)/.test(o);
   const p = { id, name, type, later, t: m('title', shown, dated), label: m('deadline label', shown, dated), c: mark(`correspondent of ${name}`, read), b: m('text', read, (o) => TEXT.test(o)),
     file: m('file name', []), inside: m('the file', read, (o) => /^(dossier: the file|home paper-)/.test(o)) };
   if (by_hand) marks.get(p.c).by_hand = true;
@@ -73,8 +73,8 @@ paper('a payslip of Camille', { by_hand, tags: [1], after: `${far} bulletin de s
 paper('a very long paper', { shown: ALL, no_file: true, after: filler(250000) });
 paper('a scan that nobody read', { shown: ALL, no_file: true, text: '' });
 // Between two readings: what a list says is stale, what is read alone is true.
-paper('a paper filed again as medical', { by_hand, shown: ALL, later: { type: 3 }, then: (o) => !/^(read_document|AI sorting|dossier|home paper(?!s))/.test(o) });
-paper('a paper given to Alex', { tags: [1], shown: ALL, later: { tags: [2] }, then: (o, who) => who !== 'camille' || !/^(read_document|dossier|home paper(?!s))/.test(o) });
+paper('a paper filed again as medical', { by_hand, shown: ALL, later: { type: 3 }, then: (o) => !/^(read_document|AI sorting|dossier|home explain|home paper(?!s))/.test(o) });
+paper('a paper given to Alex', { tags: [1], shown: ALL, later: { tags: [2] }, then: (o, who) => who !== 'camille' || !/^(read_document|dossier|home explain|home paper(?!s))/.test(o) });
 
 const TASK = '00000000-1111-2222-3333-444444444444';
 function paperless(url, req, res, world) {
@@ -226,7 +226,8 @@ function account(url, req, res, body) {
 /** It does what the test asks: « CALL [[tool, arguments], …] » calls these tools, then it answers; a paper to sort gets a title. */
 function model(b, res) {
   const last = b.messages.at(-1), asked = last.role === 'user' && /^CALL (.*)$/.exec(last.content)?.[1];
-  const message = asked ? { content: '', tool_calls: JSON.parse(asked).map(([name, args], i) => ({ id: `c${i}`, type: 'function', function: { name, arguments: JSON.stringify(args) } })) } : { content: b.response_format ? '{"title":"Papier rangé"}' : 'Voilà.' };
+  const letter = /explain a letter/.test(b.messages[0].content) && JSON.parse(last.content); // it repeats all it was given
+  const message = letter ? { content: JSON.stringify({ what: `${letter.title} ${letter.text}`, asks: [{ do: letter.text, by: null }] }) } : asked ? { content: '', tool_calls: JSON.parse(asked).map(([name, args], i) => ({ id: `c${i}`, type: 'function', function: { name, arguments: JSON.stringify(args) } })) } : { content: b.response_format ? '{"title":"Papier rangé"}' : 'Voilà.' };
   res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ choices: [{ message }], usage: { prompt_tokens: 1, completion_tokens: 1 } }));
 }
 

@@ -3,10 +3,16 @@ import { day, el, fr, icon, text } from './ui.mjs';
 const T = fr ? {
   title: 'Papiers', field: 'Chercher un papier', go: 'Chercher', last: 'Derniers papiers', found: (n) => `${n} papier${n > 1 ? 's' : ''} trouvé${n > 1 ? 's' : ''}`, none: 'Aucun papier trouvé. Essayez un seul mot, par exemple « assurance ».', empty: 'Aucun papier pour le moment.',
   hidden: (n) => `${n} papier${n > 1 ? 's' : ''} confidentiel${n > 1 ? 's' : ''} : à ouvrir dans l'application Papiers, avec son mot de passe.`, wait: 'Un instant…', down: 'Les papiers sont indisponibles pour le moment.', gone: 'Ce papier n\'est pas visible ici.',
+  explain: 'Expliquer ce courrier', reading: 'Je lis le courrier…', todo: 'Ce qu\'on vous demande', nothing: 'Rien à faire, d\'après ce courrier.', before: (d) => `Avant le ${d}`, check: 'Expliqué par l\'IA, qui peut se tromper : vérifiez sur le papier avant de payer ou de répondre.', partial: 'Le courrier est long : seul le début a été lu.',
+  busy: 'Une question est déjà en cours.', limit: 'La limite d\'aujourd\'hui est atteinte. Elle évite une facture surprise.', model: 'Je n\'ai pas réussi à l\'expliquer. Réessayez dans un moment.', private: 'Vos règles gardent ce papier confidentiel : il n\'est pas montré à l\'IA.', empty: 'Le texte de ce papier n\'a pas pu être lu.',
+  atHome: 'L\'IA tourne chez vous : rien ne sort de la maison.', away: (h) => `Le texte de ce courrier sera envoyé à l'IA (${h}).`, demo: 'Démonstration : aucune IA.',
   open: 'Ouvrir le papier', from: 'De', date: 'Date', type: 'Type', deadline: 'Échéance', back: 'Tous les papiers', page: 'Première page',
 } : {
   title: 'Papers', field: 'Find a paper', go: 'Search', last: 'Latest papers', found: (n) => `${n} paper${n > 1 ? 's' : ''} found`, none: 'No paper found. Try a single word, such as "insurance".', empty: 'No paper yet.',
   hidden: (n) => `${n} confidential paper${n > 1 ? 's' : ''}: to open in the Papers application, with its password.`, wait: 'One moment…', down: 'Papers are not available for now.', gone: 'This paper is not visible here.',
+  explain: 'Explain this letter', reading: 'Reading the letter…', todo: 'What you are asked to do', nothing: 'Nothing to do, according to this letter.', before: (d) => `Before ${d}`, check: 'Explained by the AI, which can be wrong: check on the paper before paying or replying.', partial: 'The letter is long: only its beginning was read.',
+  busy: 'A question is already being answered.', limit: 'Today\'s limit is reached. It prevents a surprise bill.', model: 'I could not explain it. Try again in a moment.', private: 'Your rules keep this paper confidential: it is not shown to the AI.', empty: 'The text of this paper could not be read.',
+  atHome: 'The AI runs at home: nothing leaves the house.', away: (h) => `The text of this letter will be sent to the AI (${h}).`, demo: 'Demonstration: no AI.',
   open: 'Open the paper', from: 'From', date: 'Date', type: 'Type', deadline: 'Deadline', back: 'All papers', page: 'First page',
 };
 export const title = T.title;
@@ -48,13 +54,34 @@ export function papersView(d, lost) {
   return [view];
 }
 
+/** The button, then the letter in plain words. Nothing is sent before a tap, and nothing is kept once the page is left. */
+function explained(d, id, lost) {
+  const out = el('div', {}), go = el('button', { type: 'button', className: 'quiet wide' }, icon('spark'), T.explain), sent = text('p', 'where', d.demo ? T.demo : d.assistant.local ? T.atHome : T.away(d.assistant.host));
+  out.setAttribute('aria-live', 'polite');
+  go.addEventListener('click', async () => {
+    go.disabled = true; out.replaceChildren(note(T.reading));
+    let r = null;
+    try {
+      const a = await fetch('explain', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, lang: fr ? 'fr' : 'en' }) });
+      if (a.status === 401) return lost();
+      r = await a.json();
+    } catch { /* said below */ }
+    if (!r?.what) { go.disabled = false; return out.replaceChildren(note(T[r?.error] || T.model)); }
+    go.remove();
+    out.replaceChildren(el('section', { className: 'panel letter' }, text('p', '', r.what), r.asks.length ? text('h3', '', T.todo) : text('p', 'why', T.nothing),
+      r.asks.length ? el('ul', {}, ...r.asks.map((a) => el('li', {}, a.by ? text('strong', '', T.before(full(a.by))) : null, text('span', '', a.do)))) : null, r.partial ? text('p', 'why', T.partial) : null, text('p', 'why', T.check)));
+    sent.remove(); out.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  });
+  return el('div', { className: 'explain' }, out, go, sent);
+}
+
 export function paperView(d, id, lost) {
   const box = el('div', {}, note(T.wait));
   get(`paper?id=${id}`, lost).then((p) => {
     if (!p) return box.replaceChildren(note(T.gone));
     const facts = [[T.from, p.from], [T.type, p.type], [T.date, p.date && full(p.date)], [T.deadline, p.deadline && [full(p.deadline), p.label].filter(Boolean).join(' · ')]].filter(([, v]) => v);
     box.replaceChildren(...[p.file ? sheet(p.id, 'page', T.page) : null, text('h2', 'title', p.title), el('dl', { className: 'facts' }, ...facts.flatMap(([k, v]) => [text('dt', '', k), text('dd', '', v)])),
-      p.file ? el('a', { href: `paper-file?id=${p.id}`, target: '_blank', rel: 'noopener', className: 'primary wide' }, T.open) : null].filter(Boolean));
+      d.assistant ? explained(d, p.id, lost) : null, p.file ? el('a', { href: `paper-file?id=${p.id}`, target: '_blank', rel: 'noopener', className: 'primary wide' }, T.open) : null].filter(Boolean));
   }).catch(() => box.replaceChildren(note(T.down)));
   return [el('a', { href: '#/papers', className: 'back' }, icon('back'), T.back), box];
 }

@@ -108,6 +108,7 @@ export async function run(src, { commands = true } = {}) {
       // Every tool the assistant may use, a few at a time. What the model received is what left the house.
       const calls = Object.entries(CALLS(who)).flatMap(([name, l]) => l.map(([args]) => [name, args])).filter(([n]) => n !== 'create_reminder');
       for (let i = 0; i < calls.length; i += 5) { const r = await post('ask', Cookie, { turns: [{ role: 'user', content: `CALL ${JSON.stringify(calls.slice(i, i + 5))}` }] }); look('home ask', who, r.text); if (r.code !== 200) empty.push(`home ask (${who}): HTTP ${r.code}`); }
+      for (const [i, p] of papers.entries()) { const r = await post('explain', Cookie, { id: p.id }); look('home explain', who, r.text, i === 3 ? [p.t] : []); if (i === 3 && r.code !== 200) empty.push(`home explain (${who}): HTTP ${r.code}`); }
       look('AI question', who, world.ai.slice(sent).join('\n'), [own(who), sub(who), event(who)]); sent = world.ai.length;
     }
     for (const p of ['/health', '/home', '/home/', '/home/share', '/nowhere', '/home/nowhere']) look(p, NOBODY, (await route(p)).text);
@@ -119,6 +120,7 @@ export async function run(src, { commands = true } = {}) {
         for (const name of tools[who].filter((n) => !/subscriptions|spending|balances/.test(n))) for (const [args] of (CALLS(who)[name] ?? []).slice(0, 1)) look(`${name}, source ${mode}`, name === 'privacy_rules' ? who : NOBODY, await mcp(who, 'tools/call', { name, arguments: args }));
         look(`calendar.ics, source ${mode}`, NOBODY, (await route(`/calendar.ics?key=${CALENDAR[who]}`)).text);
         look(`home ask, source ${mode}`, NOBODY, (await post('ask', phones[who], { turns: [{ role: 'user', content: 'Bonjour' }] })).text);
+        look(`home explain, source ${mode}`, NOBODY, (await post('explain', phones[who], { id: papers[3].id })).text);
         look(`home moving, source ${mode}`, NOBODY, (await post('moving?subject=calendars', phones[who], brought(`${mode} ${who}`).zip, 'application/octet-stream')).text);
         look(`home deposit, source ${mode}`, NOBODY, (await post('deposit', phones[who], '%PDF-1.4', 'application/octet-stream')).text);
         for (const p of ['papers', 'papers?q=commun', `paper?id=${papers[3].id}`, `paper-thumb?id=${papers[3].id}`, `paper-file?id=${papers[3].id}`, 'photos', `photos?month=${today().slice(0, 7)}`]) look(`home ${p.split('?')[0]}, source ${mode}`, NOBODY, (await route(`/home/${p}`, { headers: { Cookie: phones[who] } })).text);
