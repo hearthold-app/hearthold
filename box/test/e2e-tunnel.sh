@@ -100,12 +100,23 @@ ok "at rest: $(( (b - a) / 1000000 )) ms of processor per minute, $(( $(systemct
 
 docker stop -t 2 hearthold-box-hearthold-1 >/dev/null; sleep 80; [ "$(door wg show wg0 peers | wc -l)" = 0 ] || fail "Hearthold stopped for more than a minute: phones still allowed"
 docker start hearthold-box-hearthold-1 >/dev/null; ok "Hearthold stopped for more than a minute: nobody"; back ph1 120 "Hearthold started again"
+nobody() { for _ in $(seq 25); do [ "$(door wg show wg0 peers | wc -l)" != 0 ] || return 0; sleep 1; done; return 1; }
 id=$(grep -lF "$(wg pubkey < "$W/ph2.k")" "$DATA"/hearthold/home/devices/*.json 2>/dev/null || grep -rlF "$(wg pubkey < "$W/ph2.k")" "$DATA/hearthold" --include='*.json' | head -1); id=$(basename "$id" .json)
 box devices remove "$id" >/dev/null || fail "box devices remove"; [ "$(page ph2)" = 000 ] || fail "the phone removed still comes in"; [ "$(page ph1)" = 200 ] || fail "the other phone lost"
 ok "a phone removed: gone when the command answers, the other one stays"
+# 30 days without being opened at home: the time is put back in the file of the phone. Through the tunnel, nothing starts them again.
+D=$(grep -rlF "$(wg pubkey < "$W/ph1.k")" "$DATA/hearthold" --include='*.json' | head -1); D=${D%.json}.home; [ -s "$D" ] || fail "paired at home: no date of it"
+cookie=$(sed -n 's/^[Ss]et-[Cc]ookie: *\([^;]*\).*/\1/p' "$W/ph1.c" | tr -d '\r'); [ -n "$cookie" ] || fail "no cookie"
+days() { local t; t=$(( $(ms) - $1 * 86400000 )); printf '{"at":%s,"last":%s}' "$t" "$(( $(ms) - ${2:-0} ))" > "$D"; }
+outside() { ns ph1 curl -sk -m 5 -b "$cookie" "$@" "$H/home/data"; }
+days 29; for h in "X-Forwarded-For: $IP" "Forwarded: for=$IP" "X-Real-IP: $IP"; do outside -H "$h" | grep -q '"soon":true' || fail "29 days: not warned, or prolonged from outside by « $h »"; done
+[ "$(page ph1)" = 200 ] || fail "29 days: already closed"
+days 31; nobody || fail "31 days without being opened at home: still allowed"; [ "$(page ph1)" = 000 ] || fail "31 days: the phone still comes in"
+curl -fsS "${CA[@]}" -b "$cookie" "https://$IP:8444/home/data" | grep -q '"away":{"until":"[0-9-]*"}' || fail "opened at home: the days do not start again"
+back ph1 30 "31 days away, then opened at home"
+days 1 -7200000; nobody || fail "the clock put back two hours: still allowed"; curl -fsS "${CA[@]}" -b "$cookie" -o /dev/null "https://$IP:8444/home/data"; back ph1 30 "the clock put back, then opened at home"
 # What Hearthold writes is read by root: taken over, it must neither hold the service nor open the tunnel.
 L="$DATA/hearthold/tunnel-peers"; pid=$(main)
-nobody() { for _ in $(seq 25); do [ "$(door wg show wg0 peers | wc -l)" != 0 ] || return 0; sleep 1; done; return 1; }
 for w in pipe link hole; do
   back ph1 120 "a good list, before the $w" ; docker pause hearthold-box-hearthold-1 >/dev/null   # each trap starts with a phone inside
   rm -f "$L"; case $w in pipe) mkfifo "$L" ;; link) ln -s /dev/zero "$L" ;; hole) truncate -s 200G "$L" ;; esac
