@@ -1,0 +1,76 @@
+name: Public installation
+# What a family does, on a machine without Docker: the very command of the page of the release, Enter at each question, then
+# « box check ». After each release, or by hand. Nothing of this repository is used but what is published.
+on:
+  push:   # temporary, until it is on main
+    branches: [feat/essai-get]
+  workflow_call:
+    inputs:
+      version:
+        description: 'Version just published, without v'
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version expected, without v (empty: the last one published)'
+        required: false
+        type: string
+permissions:
+  contents: read
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: the command of the page of the release
+        run: |
+          v=${VERSION:-$(gh release list -R "$GITHUB_REPOSITORY" --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName | ltrimstr("v")')}
+          [[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+)?$ ]] || { echo "not a version: $v"; exit 1; }
+          command="curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/box/get.sh -o get.sh && sudo bash get.sh"
+          # Compared, never run from the page: whoever could write there would run commands here.
+          gh release view "v$v" -R "$GITHUB_REPOSITORY" --json body --jq .body | grep -qF "\`$command\`" || { echo "the page of v$v does not give this command: $command"; exit 1; }
+          { echo "VERSION=$v"; echo "COMMAND=$command"; } >> "$GITHUB_ENV"
+      - name: a machine without Docker
+        run: |
+          sudo systemctl stop docker.socket docker containerd apache2 nginx 2>/dev/null || true
+          dpkg-query -W -f '${Package}\n' | grep -E '^(docker|moby|containerd)' | xargs -r sudo apt-get purge -y -qq >/dev/null
+          sudo rm -rf /var/lib/docker /var/lib/containerd /etc/docker /etc/apt/sources.list.d/docker* /etc/apt/keyrings/docker* /usr/local/bin/docker*
+          hash -r
+          if command -v docker; then echo "Docker is still there"; exit 1; fi
+          if [ -e /opt/hearthold-box ]; then echo "a box is already there"; exit 1; fi
+      # In a terminal of its own, as a person: the questions are asked, and Enter is the answer to all of them.
+      - name: install
+        run: |
+          set -o pipefail
+          { while sleep 5; do echo || exit 0; done; } 2>/dev/null | script -qefc "$COMMAND" installation.txt
+      - name: is it the version of the page, signed, and does it work?
+        run: |
+          said() { grep -qF -- "$1" installation.txt || { echo "the installation did not say: $1"; exit 1; }; }
+          said "Hearthold box $VERSION"; said 'signature: valid'; said 'Docker is not installed.'
+          sudo grep -x "BOX_VERSION=$VERSION" /opt/hearthold-box/state.env
+          sudo grep "^IMG_HEARTHOLD=ghcr.io/hearthold-app/hearthold:$VERSION@sha256:" /opt/hearthold-box/.env
+          # Nothing is backed up on a new box, and it must say so: any other answer is a problem.
+          sudo box check | tee check.txt
+          grep -qF 'Everything works, but nothing is backed up yet' check.txt
+          ip=$(sudo sed -n 's/^BOX_IP=//p' /opt/hearthold-box/.env)
+          sudo curl -fsS --cacert /opt/hearthold-box/home/hearthold-box-root.crt -o page.html "https://$ip/"
+          grep -q Paperless page.html
+          sudo box status
+      - name: the same command again leaves the box alone
+        run: |
+          if bash -c "$COMMAND" > again.txt 2>&1; then echo "it installed again"; exit 1; fi
+          cat again.txt; grep -qF 'this machine already has a box' again.txt
+      - name: what happened
+        if: failure()
+        run: |
+          tail -n 60 installation.txt || true
+          sudo docker ps -a || true
