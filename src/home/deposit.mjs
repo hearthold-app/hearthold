@@ -1,10 +1,10 @@
 // Add papers: photos of the pages, made clean and put into one PDF on the phone, or files already there. Shown to the phones allowed to.
-import { convex, findSheet, straighten, whiten } from './scan.mjs';
+import { convex, locate, straighten, whiten } from './scan.mjs';
 const T = document.documentElement.lang === 'fr' ? {
-  title: 'Ajouter un papier', scan: 'Photographier un papier', pick: 'Choisir un fichier', frame: 'Cadrez la page', focus: 'Mise au point…', page: (n) => `${n} page${n > 1 ? 's' : ''}`, undo: 'Retirer', cancel: 'Annuler', shared: 'Envoyer ces fichiers à Paperless ?', send: 'Envoyer', shoot: 'Prendre la page', clean: 'Mise au propre…', keep: 'Garder', again: 'Reprendre', edges: 'Ajuster les bords', next: 'Valider', drag: 'Placez les quatre coins sur ceux de la feuille.', lost: 'Feuille non trouvée : placez les quatre coins.', looks: { colour: 'Couleur', grey: 'Noir et blanc', photo: 'Photo' }, look: 'Aspect de la page',
+  title: 'Ajouter un papier', scan: 'Photographier un papier', pick: 'Choisir un fichier', frame: 'Cadrez la page', focus: 'Mise au point…', page: (n) => `${n} page${n > 1 ? 's' : ''}`, undo: 'Retirer', cancel: 'Annuler', shared: 'Envoyer ces fichiers à Paperless ?', send: 'Envoyer', shoot: 'Prendre la page', clean: 'Mise au propre…', keep: 'Garder', again: 'Reprendre', edges: 'Ajuster les bords', next: 'Valider', drag: 'Placez les quatre coins sur ceux de la feuille.', lost: 'Feuille non trouvée : placez les quatre coins.', check: 'Un bord se voit mal : vérifiez les quatre coins.', looks: { colour: 'Couleur', grey: 'Noir et blanc', photo: 'Photo' }, look: 'Aspect de la page',
   sending: 'envoi', pending: 'en cours', added: 'reçu, à classer', received: 'reçu', duplicate: 'déjà envoyé', failed: 'refusé', later: 'à vérifier', big: 'trop gros (30 Mo au plus)', type: 'type refusé', off: 'échec', many: 'trop d\'envois, attendez', denied: 'L\'appareil photo est refusé ou absent : autorisez-le pour cette page, ou choisissez un fichier.', scanned: 'Papier', kb: 'Ko', mb: 'Mo', member: 'Un papier envoyé n\'apparaît pas tout de suite ici : une personne du foyer doit d\'abord le classer. Inutile de le renvoyer.',
 } : {
-  title: 'Add a paper', scan: 'Photograph a paper', pick: 'Choose a file', frame: 'Frame the page', focus: 'Focusing…', page: (n) => `${n} page${n > 1 ? 's' : ''}`, undo: 'Remove', cancel: 'Cancel', shared: 'Send these files to Paperless?', send: 'Send', shoot: 'Take the page', clean: 'Cleaning…', keep: 'Keep', again: 'Take again', edges: 'Adjust the edges', next: 'Confirm', drag: 'Put the four corners on those of the sheet.', lost: 'Sheet not found: place the four corners.', looks: { colour: 'Colour', grey: 'Black and white', photo: 'Photo' }, look: 'Look of the page',
+  title: 'Add a paper', scan: 'Photograph a paper', pick: 'Choose a file', frame: 'Frame the page', focus: 'Focusing…', page: (n) => `${n} page${n > 1 ? 's' : ''}`, undo: 'Remove', cancel: 'Cancel', shared: 'Send these files to Paperless?', send: 'Send', shoot: 'Take the page', clean: 'Cleaning…', keep: 'Keep', again: 'Take again', edges: 'Adjust the edges', next: 'Confirm', drag: 'Put the four corners on those of the sheet.', lost: 'Sheet not found: place the four corners.', check: 'An edge is hard to see: check the four corners.', looks: { colour: 'Colour', grey: 'Black and white', photo: 'Photo' }, look: 'Look of the page',
   sending: 'sending', pending: 'in progress', added: 'received, to be filed', received: 'received', duplicate: 'already sent', failed: 'refused', later: 'to check', big: 'too large (30 MB at most)', type: 'type refused', off: 'failed', many: 'too many files, wait', denied: 'The camera is refused or missing: allow it for this page, or choose a file.', scanned: 'Paper', kb: 'KB', mb: 'MB', member: 'A paper you send does not show here at once: someone of the household files it first. No need to send it again.',
 };
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -100,8 +100,8 @@ async function clean(body, photo) {
   const busy = async () => { body.replaceChildren(el('p', { textContent: T.clean })); await wait(50); }; // the phone shows it before it works
   await busy();
   const pixels = photo.getContext('2d').getImageData(0, 0, photo.width, photo.height), all = [[0, 0], [photo.width - 1, 0], [photo.width - 1, photo.height - 1], [0, photo.height - 1]];
-  let corners = findSheet(pixels), look = 'colour';
-  if (!corners && !(corners = await chooseEdges(body, photo, all, T.lost))) return null;
+  const found = locate(pixels); let corners = found?.corners, look = 'colour';
+  if (!found?.sure && !(corners = await chooseEdges(body, photo, corners || all, corners ? T.check : T.lost))) return null; // rather asked than wrong
   for (;;) {
     await busy();
     const flat = straighten(pixels, corners), c = el('canvas', { width: flat.width, height: flat.height });
