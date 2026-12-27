@@ -1,7 +1,7 @@
 // Home screen of the household (/home/): the week and the deadlines on a phone, read-only, without any AI.
 // Same tools as the AI, hence the same privacy rules and the same narrowing by member. A phone never holds the token of the AI:
 // it exchanges a one-time code (hearthold home pair) for a cookie of its own, which opens nothing but /home/.
-import { KEY, freeAddress, writePeers } from './tunnel.mjs';
+import { AWAY_DAYS, KEY, WARN_DAYS, freeAddress, writePeers } from './tunnel.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,7 +17,7 @@ import { boxHealth, demoHealth } from './health.mjs';
 import { DemoAlbum, createPhotos } from './photos.mjs';
 import { demoWhoSaw, whoSaw } from './privacy-view.mjs';
 
-const CODE_MINUTES = 5, TRIES = 5, DAY = 864e5, KEEP_DAYS = 180;
+const CODE_MINUTES = 5, TRIES = 5, DAY = 864e5, KEEP_DAYS = 180, HOUR = 3600e3, SLACK = 600e3;
 const COOKIE = '__Secure-hearthold_home';
 const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // no 0 O 1 I L: the code may be typed
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
@@ -42,7 +42,8 @@ export function parseHome(raw = {}) {
 
 /** Codes and devices, one file each: removing a device (another process) can never be undone by a write of the server. */
 export class Devices {
-  constructor(dir) { this.dir = path.join(dir, 'devices'); this.pairing = path.join(dir, 'pairing.json'); }
+  /** `now`: the clock, for the tests. */
+  constructor(dir, now = Date.now) { this.dir = path.join(dir, 'devices'); this.pairing = path.join(dir, 'pairing.json'); this.now = now; }
 
   write(file, data) {
     fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
@@ -89,13 +90,34 @@ export class Devices {
       if (Date.now() - used > KEEP_DAYS * DAY) { this.remove(m[1]); return null; }
       if (Date.now() - used > 3600e3) fs.utimesSync(file, new Date(), new Date()); // never creates the file again
     } catch { return null; }
-    return { id: m[1], member: d.member, name: d.name, deposit: d.deposit === true, photos: d.photos === true };
+    return { id: m[1], member: d.member, name: d.name, deposit: d.deposit === true, photos: d.photos === true, tunnel: !!d.tunnel };
   }
 
   /** A device by its number, for what is sent to it without it asking: { member }, or null once removed or forgotten. */
   get(id) {
     const file = path.join(this.dir, `${id}.json`), d = Devices.read(file);
-    try { return d && Date.now() - fs.statSync(file).mtimeMs <= KEEP_DAYS * DAY ? { member: d.member } : null; } catch { return null; }
+    try { return d && Date.now() - fs.statSync(file).mtimeMs <= KEEP_DAYS * DAY ? { member: d.member, tunnel: !!d.tunnel } : null; } catch { return null; }
+  }
+
+  /** Beside the device, never in it: written late, it cannot bring back a phone removed meanwhile. */
+  homeFile(id) { return path.join(this.dir, `${id}.home`); }
+
+  /** Opened at home: the days away start again. */
+  atHome(id) {
+    if (!this.get(id)) return;
+    const now = this.now();
+    this.write(this.homeFile(id), { at: now, last: now });
+  }
+
+  /**
+   * May this phone still come from outside? { open, until } (until: null when it was never opened at home). `last` is the latest time ever
+   * seen: a clock put back would give days again, so it closes until the time is right, or until the phone is opened at home.
+   */
+  away(id) {
+    const m = Devices.read(this.homeFile(id)), now = this.now();
+    if (!m || !Number.isFinite(m.at) || !Number.isFinite(m.last)) return { open: false, until: null };
+    if (now - m.last > HOUR && this.get(id)) this.write(this.homeFile(id), { at: m.at, last: now });
+    return { open: now >= m.last - SLACK && now >= m.at - SLACK && now - m.at < AWAY_DAYS * DAY, until: m.at + AWAY_DAYS * DAY };
   }
 
   /** The keys of the devices that still exist and are still used: { key, address, member }. */
@@ -108,18 +130,19 @@ export class Devices {
     });
   }
 
-  /** `members`: the ids of today, null for the household. A key shared by two devices opens to neither. */
+  /** `members`: the ids of today, null for the household. A key shared by two devices opens to neither; one too long away from home waits. */
   syncTunnel(file, members) {
-    writePeers(file, () => { const l = this.tunnels(); return l.filter((t) => members.includes(t.member) && l.filter((x) => x.key === t.key || x.address === t.address).length === 1); });
+    writePeers(file, () => { const l = this.tunnels(); return l.filter((t) => members.includes(t.member) && this.away(t.id).open && l.filter((x) => x.key === t.key || x.address === t.address).length === 1); });
   }
 
   /** The tunnel is turned off: no device keeps a key. They stay connected at home, with the date of their last use. */
   closeTunnel() {
-    for (const t of this.tunnels(Infinity)) { const f = path.join(this.dir, `${t.id}.json`), at = fs.statSync(f).mtime, { tunnel: _, ...d } = Devices.read(f); this.write(f, d); fs.utimesSync(f, at, at); }
+    for (const t of this.tunnels(Infinity)) { const f = path.join(this.dir, `${t.id}.json`), at = fs.statSync(f).mtime, { tunnel: _, ...d } = Devices.read(f); this.write(f, d); fs.utimesSync(f, at, at); fs.rmSync(this.homeFile(t.id), { force: true }); }
   }
 
   remove(id) {
     if (!/^[0-9a-f]{8}$/.test(id)) return false;
+    fs.rmSync(this.homeFile(id), { force: true });
     try { fs.unlinkSync(path.join(this.dir, `${id}.json`)); return true; } catch (e) { if (e.code === 'ENOENT') return false; throw e; }
   }
 
@@ -128,7 +151,7 @@ export class Devices {
     try { names = fs.readdirSync(this.dir); } catch (e) { if (e.code !== 'ENOENT') throw e; }
     return names.filter((f) => /^[0-9a-f]{8}\.json$/.test(f)).flatMap((f) => {
       const file = path.join(this.dir, f), d = Devices.read(file);
-      return d ? [{ id: f.slice(0, 8), name: d.name, member: d.member, deposit: d.deposit === true, paired: d.created, last_used: fs.statSync(file).mtime.toISOString().slice(0, 10) }] : [];
+      return d ? [{ id: f.slice(0, 8), name: d.name, member: d.member, deposit: d.deposit === true, paired: d.created, last_used: fs.statSync(file).mtime.toISOString().slice(0, 10), away: d.tunnel ? this.away(f.slice(0, 8)) : undefined }] : [];
     }).sort((a, b) => b.last_used.localeCompare(a.last_used) || a.id.localeCompare(b.id));
   }
 }
@@ -152,16 +175,29 @@ function parts(e) {
   return e.pay ? { kind: 'payment', name: e.pay.name, amount: e.pay.amount, currency: e.pay.currency } : { kind: 'end' };
 }
 
+/** For the phone: { until } the day its access away from home ends, `soon` when it is near, `stopped` once it has ended. */
+export function awayView({ open, until }, timezone, now = Date.now()) {
+  return { until: until === null ? null : localTime(new Date(until), timezone).day, soon: (open && until - now <= WARN_DAYS * DAY) || undefined, stopped: !open || undefined };
+}
+
 /** `principals`: the household (id null) and each member of the configuration, with their own sources. `demo`: the household is
  *  invented, the screen opens to anyone, without a code or a cookie. */
-export function createHome({ home, principals, policy, audit, demo = false, depositTo = null, moveTo = null, llm = null, llmUrl = null, llmAtHome = false, englishOnly = true, album = null, tunnelFile = null, log = () => {}, fetchImpl }) {
-  const devices = new Devices(home.state_dir);
+export function createHome({ home, principals, policy, audit, demo = false, depositTo = null, moveTo = null, llm = null, llmUrl = null, llmAtHome = false, englishOnly = true, album = null, tunnelFile = null, atHome = async () => false, now = Date.now, log = () => {}, fetchImpl }) {
+  const devices = new Devices(home.state_dir, now);
   /** Who may come through the tunnel, again: at each change, and from time to time (see src/tunnel.mjs). */
   const tunnel = () => { if (!tunnelFile || demo) return; try { devices.syncTunnel(tunnelFile, principals.map((p) => p.id)); } catch (e) { log(`tunnel: ${e.message}`); fs.rmSync(tunnelFile, { force: true }); } };
+  /** Opened by the entrance of the home: 30 more days outside, and the key at once if it had been taken back. A write that fails gives nothing. */
+  const opened = async (id, req) => {
+    const a = devices.away(id);
+    if (a.open && a.until - now() > AWAY_DAYS * DAY - HOUR) return; // less than an hour ago
+    if (!(await atHome(req))) return;
+    devices.atHome(id);
+    if (!a.open) tunnel();
+  };
   const files = Object.fromEntries(Object.entries(FILES).map(([k, [f, type]]) => [k, { type, body: fs.readFileSync(new URL(`./home/${f}`, import.meta.url)) }]));
   const deposit = home.deposit && depositTo ? createDeposit({ ...depositTo, audit: audit.forClient('home'), log, fetchImpl }) : null;
   const assistant = home.assistant && (llm || demo) ? createAssistant({ llm: demo ? new FakeChat() : llm, url: demo ? null : llmUrl, atHome: llmAtHome, policy, stateDir: demo ? null : home.state_dir, tokensPerDay: home.assistant_tokens_per_day, log }) : null;
-  const push = home.notifications && !demo ? createPush({ stateDir: home.state_dir, devices, principals, policy, at: home.notifications_at, timezone: home.timezone, audit: audit.forClient('home'), log, fetchImpl }) : null;
+  const push = home.notifications && !demo ? createPush({ stateDir: home.state_dir, devices, principals, policy, at: home.notifications_at, timezone: home.timezone, audit: audit.forClient('home'), log, fetchImpl, away: (id) => (tunnelFile && devices.get(id)?.tunnel ? awayView(devices.away(id), home.timezone, now()) : null) }) : null;
   const moving = home.moving && moveTo && !demo ? createMoving({ subjects: moveTo, stateDir: home.state_dir, audit: audit.forClient('home'), log }) : null;
   const photos = home.photos && (album || demo) ? createPhotos({ source: demo ? new DemoAlbum() : album, audit: audit.forClient('home'), log }) : null;
   if (deposit) { // « Share » of Android offers Hearthold only where papers can be added
@@ -281,8 +317,8 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
       const d = typeof code === 'string' ? devices.exchange(code, deviceName(String(req.headers['user-agent'] || '')), typeof key === 'string' ? key : null) : null;
       if (!d) return send(401, { error: 'code refused' });
       audit.record({ tool: 'home_pair', args: { device: d.id } });
-      if (d.address) tunnel();
-      return send(200, { ok: true, address: d.address || undefined }, { 'Set-Cookie': cookie(d.cookie, KEEP_DAYS) });
+      if (d.address) { try { await opened(d.id, req); } catch (e) { log(`tunnel: ${e.message}`); } tunnel(); }
+      return send(200, { ok: true, address: d.address || undefined, away: d.address ? awayView(devices.away(d.id), home.timezone, now()) : undefined }, { 'Set-Cookie': cookie(d.cookie, KEEP_DAYS) });
     }
     const reading = name === 'papers' || name === 'paper' || name === 'paper-thumb' || name === 'paper-file';
     if (reading || name === 'data' || name === 'privacy' || name === 'photos' || name === 'photo' || name === 'leave' || name === 'deposit' || name === 'ask' || name === 'explain' || name === 'push' || name === 'moving' || act) {
@@ -319,7 +355,9 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
         const r = adding ? await deposit.add(req, d.id, () => !!devices.find(given)) : await deposit.status(url.searchParams.get('task'), d.id, who.id !== null);
         return send(r.code, r.body, r.code >= 400 ? { Connection: 'close' } : {});
       }
-      return send(200, await data(who, d), { 'Set-Cookie': cookie(given, KEEP_DAYS) });
+      let away;
+      if (d.tunnel && tunnelFile) { try { await opened(d.id, req); away = awayView(devices.away(d.id), home.timezone, now()); } catch (e) { log(`tunnel: ${e.message}`); } }
+      return send(200, { ...await data(who, d), away }, { 'Set-Cookie': cookie(given, KEEP_DAYS) });
     }
     const f = Object.hasOwn(files, name) ? files[name] : null;
     return f ? send(200, req.method === 'HEAD' ? '' : f.body, { 'Content-Type': f.type }) : send(404, { error: 'not found' });

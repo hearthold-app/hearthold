@@ -47,11 +47,15 @@ export function vapid(endpoint, keys, now = Date.now()) {
   return `vapid t=${head}.${b64(crypto.sign('sha256', Buffer.from(head), { key, dsaEncoding: 'ieee-p1363' }))}, k=${keys.public}`;
 }
 
+/** « 12 mars », « 12 March »: the same words as on the screen (home/app.mjs). */
+const inWords = (d, lang) => new Date(`${d}T12:00:00Z`).toLocaleDateString(lang === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const AWAY = { fr: (d) => `Ouvrez Hearthold une fois à la maison avant le ${d} pour continuer à y accéder dehors.`, en: (d) => `Open Hearthold once at home before ${d} to keep using it outside.` };
+
 const T = { fr: { box: 'La box a besoin de vous', test: 'Les notifications marchent. Vous recevrez ici les échéances à ne pas manquer.' }, en: { box: 'The box needs you', test: 'Notifications work. The deadlines not to miss will come here.' } };
 
 /** `devices`: the paired phones; one that is removed receives nothing more. `principals`: what each may see, as on the screen.
  *  Null, with a message in the log, when the key of the box cannot be read: a new one would silently cut every phone off. */
-export function createPush({ stateDir, devices, principals, policy, at, timezone, audit, log = () => {}, fetchImpl = fetch }) {
+export function createPush({ stateDir, devices, principals, policy, at, timezone, audit, log = () => {}, fetchImpl = fetch, away = () => null }) {
   const dir = path.join(stateDir, 'push'), file = (id) => path.join(dir, `${id}.json`), keyFile = path.join(dir, 'keys.json');
   const read = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } };
   const write = (f, data) => { fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); const tmp = `${f}.${crypto.randomBytes(4).toString('hex')}.tmp`; fs.writeFileSync(tmp, JSON.stringify(data), { mode: 0o600 }); fs.renameSync(tmp, f); };
@@ -112,7 +116,7 @@ export function createPush({ stateDir, devices, principals, policy, at, timezone
     has: (id) => !!load(id),
     forget,
     /** `sub`: null for the Hearthold application, which asks by itself. An alert it did not fetch yet waits. */
-    subscribe(id, sub, lang) { const before = load(id); write(file(id), { sub, lang, sent: before?.sent || {}, day: before?.day || null, ...(!sub && before?.alert ? { alert: before.alert } : {}) }); },
+    subscribe(id, sub, lang) { const before = load(id); write(file(id), { sub, lang, sent: before?.sent || {}, day: before?.day || null, ...(before?.away ? { away: before.away } : {}), ...(!sub && before?.alert ? { alert: before.alert } : {}) }); },
     /** One at a time, five an hour: true, false (not sent) or 'limit'. */
     async test(id) {
       const hour = (testing.get(id) || []).filter((t) => Date.now() - t < 3600e3), s = load(id);
@@ -140,12 +144,16 @@ export function createPush({ stateDir, devices, principals, policy, at, timezone
     async poll(id, now = new Date()) {
       const { day, time } = localTime(now, timezone), c = current(id);
       if (c?.s.alert) return { title: T[c.s.lang].box, body: c.s.alert.body, keys: [c.s.alert.key] };
+      const a = c && time >= at ? away(id) : null; // its access away from home ends soon: said once
+      if (a?.soon && c.s.away !== a.until) return { title: 'Hearthold', body: AWAY[c.s.lang](inWords(a.until, c.s.lang)), keys: [`away:${a.until}`] };
       const n = c && time >= at && c.s.day !== day ? await notice(c, day) : null;
       return n && current(id) ? { title: n.title, body: n.body, keys: n.some.map((x) => x.key) } : null;
     },
     async seen(id, list, now = new Date()) {
       const a = current(id)?.s;
       if (a?.alert && list.includes(a.alert.key)) { delete a.alert; return write(file(id), a); }
+      const until = a && list.map((k) => /^away:(\d{4}-\d\d-\d\d)$/.exec(k)?.[1]).find(Boolean);
+      if (until) return write(file(id), { ...a, away: until });
       const { day } = localTime(now, timezone), c = current(id), some = ((c && (await notice(c, day)))?.some || []).filter((x) => list.includes(x.key));
       if (some.length) told(id, day, some);
     },

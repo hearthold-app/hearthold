@@ -112,6 +112,8 @@ export const FR = {
   'sees: %s  %spaired %s, last used %s': 'voit : %s  %srelié le %s, dernière utilisation %s',
   'MAY ADD PAPERS  ': 'PEUT AJOUTER DES PAPIERS  ',
   'no device': 'aucun téléphone',
+  '  away from home: until %s': '  hors de la maison : jusqu’au %s',
+  '  away from home: stopped, until it is opened at home': '  hors de la maison : arrêté, jusqu’à ce qu’il soit ouvert à la maison',
   '--away: this Hearthold has no tunnel': '--away : cette box n’a pas de tunnel',
   'no such device: see « home devices »': 'téléphone inconnu : « box devices » donne la liste',
   'device disconnected': 'téléphone déconnecté',

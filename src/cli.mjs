@@ -23,7 +23,8 @@ import { Gotenberg, checkRecipient } from './pdf.mjs';
 import { planDossier, writeDossier, writeDossierPdf, formatDossier, reasonText, privatePapers, addPrivate } from './dossier.mjs';
 import { applyRun, undoRun, formatApply } from './triage-apply.mjs';
 import { Paperless } from './connectors/paperless.mjs';
-import { Devices, createHome } from './home.mjs';
+import { Devices, awayView, createHome } from './home.mjs';
+import { homeEntrance } from './tunnel.mjs';
 import { createPush } from './push.mjs';
 import { runInit } from './init.mjs';
 import { boxWire } from './box-wire.mjs';
@@ -213,9 +214,9 @@ async function main(argv) {
     const [, action, id] = positionals, devices = new Devices(cfg.home.state_dir), { members } = cfg.household;
     if (action === 'devices') {
       const say = values.json ? (x) => x : tr;    // --json is read by programs: always in English
-      const list = devices.list().map((d) => ({ ...d, sees: d.member === null ? say('THE WHOLE HOUSEHOLD') : members.find((m) => m.id === d.member)?.name ?? say('nothing (no longer a member)') }));
+      const list = devices.list().map((d) => ({ ...d, away: d.away && awayView(d.away, cfg.home.timezone), sees: d.member === null ? say('THE WHOLE HOUSEHOLD') : members.find((m) => m.id === d.member)?.name ?? say('nothing (no longer a member)') }));
       if (values.json) console.log(JSON.stringify(list, null, 2));
-      else console.log(list.length ? list.map((d) => `${d.id}  ${d.name.padEnd(8)} ${tr('sees: %s  %spaired %s, last used %s', d.sees, d.deposit ? tr('MAY ADD PAPERS  ') : '', d.paired, d.last_used)}`).join('\n') : tr('no device'));
+      else console.log(list.length ? list.map((d) => `${d.id}  ${d.name.padEnd(8)} ${tr('sees: %s  %spaired %s, last used %s', d.sees, d.deposit ? tr('MAY ADD PAPERS  ') : '', d.paired, d.last_used)}${!d.away ? '' : d.away.stopped ? tr('  away from home: stopped, until it is opened at home') : tr('  away from home: until %s', d.away.until)}`).join('\n') : tr('no device'));
       return;
     }
     if (action === 'remove') {
@@ -276,7 +277,7 @@ async function main(argv) {
     if (!t) { log(`member ${p.id}: no ${ENV_PREFIX}TOKEN${envSuffix(p.id)}, not served over HTTP`); continue; }
     members.push({ id: p.id, server: p.server, sources: p.sources, token: t, calendarToken: secret('CALENDAR_TOKEN' + envSuffix(p.id)) || null });
   }
-  const home = cfg.home.enabled ? createHome({ home: cfg.home, tunnelFile: cfg.home.tunnel_file, principals, policy: cfg.policy, audit, log, demo, moveTo: cfg.home.moving && cfg.caldav?.import_password ? { calendars: { home: cfg.caldav.url.replace(/\/*$/, '/'), user: cfg.caldav.import_username, password: cfg.caldav.import_password, zone: cfg.caldav.timezone } } : null, album: cfg.home.photos && !demo && cfg.immich?.view_key ? new ImmichView(cfg.immich) : null, englishOnly: demo ? false : cfg.immich?.english_only ?? true, llm: cfg.home.assistant && !demo ? new Llm(cfg.llm) : null, llmUrl: cfg.llm?.url, llmAtHome: cfg.llm?.at_home === true, depositTo: cfg.home.deposit && !demo ? { url: cfg.paperless.url, token: secret('PAPERLESS_DEPOSIT_TOKEN') } : null }) : null;
+  const home = cfg.home.enabled ? createHome({ home: cfg.home, tunnelFile: cfg.home.tunnel_file, atHome: homeEntrance(cfg.home.entrance), principals, policy: cfg.policy, audit, log, demo, moveTo: cfg.home.moving && cfg.caldav?.import_password ? { calendars: { home: cfg.caldav.url.replace(/\/*$/, '/'), user: cfg.caldav.import_username, password: cfg.caldav.import_password, zone: cfg.caldav.timezone } } : null, album: cfg.home.photos && !demo && cfg.immich?.view_key ? new ImmichView(cfg.immich) : null, englishOnly: demo ? false : cfg.immich?.english_only ?? true, llm: cfg.home.assistant && !demo ? new Llm(cfg.llm) : null, llmUrl: cfg.llm?.url, llmAtHome: cfg.llm?.at_home === true, depositTo: cfg.home.deposit && !demo ? { url: cfg.paperless.url, token: secret('PAPERLESS_DEPOSIT_TOKEN') } : null }) : null;
   const srv = createHttpServer({ server, token, calendarToken, sources, members, home, cfg, log });
   if (home && cfg.home.tunnel_file) { home.tunnel(); setInterval(home.tunnel, 15e3).unref(); } // an old list opens to nobody
   if (home?.push) { home.push.start(); log(`notifications to the phones every day at ${cfg.home.notifications_at} (${cfg.home.timezone})`); }

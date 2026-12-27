@@ -58,6 +58,7 @@ Le tunnel arrive dans le conteneur de l'entrée, sans transfert de paquets ; `li
    - 5 jours avant : « Ouvrez Hearthold une fois à la maison avant le 12 mars pour continuer à y accéder dehors. »
    - Ensuite, dehors : « Pour votre sécurité, l'accès hors de la maison s'est arrêté. Il reprendra dès que vous ouvrirez Hearthold à la maison. » Rien à scanner de nouveau.
    - La box retire la clé ; elle la remet quand le téléphone revient par l'entrée de la maison.
+   - **Écrit côté box le 27/12/2026**, voir la dernière section. Reste à l'application : dire elle-même le second texte, puisque la page ne s'ouvre plus dehors.
 5. **Le tunnel revient seul**, chaque cas essayé : redémarrage du conteneur, de Docker, de la machine, et `box update`.
 6. **Éteint par défaut, activé téléphone par téléphone.**
 7. **Un seul tunnel dans l'application Android**, partagé par la page et la vérification en arrière-plan. Deux tunnels ouverts avec la même clé se prennent la place l'un de l'autre : la page se coupe pendant une vérification.
@@ -79,3 +80,14 @@ Souhaitable : retirer un téléphone depuis un autre téléphone de tout le foye
 - **Service tué : fermé en 0,14 s. Service figé : fermé en 28 s** (mesuré ; le délai réglé est de 30 s). Pendant ce temps, `box devices remove` coupe quand même le téléphone : la commande retire sa clé elle-même. Un téléphone qui se retire lui-même (« Ne plus relier ») perd tout de suite son droit sur l'écran du foyer, mais sa clé reste jusqu'à la fermeture : il peut finir de recevoir un fichier déjà commencé, et revoir la page qui demande un code, rien d'autre. Même chose pour un téléphone oublié trop longtemps.
 - **Pendant une mise à jour, personne n'entre** tant que la nouvelle version n'est pas vérifiée, comme pour le reste de la box. Trouvé en essayant : le tunnel rouvrait avant la fin des contrôles. L'essai échoue avec l'ancien code.
 - **Attaqué par W2 le 27/12/2026, corrigé** : chemins `//home/…` ; 3 000 certificats créés à la demande, 48 Mo en 17 s (un seul maintenant, pour 10.77.0.1) ; liste remplacée par un tube, un lien ou un fichier sans fin, lue par root (lecture bornée, liens refusés) ; retrait annoncé alors que `wg` avait échoué, et de même Docker ou `ip` (un échec dit non, et ferme). L'entrée n'a plus de route vers Internet.
+
+## Les 30 jours hors de la maison, écrits le 27/12/2026
+
+Essayé avec une horloge simulée, puis avec les deux vrais Caddy sur de vrais réseaux Docker. **Pas essayé** : le vrai tunnel, une vraie box, un téléphone.
+
+- **Ce qui compte** : une ouverture de l'écran du foyer par l'entrée de la maison, ou le code scanné à la maison. La vérification en arrière-plan ne compte pas. À 30 jours, la clé sort de la liste en 15 s au plus ; à la prochaine ouverture à la maison, elle y revient tout de suite, avec la même adresse. Le téléphone reste relié à la maison.
+- **Comment la box reconnaît l'entrée de la maison** : l'adresse de la connexion doit être celle du service `caddy`, et l'adresse du téléphone, écrite par ce Caddy, celle d'un réseau privé. L'entrée du tunnel est sur un autre réseau : elle ne peut pas se faire passer pour l'autre, même avec de faux en-têtes (essayé). Dans le doute, ce n'est pas la maison.
+- **Horloge fausse** : reculée, l'accès se ferme jusqu'à ce qu'elle soit juste ; partie loin dans le futur puis corrigée, il se ferme jusqu'à une ouverture à la maison. Un recul de moins d'une heure environ peut passer inaperçu. Date absente ou abîmée, disque plein : fermé.
+- **Prévenir** : cinq jours avant, sur l'écran du foyer et, si les notifications sont activées, une fois par l'application.
+- **Ce qui compte aussi comme la maison** : le VPN (`box remote`), et un autre proxy de la maison placé devant la box. Un téléphone volé qui a aussi le VPN prolonge donc ses 30 jours ; il avait déjà l'accès sans le tunnel.
+- **Reste** : un voleur entré dans le réseau de la maison (Wi-Fi) prolonge aussi. Retirer le téléphone avec `box devices remove` reste la vraie réponse.
