@@ -235,7 +235,7 @@ releases() { # releases holding a signed archive; pre-releases only for a box al
   list=$(curl -sSL --proto '=https' --max-time 30 -w '\n%{http_code}' "https://api.github.com/repos/$REPO/releases?per_page=30") || offline "cannot reach GitHub to look for a new release"
   case "${list##*$'\n'}" in
     200) : > "$WORK/auto.online" ;;
-    403|429) offline "GitHub limits the requests coming from this connection (often shared with others): try again in an hour" ;;
+    403|429) followed; return ;;
     *) offline "GitHub does not answer as expected (${list##*$'\n'}): try again later" ;;
   esac
   list=$(printf '%s' "$list" | grep -oE '"browser_download_url": *"[^"]+"' | sed -E 's/.*"([^"]+)"$/\1/') || true
@@ -244,6 +244,24 @@ releases() { # releases holding a signed archive; pre-releases only for a box al
     case "$v:$FROM" in *-*:*-*|*-*:) ;; *-*:*) continue ;; esac
     printf '%s\n' "$v"
   done
+}
+# GitHub answers its API sixty times an hour to one address, which many homes may share: a box could stay without updates, night
+# after night. The public feed has no such limit. It names versions, not their files: each newer one is looked at. A file that is
+# not there (404) leaves its version out; any other answer tells nothing, and a version forgotten would begin its wait again.
+followed() {
+  local list v a code
+  list=$(curl -fsSL --proto '=https' --max-time 30 "https://github.com/$REPO/releases.atom" 2>/dev/null | sed -nE "s#.*<link [^>]*href=\"https://github.com/$REPO/releases/tag/v([0-9][0-9A-Za-z.-]*)\".*#\1#p") || true
+  [ -n "$list" ] || offline "GitHub limits the requests coming from this connection (often shared with others): try again in an hour"
+  for v in $list; do
+    case "$v:$FROM" in *-*:*-*|*-*:) ;; *-*:*) continue ;; esac
+    if [ -n "$FROM" ] && ! newer "$v" "$FROM"; then continue; fi
+    for a in "" .sigstore.json; do
+      code=$(curl -sSIL --proto '=https' --max-time 30 -o /dev/null -w '%{http_code}' "https://github.com/$REPO/releases/download/v$v/hearthold-box-$v.tar.gz$a" 2>/dev/null) || code=000
+      case "$code" in 200) ;; 404) continue 2 ;; *) offline "GitHub does not answer as expected ($code): try again later" ;; esac
+    done
+    printf '%s\n' "$v"
+  done
+  : > "$WORK/auto.online"
 }
 latest() {
   local list v best=""

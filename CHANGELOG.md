@@ -9,6 +9,15 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 - **Application Android**, à l'essai : elle ouvre l'écran du foyer **sans certificat à installer**, car le QR code de `box devices add` porte maintenant l'empreinte de la box. « Partager » vers Paperless, et le message du jour demandé à la box par le téléphone lui-même, sans Google ni relais. Android 10 au minimum. Essayée sur un téléphone virtuel seulement, pas encore sur un vrai : [android/README.md](android/README.md).
 - Application Android : un **verrou** (empreinte, visage ou code du téléphone) à l'ouverture, puis après une minute d'absence, si le téléphone a un code.
 
+## [0.15.1-alpha.1] - 2026-12-27
+
+### Corrigé
+
+- **Scan d'une feuille froissée** : ses bords courbes sont suivis et redressés. Avant, un bout de table restait sur les côtés et les lignes penchaient. Un premier vrai scan, avec un Galaxy S23, l'a montré. Un bandeau ou un cadre imprimé jusqu'au bord n'est pas coupé, et les coins posés à la main sur une partie de la page sont respectés.
+- **Coins de la feuille** mieux trouvés à côté d'une table claire, sous l'ombre du téléphone ou avec un bandeau foncé en haut de page. Quand un bord se voit mal, l'écran « Ajuster les bords » s'ouvre directement, au lieu de proposer une page fausse.
+- **Installation** : quand GitHub limite les demandes venant de la même adresse, `get.sh` trouve la version par le flux public au lieu de s'arrêter. La signature est vérifiée comme avant.
+- **Mise à jour** : même chose pour `box update` et les mises à jour de nuit. Une box dont l'adresse est partagée avec beaucoup d'autres pouvait rester sans mise à jour, nuit après nuit.
+
 ## [0.15.0-alpha.1] - 2026-12-27
 
 ### Ajouté
@@ -20,7 +29,6 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ### Corrigé
 
-- `box devices add` sur une box passée à un nom de domaine : elle ne demande plus d'installer l'ancien certificat, qui ne sert plus.
 - Un nom d'outil qui n'est pas du texte est refusé, au lieu d'une erreur interne.
 - Une adresse écrite avec deux barres (`//home/…`) est refusée. Elle était lue comme une autre, ce qui contournait un filtre par chemin placé devant Hearthold ; les clés restaient demandées.
 

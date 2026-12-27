@@ -3,14 +3,16 @@
 const A4 = 297 / 210, LONG = 2339; // A4 at 200 dots per inch: enough to be read, light enough to be sent
 
 const luma = (d, i) => (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+/** How white: a light wood has as much light as paper in a shadow, not as much of its weakest colour. */
+const white = (d, i) => Math.min(d[i], d[i + 1], d[i + 2]);
 
 /** A small grey copy: each pixel is the mean of what it stands for. */
-function small({ data, width, height }, long) {
+function small({ data, width, height }, long, read = luma) {
   const k = Math.max(1, Math.max(width, height) / long), w = Math.max(1, Math.floor(width / k)), h = Math.max(1, Math.floor(height / k)), g = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     let s = 0, n = 0;
     const y1 = Math.min(height, Math.ceil((y + 1) * k)), x1 = Math.min(width, Math.ceil((x + 1) * k)), step = Math.max(1, k >> 2);
-    for (let v = Math.floor(y * k); v < y1; v += step) for (let u = Math.floor(x * k); u < x1; u += step) { s += luma(data, (v * width + u) * 4); n++; }
+    for (let v = Math.floor(y * k); v < y1; v += step) for (let u = Math.floor(x * k); u < x1; u += step) { s += read(data, (v * width + u) * 4); n++; }
     g[y * w + x] = s / n;
   }
   return { g, w, h, k };
@@ -32,28 +34,85 @@ function split(g) {
 const area = (q) => Math.abs(q.reduce((s, [x, y], i) => { const [u, v] = q[(i + 1) % 4]; return s + x * v - u * y; }, 0)) / 2;
 
 /** The four corners of the sheet, or null when it does not stand out: a white table, a sheet larger than the picture. */
-export function findSheet(image) {
-  const { g, w, h, k } = small(image, 320), { at, gap } = split(g);
-  if (gap < 35) return null;
-  // The largest bright area. Writing makes holes in it, which change nothing to its corners.
-  const seen = new Uint8Array(w * h), stack = [];
+export const findSheet = (image) => locate(image)?.corners ?? null;
+
+/** { corners, sure } or null. Not sure: a side is not seen all along (a table as light as the paper on one side, a folded corner), the person looks first. */
+export function locate(image) {
+  const [r, g, b] = [0, 1, 2].map((l) => small(image, 320, (d, i) => d[i + l])), { w, h, k } = r, size = w * h, rgb = [r.g, g.g, b.g];
+  const colour = (u, v) => { const x = Math.floor(u), y = Math.floor(v); return x < 0 || y < 0 || x >= w || y >= h ? null : rgb.map((c) => c[y * w + x]); };
+  let best = null;
+  // How white first; a coloured sheet is not white: its light is then what tells.
+  for (const read of [(i) => Math.min(rgb[0][i], rgb[1][i], rgb[2][i]), (i) => (rgb[0][i] * 77 + rgb[1][i] * 150 + rgb[2][i] * 29) >> 8]) {
+    const f = Uint8Array.from({ length: size }, (_, i) => read(i)), { at, gap } = split(f);
+    if (gap < 35) continue;
+    const top = split(f.filter((v) => v > at)), more = top.gap >= 12 ? [[top.at, 255], [at, top.at]] : []; // a light table on one side: between it and the paper there is another level
+    for (const [low, high] of [[at, 255], ...more]) {
+      const q = blob(f, w, h, low, high); if (!q) continue;
+      const full = whole(q, colour), seen = sides(full.q, colour), least = Math.min(...seen);
+      if (!best || least > best.least + 0.15) best = { q: full.q, least, doubt: full.doubt };
+    }
+    if (best && best.least >= SEEN) break;
+  }
+  if (!best) return null;
+  const { q } = best, cx = q.reduce((t, [x]) => t + x, 0) / 4, cy = q.reduce((t, [, y]) => t + y, 0) / 4, IN = 0.992; // a hair inside: no line of the table along the page
+  const corners = q.map(([x, y]) => [Math.max(0, Math.min(image.width - 1, (cx + (x - cx) * IN) * k)), Math.max(0, Math.min(image.height - 1, (cy + (y - cy) * IN) * k))]);
+  return { corners, sure: best.least >= SEEN && !best.doubt };
+}
+
+/** The largest area of these levels, as four corners. Writing makes holes in it, which change nothing to them. */
+function blob(g, w, h, low, high) {
+  const seen = new Uint8Array(w * h), stack = [], on = (i) => g[i] > low && g[i] <= high;
   let best = null;
   for (let s = 0; s < g.length; s++) {
-    if (seen[s] || g[s] <= at) continue;
+    if (seen[s] || !on(s)) continue;
     const c = [[Infinity], [-Infinity], [-Infinity], [Infinity]]; // least x+y, most x−y, most x+y, least x−y
     let n = 0; seen[s] = 1; stack.push(s);
     while (stack.length) {
       const p = stack.pop(), x = p % w, y = (p - x) / w, a = x + y, b = x - y; n++;
       if (a < c[0][0]) c[0] = [a, x, y]; if (b > c[1][0]) c[1] = [b, x, y]; if (a > c[2][0]) c[2] = [a, x, y]; if (b < c[3][0]) c[3] = [b, x, y];
-      for (const q of [x && p - 1, x < w - 1 && p + 1, y && p - w, y < h - 1 && p + w]) if (q !== false && q !== 0 && !seen[q] && g[q] > at) { seen[q] = 1; stack.push(q); }
+      for (const q of [x && p - 1, x < w - 1 && p + 1, y && p - w, y < h - 1 && p + w]) if (q !== false && q !== 0 && !seen[q] && on(q)) { seen[q] = 1; stack.push(q); }
     }
     if (!best || n > best.n) best = { n, c };
   }
   if (!best) return null;
-  const q = best.c.map(([, x, y]) => [x, y]), size = area(q);
-  if (size < w * h * 0.15 || size > w * h * 0.97 || best.n < size * 0.6 || best.n > size * 1.15) return null; // not a sheet with four corners
-  const cx = q.reduce((t, [x]) => t + x, 0) / 4, cy = q.reduce((t, [, y]) => t + y, 0) / 4, IN = 0.992; // a hair inside: no line of the table along the page
-  return q.map(([x, y]) => [Math.min(image.width - 1, (cx + (x + 0.5 - cx) * IN) * k), Math.min(image.height - 1, (cy + (y + 0.5 - cy) * IN) * k)]);
+  const q = best.c.map(([, x, y]) => [x + 0.5, y + 0.5]), size = area(q);
+  return size < w * h * 0.15 || size > w * h * 0.97 || best.n < size * 0.6 || best.n > size * 1.15 || !convex(q) ? null : q; // not a sheet with four corners
+}
+
+const SEEN = 0.75, SIDES = [(p, t) => [p, t], (p, t) => [t, 1 - p], (p, t) => [1 - p, t], (p, t) => [t, p]]; // left, bottom, right, top: p from outside to inside
+const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const place = ([a, b, c, d, e, f, m, n], u, v) => { const z = m * u + n * v + 1; return [(a * u + b * v + c) / z, (d * u + e * v + f) / z]; };
+
+/** For each side, the part of it along which the colour changes right there, from what is outside to the paper; nothing when that fails beside a corner: folded, or
+ * under a thumb. Out of the picture, nothing contradicts it. */
+function sides(q, colour) {
+  const m = onto(q);
+  return SIDES.map((at) => {
+    const seen = Array.from({ length: 31 }, (_, i) => { const t = (i + 1) / 32, [o, a, b, p] = [-0.055, -0.03, 0.03, 0.055].map((x) => colour(...place(m, ...at(x, t)))); if (!o || !p) return true; const d = apart(o, p); return d > 18 && (!a || apart(o, a) < d / 2) && (!b || apart(p, b) < d / 2); });
+    return [seen.slice(0, 3), seen.slice(-3)].some((l) => !l.includes(true)) ? 0 : seen.filter(Boolean).length / 31;
+  });
+}
+
+/** A dark band printed along a side, or a shadow on it, is left out by the light. It belongs to the sheet when it is exactly as wide:
+ * beside it, on both sides, there is the table. → the corners, and whether something there remains in doubt */
+function whole(q, colour) {
+  let doubt = false;
+  for (const at of SIDES) {
+    const m = onto(q); let end = 0, dark = 0;
+    for (let p = -0.01, miss = 0; p > -0.3 && miss < 2; p -= 0.005) {
+      const beside = [-0.08, 1.08].map((t) => colour(...place(m, ...at(p, t)))); if (!beside[0] || !beside[1]) break;
+      let n = 0, shade = 0;
+      for (let i = 1; i < 20; i++) {
+        const c = colour(...place(m, ...at(p, i / 20))); if (!c) continue;
+        if (beside.some((o) => apart(c, o) <= 25)) continue;
+        n++; shade += beside.some((o) => { const s = (c[0] + c[1] + c[2]) / (o[0] + o[1] + o[2] + 1); return s < 1 && apart(c, o.map((x) => x * s)) < 15; }); // the table in the shadow of the sheet
+      }
+      if (n < 15) miss++; else { miss = 0; if (shade > n / 2) dark = -p; else end = p; }
+    }
+    if (dark > 0.025 && dark > -end) doubt = true;
+    if (end < -0.012) { const c = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => { const t = [0, 1].find((x) => at(0, x)[0] === u && at(0, x)[1] === v); return place(m, ...(t === undefined ? [u, v] : at(end, t))); }); if (convex(c)) q = c; }
+  }
+  return { q, doubt };
 }
 
 /** Four corners in order, none folded inside: what can be straightened. */
@@ -66,16 +125,48 @@ function onto([[x0, y0], [x1, y1], [x2, y2], [x3, y3]]) {
   return [x1 - x0 + g * x1, x3 - x0 + h * x3, x0, y1 - y0 + g * y1, y3 - y0 + h * y3, y0, g, h];
 }
 
-/** The sheet seen from the front. Close to A4, it is made A4. */
-export function straighten({ data, width, height }, corners) {
+const STEPS = 48, OUT = 0.1, DEEP = 0.1;
+/** How far the real edge of the paper is from the straight line between two corners, along each side: a creased sheet has no straight edge.
+ * In parts of the page, positive towards the inside. A side that cannot be read well (white table, dark frame printed on the edge) stays straight. */
+function edges(image, [a, b, c, d, e, f, m, n]) {
+  const { g, w, h, k } = small(image, 1000, white), none = () => new Float32Array(STEPS + 1);
+  const level = (u, v) => { const z = m * u + n * v + 1, x = Math.floor((a * u + b * v + c) / z / k), y = Math.floor((d * u + e * v + f) / z / k); return x < 0 || y < 0 || x >= w || y >= h ? null : g[y * w + x]; };
+  /** The tint at a place of the page: how far red is from green and from blue. */
+  const tint = (u, v) => { const z = m * u + n * v + 1, x = Math.floor((a * u + b * v + c) / z), y = Math.floor((d * u + e * v + f) / z), o = (y * image.width + x) * 4, l = image.data; return x < 0 || y < 0 || x >= image.width || y >= image.height ? null : [l[o] - l[o + 1], l[o] - l[o + 2]]; };
+  return SIDES.map((place) => {
+    const found = [], rank = (from, to, t, r) => { const l = []; for (let p = from; p < to; p += 0.005) { const v = level(...place(p, t)); if (v !== null) l.push(v); } return l.sort((x, y) => x - y)[Math.floor(l.length * r)]; };
+    const outside = Array.from({ length: STEPS + 1 }, (_, i) => rank(-OUT, -0.02, i / STEPS, 0.25)).filter((x) => x !== undefined).sort((x, y) => x - y), table = outside[outside.length >> 1];
+    if (table === undefined) return none();
+    for (let i = 0; i <= STEPS; i++) {
+      const t = Math.min(0.995, Math.max(0.005, i / STEPS)), paper = rank(0.02, 0.25, t, 0.75), least = (paper + table) / 2; let run = 0, out = false, edge = null;
+      for (let p = -OUT; p < DEEP && edge === null; p += 0.001) { const v = level(...place(p, t)); if (v !== null && v <= least) { out = true; run = 0; } else if (v !== null && out && ++run > 12) edge = p - 0.012; }
+      found.push(paper - table < 30 ? null : edge);
+    }
+    if (found.filter((x) => x === null).length > STEPS / 6) return none();
+    const near = (l, i, r) => l.slice(Math.max(0, i - r), i + r + 1).filter((x) => x !== null).sort((x, y) => x - y), middle = found.map((_, i) => { const l = near(found, i, 2); return l.length ? l[l.length >> 1] : 0; });
+    if (middle.some((x, i) => i && Math.abs(x - middle[i - 1]) > 0.012)) return none(); // paper bends, it does not jump: this is something printed
+    // Between the line and a deep edge there must be the table: another tint is a wave of colour printed there.
+    const deep = middle.map((x, i) => [x, i / STEPS]).filter(([x, t]) => x > 0.015 && t > 0 && t < 1), other = deep.filter(([x, t]) => { const l = tint(...place(x / 2, t)), o = tint(...place(-0.04, t)); return l && o && Math.hypot(l[0] - o[0], l[1] - o[1]) > 40; });
+    if (other.length > deep.length / 3) return none();
+    // The line goes through the corners: far from them already there, this is a band printed along the whole side, a striped table, or corners put by hand on a part of the page.
+    if ([1, STEPS - 1].some((i) => middle[i] < -0.02 || middle[i] > 0.012)) return none();
+    return Float32Array.from(middle, (_, i) => { const l = near(middle, i, 1); return l.reduce((s, x) => s + x, 0) / l.length + 0.004; });
+  });
+}
+
+/** The sheet seen from the front, its creased edges made straight. Close to A4, it is made A4. */
+export function straighten(image, corners) {
+  const { data, width, height } = image;
   const side = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), [p, q, r, s] = corners;
   let w = Math.max(side(p, q), side(s, r)), h = Math.max(side(p, s), side(q, r));
   const wide = w > h, ratio = wide ? w / h : h / w;
   if (Math.abs(ratio / A4 - 1) < 0.15) { if (wide) h = w / A4; else w = h / A4; }
   const k = Math.min(1, LONG / Math.max(w, h)); w = Math.max(1, Math.round(w * k)); h = Math.max(1, Math.round(h * k));
-  const out = new Uint8ClampedArray(w * h * 4), [a, b, c, d, e, f, m, n] = onto(corners);
+  const out = new Uint8ClampedArray(w * h * 4), flat = onto(corners), [a, b, c, d, e, f, m, n] = flat;
+  const along = (side, size) => Float32Array.from({ length: size }, (_, i) => { const p = (i + 0.5) / size * STEPS, j = Math.min(STEPS - 1, p | 0); return side[j] + (side[j + 1] - side[j]) * (p - j); });
+  const [left, bottom, right, top] = edges(image, flat).map((side, i) => along(side, i % 2 ? w : h));
   for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o += 4) {
-    const u = (x + 0.5) / w, v = (y + 0.5) / h, z = m * u + n * v + 1;
+    const s0 = (x + 0.5) / w, t0 = (y + 0.5) / h, u = s0 + left[y] * (1 - s0) - right[y] * s0, v = t0 + top[x] * (1 - t0) - bottom[x] * t0, z = m * u + n * v + 1;
     const X = Math.max(0, Math.min(width - 1.001, (a * u + b * v + c) / z)), Y = Math.max(0, Math.min(height - 1.001, (d * u + e * v + f) / z));
     const i = X | 0, j = Y | 0, s1 = X - i, t = Y - j, at = (j * width + i) * 4, under = height > 1 ? width * 4 : 0;
     for (let l = 0; l < 3; l++) out[o + l] = (data[at + l] * (1 - s1) + data[at + 4 + l] * s1) * (1 - t) + (data[at + under + l] * (1 - s1) + data[at + under + 4 + l] * s1) * t;
