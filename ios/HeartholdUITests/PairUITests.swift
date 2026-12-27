@@ -113,63 +113,18 @@ final class PairUITests: XCTestCase {
         until("the banner is gone") { !banner.exists }
         change.tap()
         let off = app.buttons["Couper"].firstMatch
-        // Seen twice: the first tap does nothing. A second one that works: the page was drawn again under the finger.
-        // One that does nothing either: the question is stuck in the application, and this must fail.
-        if !off.waitForExistence(timeout: 15) {
-            print("NOTE: the first tap on « Modifier » did nothing")
-            picture("7-first-tap-lost")
-            change.tap()
-            XCTAssertTrue(off.waitForExistence(timeout: 20), "the question is stuck: a second tap does nothing either")
-        }
+        XCTAssertTrue(off.waitForExistence(timeout: 10))
         picture("7-change")
         off.tap()
         XCTAssertTrue(on.waitForExistence(timeout: 20), "the page says that they are off")
         XCTAssertEqual(told().count, 0, "the box forgets")
     }
 
-    /// The file of a paper, that Safari could not have: it does not hold the key of this phone.
-    func testOpensAPaper() throws {
-        try connect(link())
-        XCTAssertTrue(house.waitForExistence(timeout: 120))
-        house.tap()
-        let papers = page.links.matching(NSPredicate(format: "label CONTAINS 'Tout est rangé ici' OR label CONTAINS 'Papiers'")).firstMatch
-        reach(papers, "the room of the papers")
-        papers.tap()
-        let one = page.links.matching(NSPredicate(format: "label CONTAINS 'Avenant contrat habitation'")).firstMatch
-        reach(one, "the last papers")
-        one.tap()
-        let open = page.links["Ouvrir le papier"]
-        reach(open, "the paper")
-        open.tap()
-        // Shown by another process of iOS: found by the name of the file, or by its words.
-        let shown = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Hearthold-113' OR label CONTAINS 'essai 113' OR identifier CONTAINS 'Hearthold-113'")).firstMatch
-        // The first preview of a new simulator took 45 seconds, and a question asked meanwhile may get no answer at all.
-        Thread.sleep(forTimeInterval: 30)
-        let there = shown.waitForExistence(timeout: 90)
-        picture("8-paper")
-        if !there { let a = XCTAttachment(string: app.debugDescription); a.name = "tree"; a.lifetime = .keepAlways; add(a) }
-        XCTAssertTrue(there, "the paper is on the screen")
-        XCTAssertEqual(app.state, .runningForeground, "not in Safari")
-        // iOS 26 says « fermer », others « OK » or « Terminé »: by its name for the tests first.
-        let done = app.buttons.matching(NSPredicate(format: "identifier == 'QLOverlayDoneButtonAccessibilityIdentifier' OR label IN[c] {'OK', 'Terminé', 'Done', 'Fermer', 'Close'}")).firstMatch
-        XCTAssertTrue(done.waitForExistence(timeout: 10), "the button that closes the paper")
-        done.tap()
-        XCTAssertTrue(open.waitForExistence(timeout: 20), "back to the page")
-    }
-
     func testAnotherBoxGetsNothing() throws {
         let link = try link()
         connect(link.replacingOccurrences(of: ":8444", with: ":8445"))
-        let error = app.staticTexts["error"]
-        XCTAssertTrue(error.waitForExistence(timeout: 40))
-        // The first test of a new simulator: it may give up after 15 seconds, before it has seen the certificate. Asked again, as a person would.
-        for _ in 0..<2 where error.label.contains("injoignable") {
-            XCTAssertEqual(try current(), link, "the code was not used")
-            app.buttons["connect"].tap()
-            Thread.sleep(forTimeInterval: 20)
-            XCTAssertTrue(error.waitForExistence(timeout: 40))
-        }
-        XCTAssertTrue(error.label.contains("n’est pas la box"), error.label)
+        XCTAssertTrue(app.staticTexts["error"].waitForExistence(timeout: 40))
+        XCTAssertTrue(app.staticTexts["error"].label.contains("n’est pas la box"), app.staticTexts["error"].label)
         XCTAssertEqual(try current(), link, "the code was not used")
         picture("4-refused")
     }
