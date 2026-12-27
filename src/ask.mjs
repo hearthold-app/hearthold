@@ -108,7 +108,7 @@ export function createAssistant({ llm, url = null, atHome = false, policy, state
         const r = await paid([{ role: 'system', content: letterPrompt(lang) }, { role: 'user', content: JSON.stringify({ title: d.title, from: d.correspondent, received: d.created, text: d.text }) }], [], ANSWER);
         if (!r) return { error: 'limit' };
         if (!still()) return { error: 'gone' };
-        const said = checkLetter(parseJson(r.text), `${d.title}\n${d.text}`);
+        const said = checkLetter(parseJson(r.text), `${d.title}\n${d.text}`, d.date);
         return said ? { ...said, partial: d.truncated || undefined } : { error: 'model' };
       });
     },

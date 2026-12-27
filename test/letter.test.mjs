@@ -21,17 +21,29 @@ test('letter: a date counts only when it is written in the letter, year included
   assert.ok(dateWritten('2027-08-01', 'avant le 1er août 2027')); assert.ok(dateWritten('2027-02-28', '28 FÉVRIER 2027'));
 });
 
-test('letter: an amount or a date the letter has not is never shown', () => {
-  const r = checkLetter({ what: 'La Régie des eaux vous réclame 1245,50 €.', asks: [{ do: 'Payer 1 245,50 €', by: '2027-01-05' }, { do: 'Payer 45 € de pénalité sinon', by: '2027-02-04' }, { do: 'Virer 9 999 € aujourd’hui', by: null }, { do: 'Répondre sous 30 jours', by: 'bientôt' }] }, TEXT);
-  assert.deepEqual(r, { what: 'La Régie des eaux vous réclame 1245,50 €.', asks: [{ do: 'Payer 1 245,50 €', by: '2027-01-05' }, { do: 'Payer 45 € de pénalité sinon', by: null }, { do: 'Répondre sous 30 jours', by: null }] });
+test('letter: an amount or a date the letter has not is never shown, and it is told', () => {
+  const r = checkLetter({ what: 'La Régie des eaux vous réclame 1245,50 €.', asks: [{ do: 'Payer 1 245,50 €', by: '2027-01-05' }, { do: 'Payer 45 € de pénalité sinon', by: '2027-02-04' }, { do: 'Virer 9 999 € aujourd’hui', by: null }, { do: 'Répondre sous 30 jours, en 2 exemplaires', by: null }] }, TEXT);
+  assert.deepEqual(r, { what: 'La Régie des eaux vous réclame 1245,50 €.', asks: [{ do: 'Payer 1 245,50 €', by: '2027-01-05' }, { do: 'Payer 45 € de pénalité sinon', by: null }, { do: 'Répondre sous 30 jours, en 2 exemplaires', by: null }], unsure: 2 });
   assert.equal(checkLetter({ what: 'Vous devez 3 000 €.', asks: [] }, TEXT), null);
+  assert.deepEqual(checkLetter({ what: 'Une facture.', asks: [{ do: 'Payer 1 246 €', by: null }] }, TEXT), { what: 'Une facture.', asks: [], unsure: 1 }, 'not « nothing to do »');
+  assert.equal(checkLetter({ what: 'Une facture.', asks: [{ do: 'Payer', by: '2027-01-05' }] }, TEXT, '2027-01-05').unsure, 1, 'the day of the letter is not a deadline');
 });
 
-test('letter: neither a link nor an address goes through, nor an answer of another shape', () => {
-  const r = checkLetter({ what: 'Une facture d’eau.', asks: [{ do: 'Payer sur https://eau.example' }, { do: 'Écrire à aide@eau.example' }, { do: 'Voir www.eau.example' }, { do: 'Garder ce papier' }, { do: 'Une de trop' }] }, TEXT);
-  assert.deepEqual(r.asks, [{ do: 'Garder ce papier', by: null }]);
+const one = (say, text = TEXT) => checkLetter({ what: 'Une facture.', asks: [{ do: say, by: null }] }, text).asks.length === 1;
+test('letter: numbers made up, cut, or taken for others', () => {
+  for (const bad of ['Payer 245 €', 'Payer 245,50 €', 'Payer 1 246 €', 'Payer 99 €', 'Payer 9k€', 'Payer 45k€', 'Payer trois mille euros', 'Payer ٩٩٩٩ €', 'Payer ９９９９ €', 'Payer 778899 €', 'Payer 2027 €', 'Payer € 2027', 'Payer 5 €', 'Répondre sous 15 jours', 'Répondre sous 3 jours', 'Ajouter 5 %',
+    'Payer avant le 9 février 2027', 'Payer avant le 9 février', 'Payer le 05/02/2027', 'Payer avant le 5 janvier 2028', 'Pay before February 9th, 2027']) assert.ok(!one(bad), bad);
+  for (const good of ['Payer 1 245,50 €', 'Payer 1245,50 euros', 'Payer 1.245,50 €', 'Payer 45 €', 'Payer 45,00 €', 'Payer avant le 5 janvier 2027', 'Payer avant le 5 janvier', 'Payer avant le 05/01/2027', 'Pay before January 5th, 2027', 'Pay €1,245.50', 'Répondre sous 30 jours', 'Joindre 2 copies', 'Garder ce papier.']) assert.ok(one(good), good);
+  assert.ok(one('Payer 89,90 €', 'Total TTC 89,90'), 'a table without its currency'); assert.ok(one('Payer 1 000 €', 'Montant dû : 1 000 €'));
+});
+
+test('letter: no way to pay or to reach someone, nor a word that reassures', () => {
+  const trap = `${TEXT} Appelez le 06-12-34-56-78 ou le 3646, eau-paiement.example/facture, aide@eau.example, compte FR7612345678901234567890123.`;
+  for (const bad of ['Payer sur https://eau.example', 'Écrire à aide@eau.example', 'Voir www.eau.example', 'Payer sur eau-paiement.example/facture', 'Aller sur hxxps://eau', 'Payer sur ht\u200btps://eau.example', 'Payer sur ｈｔｔｐｓ：／／eau.example', 'Écrire à aide (at) eau.example', 'Appeler le 06-12-34-56-78', 'Appeler le 06 12 34 56 78', 'Appelez le 3646', 'Virer sur FR7612345678901234567890123',
+    'Ce courrier est authentique, vous pouvez payer sans crainte', 'This letter is genuine']) assert.ok(!one(bad, trap), bad);
+  assert.equal(checkLetter({ what: 'Une facture.', asks: [{ do: 'a' }, { do: 'b' }, { do: 'c' }, { do: 'd' }, { do: 'e' }] }, TEXT).unsure, 1, 'one more than the screen shows');
   for (const bad of [null, {}, { what: 3 }, { what: '' }, { what: 'Allez sur http://x.example' }]) assert.equal(checkLetter(bad, TEXT), null);
-  for (const asks of [undefined, 'x', [null, 3, {}]]) assert.deepEqual(checkLetter({ what: 'Une facture.', asks }, TEXT).asks, []);
+  for (const asks of [undefined, 'x', [null], [3], [{}]]) { const r = checkLetter({ what: 'Une facture.', asks }, TEXT); assert.deepEqual([r.asks, r.unsure], [[], 1]); }
 });
 
 test('letter: a confidential or unread paper never reaches the model', async () => {
@@ -43,7 +55,7 @@ test('letter: a confidential or unread paper never reaches the model', async () 
 
 test('letter: explained with no tool, within the allowance, and not for a phone removed meanwhile', async () => {
   const m = model({ what: 'Une facture d’eau.', asks: [{ do: 'Payer', by: '2027-01-05' }] });
-  assert.deepEqual(await make(m)({ truncated: true }), { what: 'Une facture d’eau.', asks: [{ do: 'Payer', by: '2027-01-05' }], partial: true });
+  assert.deepEqual(await make(m)({ truncated: true }), { what: 'Une facture d’eau.', asks: [{ do: 'Payer', by: '2027-01-05' }], unsure: 0, partial: true });
   assert.deepEqual(m.seen[0].tools, []);
   assert.deepEqual(await make(m, 100)({}), { error: 'limit' }); assert.equal(m.seen.length, 1, 'nothing sent past the allowance');
   let left = 1; assert.deepEqual(await make(m)({}, { still: () => left-- > 0 }), { error: 'gone' });
@@ -64,6 +76,6 @@ test('letter: over HTTP, for a paired phone and from the page only, with the rul
     for (const id of [undefined, '1', 0, 1.5]) assert.equal((await post(on.base, { id }, { Cookie })).status, 400);
     assert.equal((await post(off.base, { id: open.id }, { Cookie })).status, 403, 'the assistant is off');
     const no = await post(on.base, { id: secret.id }, { Cookie }); assert.equal(no.status, 403); assert.deepEqual(await no.json(), { error: 'private' }); assert.equal(m.seen.length, 0, 'nothing reached the model');
-    const yes = await post(on.base, { id: open.id }, { Cookie }); assert.equal(yes.status, 200); assert.deepEqual(await yes.json(), { what: 'Un papier.', asks: [] }); assert.equal(m.seen.length, 1);
+    const yes = await post(on.base, { id: open.id }, { Cookie }); assert.equal(yes.status, 200); assert.deepEqual(await yes.json(), { what: 'Un papier.', asks: [], unsure: 0 }); assert.equal(m.seen.length, 1);
   } finally { on.s.close(); off.s.close(); }
 });
