@@ -48,10 +48,13 @@ class MainActivity : LockedActivity() {
     override fun onStart() {
         super.onStart()
         val now = Box.load(this)
-        if (now == null) { startActivity(Intent(this, PairActivity::class.java)); finish(); return }
+        if (now == null) { pair(); finish(); return }
         Notices.again(this)
         if (web == null || intent.getBooleanExtra(PAIRED, false)) { intent.removeExtra(PAIRED); show(now) }
     }
+
+    /** Never two of these screens, one hiding the other. */
+    private fun pair() = startActivity(Intent(this, PairActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent) }
 
@@ -61,7 +64,10 @@ class MainActivity : LockedActivity() {
         web?.destroy()
         box = b
         verified = null
+        web = null
+        if (HomeNetwork.blocked(this, b.tls.host)) { blocked(); return }   // the page would look for the box a long time before giving up
         val view = WebView(this)
+        view.setBackgroundColor(getColor(R.color.page))   // not a black hole until the page comes
         view.settings.run {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -79,13 +85,20 @@ class MainActivity : LockedActivity() {
         view.loadUrl(b.home)
     }
 
+    private fun blocked(forGood: Boolean = false) {
+        frame.removeAllViews()
+        frame.addView(column(title(R.string.home_network_title), text(getString(if (forGood) R.string.home_network_settings else R.string.home_network_what)),
+            button(if (forGood) R.string.settings else R.string.allow) { if (forGood) HomeNetwork.settings(this) else requestPermissions(arrayOf(HomeNetwork.PERMISSION), NETWORK) }))
+    }
+
     /** Posted: a WebView is not destroyed from inside one of its own calls. */
     private fun message(view: WebView, text: Int) = frame.post {
         if (view !== web) return@post
         frame.removeAllViews()
         view.destroy()
         web = null
-        frame.addView(messageView(text, R.string.retry) { box?.let(::show) })
+        if (text == R.string.unreachable && HomeNetwork.refused(this)) blocked()
+        else frame.addView(messageView(text, R.string.retry) { box?.let(::show) })
     }
 
     /** After a tap in the page. The permission first, then the box. */
@@ -118,7 +131,7 @@ class MainActivity : LockedActivity() {
     private inner class Client(val b: Box) : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, r: WebResourceRequest): Boolean {
             if (same(b, r.url) && r.url.path == "/home/app/notifications") { if (r.hasGesture() && r.isForMainFrame) notices(); return true }
-            if (same(b, r.url) && r.url.path == "/home/app/pair") { if (r.hasGesture() && r.isForMainFrame) startActivity(Intent(this@MainActivity, PairActivity::class.java)); return true }
+            if (same(b, r.url) && r.url.path == "/home/app/pair") { if (r.hasGesture() && r.isForMainFrame) pair(); return true }
             if (same(b, r.url) && r.url.path == "/home/paper-file") {
                 val id = paperId(r.url.encodedQuery)
                 if (id != null && r.hasGesture() && r.isForMainFrame) startActivity(PaperActivity.of(this@MainActivity, id))
@@ -190,6 +203,7 @@ class MainActivity : LockedActivity() {
     override fun onRequestPermissionsResult(asked: Int, names: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(asked, names, results)
         if (asked == NOTICES && results.isNotEmpty()) { if (results[0] == PackageManager.PERMISSION_GRANTED) notices() else tell(R.string.notices_refused) }
+        if (asked == NETWORK && results.isNotEmpty()) { if (HomeNetwork.refused(this)) blocked(HomeNetwork.forGood(this)) else box?.let(::show) }
         if (asked != CAMERA) return
         val r = camera ?: return
         camera = null
@@ -218,5 +232,6 @@ class MainActivity : LockedActivity() {
         private const val FILES = 1
         private const val CAMERA = 2
         private const val NOTICES = 3
+        private const val NETWORK = 4
     }
 }

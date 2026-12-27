@@ -8,6 +8,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 - **Application Android**, à l'essai : elle ouvre l'écran du foyer **sans certificat à installer**, car le QR code de `box devices add` porte maintenant l'empreinte de la box. « Partager » vers Paperless, et le message du jour demandé à la box par le téléphone lui-même, sans Google ni relais. Android 10 au minimum. Essayée sur un téléphone virtuel seulement, pas encore sur un vrai : [android/README.md](android/README.md).
 - Application Android : un **verrou** (empreinte, visage ou code du téléphone) à l'ouverture, puis après une minute d'absence, si le téléphone a un code.
+- Application Android : un écran de liaison aux couleurs de la maison, qui dit où il en est et quoi faire quand ça échoue.
+
+### Corrigé
+
+- Application Android : sur **Android 17**, elle ne pouvait pas joindre la box. Elle demande maintenant l'accès aux appareils de la maison.
 
 ## [0.15.1-alpha.1] - 2026-12-27
 

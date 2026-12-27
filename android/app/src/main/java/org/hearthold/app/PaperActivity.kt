@@ -59,7 +59,7 @@ class PaperActivity : LockedActivity() {
 
     private fun open(box: Box, id: String) {
         stop()
-        frame.addView(column(text(getString(R.string.paper_opening)), button(R.string.cancel) { finish() }))
+        frame.addView(column(text(getString(R.string.paper_opening)), quiet(R.string.cancel) { finish() }))
         val failed = { why: Int -> runOnUiThread { if (!isDestroyed) { stop(); frame.addView(messageView(why, R.string.retry) { open(box, id) }) } } }
         worker.execute {
             try {
@@ -86,7 +86,7 @@ class PaperActivity : LockedActivity() {
         if (web == null) { stop(); frame.addView(messageView(R.string.paper_failed, R.string.retry, again)); return }
         reader?.close()
         reader = null
-        frame.addView(column(text(getString(R.string.paper_cut)), button(R.string.retry, again)).apply { setBackgroundColor(getColor(android.R.color.background_light)) },
+        frame.addView(column(text(getString(R.string.paper_cut)), button(R.string.retry, again)).apply { setBackgroundColor(getColor(R.color.page)) },
             FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
     }
 

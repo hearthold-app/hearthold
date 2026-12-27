@@ -40,13 +40,13 @@ class ShareActivity : Activity() {
         val files = shared()
         if (files.isEmpty()) { finish(); return }
         if (files.size > MOST) { say(R.string.share_most); return }   // never a part of them without saying so
-        fill(text(getString(R.string.share_ask), 22f), button(R.string.cancel) { finish() })
+        fill(text(getString(R.string.share_ask), 24f, 900), quiet(R.string.cancel) { finish() })
         thread {   // the other application may take its time to answer
             val names = files.map { name(it) }
             runOnUiThread {
-                if (!isFinishing) fill(text(getString(R.string.share_ask), 22f), *names.map { text(it) }.toTypedArray(),
+                if (!isFinishing) fill(text(getString(R.string.share_ask), 24f, 900), *names.map { text(it) }.toTypedArray(),
                     button(R.string.send) { send(box, files, names) }.apply { filterTouchesWhenObscured = true },   // not through a window laid over it
-                    button(R.string.cancel) { finish() })
+                    quiet(R.string.cancel) { finish() })
             }
         }
     }
@@ -74,10 +74,13 @@ class ShareActivity : Activity() {
 
     private fun send(box: Box, files: List<Uri>, names: List<String>) {
         val lines = names.map { text("$it : ${getString(R.string.sending)}") }
-        fill(*lines.toTypedArray(), button(R.string.close) { finish() })
+        fill(*lines.toTypedArray(), quiet(R.string.close) { finish() })
         thread {
             when (try { mayDeposit(box) } catch (_: Exception) { null }) {
-                null -> runOnUiThread { say(R.string.unreachable) }
+                null -> runOnUiThread {
+                    if (!HomeNetwork.refused(this)) say(R.string.unreachable)
+                    else { again = { send(box, files, names) }; blocked() }
+                }
                 false -> runOnUiThread { say(R.string.share_denied) }
                 true -> files.forEachIndexed { i, u ->
                     val state = try { upload(box, u, names[i]) } catch (_: Exception) { R.string.failed }
@@ -85,6 +88,17 @@ class ShareActivity : Activity() {
                 }
             }
         }
+    }
+
+    private var again: (() -> Unit)? = null
+
+    private fun blocked(forGood: Boolean = false) = fill(title(R.string.home_network_title), text(getString(if (forGood) R.string.home_network_settings else R.string.home_network_what)),
+        button(if (forGood) R.string.settings else R.string.allow) { if (forGood) HomeNetwork.settings(this) else requestPermissions(arrayOf(HomeNetwork.PERMISSION), 1) },
+        quiet(R.string.close) { finish() })
+
+    override fun onRequestPermissionsResult(asked: Int, names: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(asked, names, results)
+        if (results.isNotEmpty()) { if (HomeNetwork.refused(this)) blocked(HomeNetwork.forGood(this)) else again?.invoke() }
     }
 
     private fun mayDeposit(box: Box): Boolean = box.tls.open("/home/data").run {

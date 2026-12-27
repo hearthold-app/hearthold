@@ -1,0 +1,21 @@
+<!-- The other windows and the light of the door, then what stands in front of them. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="390dp" android:height="432dp" android:viewportWidth="390" android:viewportHeight="432">
+    <path android:pathData="M145 272h28a7 7 0 0 1 7 7v26a7 7 0 0 1 -7 7h-28a7 7 0 0 1 -7 -7v-26a7 7 0 0 1 7 -7z" android:fillColor="@color/window_lit" />
+    <path android:pathData="M159 272v40M138 291h42" android:strokeColor="@color/wall2" android:strokeWidth="4" />
+    <path android:pathData="M134 312h50v7h-50z" android:fillColor="@color/roof" />
+    <path android:pathData="M141 309a5 5 0 1 0 10 0a5 5 0 1 0 -10 0z" android:fillColor="#e4572e" />
+    <path android:pathData="M153 308a5 5 0 1 0 10 0a5 5 0 1 0 -10 0z" android:fillColor="#e4572e" />
+    <path android:pathData="M166 309a5 5 0 1 0 10 0a5 5 0 1 0 -10 0z" android:fillColor="#e4572e" />
+    <path android:pathData="M254 272h11a7 7 0 0 1 7 7v26a7 7 0 0 1 -7 7h-11a7 7 0 0 1 -7 -7v-26a7 7 0 0 1 7 -7z" android:fillColor="@color/window_lit" />
+    <path android:pathData="M259 272v40" android:strokeColor="@color/wall2" android:strokeWidth="3" />
+    <path android:pathData="M196 348h32l46 60H150z" android:fillColor="@color/window_lit" android:fillAlpha="0.3" />
+    <group android:translateX="-24" android:translateY="14">
+    <path android:pathData="M298 366q22 4 18-20" android:strokeColor="#f29a3f" android:strokeWidth="7" android:strokeLineCap="round" />
+    <path android:pathData="M270 370q-2-30 14-34 18 2 18 34z" android:fillColor="#f29a3f" />
+    <path android:pathData="M269 322l5 6h12l5-6 2 13q0 13-13 13t-13-13z" android:fillColor="#f29a3f" />
+    <path android:pathData="M281 370q-1-14 5-17 7 3 6 17z" android:fillColor="#ffe3c0" />
+    <path android:pathData="M273 334a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z" android:fillColor="#2b1b2e" />
+    <path android:pathData="M283 334a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z" android:fillColor="#2b1b2e" />
+    <path android:pathData="M278 339l2 2 2-2z" android:fillColor="#b63d1d" />
+    </group>
+</vector>

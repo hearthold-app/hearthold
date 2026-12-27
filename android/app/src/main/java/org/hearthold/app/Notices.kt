@@ -22,6 +22,7 @@ import org.json.JSONObject
 object Notices {
     private const val JOB = 1
     private const val NOTICE = 1
+    private const val SILENCED = 2
     private const val CHANNEL = "deadlines"
     private const val EVERY = 60 * 60_000L
 
@@ -60,17 +61,26 @@ object Notices {
         if (!shade(c).areNotificationsEnabled()) return   // refused in the settings of the phone: nothing is taken for seen
         val (code, body) = box.post("push", JSONObject().put("poll", true))
         if (code == 401) { stop(c); return }              // this phone was disconnected
+        wanted(c).edit().remove("told").apply()
         if (code != 200) return
         val notice = JSONObject(body).optJSONObject("notice") ?: return
-        show(c, notice.optString("title"), notice.optString("body"))
+        show(c, NOTICE, notice.optString("title"), notice.optString("body"))
         box.post("push", JSONObject().put("seen", notice.optJSONArray("keys") ?: JSONArray()))
     }
 
-    private fun show(c: Context, title: String, body: String) {
+    /** The right on the network of the home was taken back: the messages would stop without a word. Said once. */
+    fun silenced(c: Context) {
+        val box = Box.load(c) ?: return
+        if (wanted(c).getBoolean("told", false) || !HomeNetwork.blocked(c, box.tls.host)) return
+        wanted(c).edit().putBoolean("told", true).apply()
+        show(c, SILENCED, c.getString(R.string.home_network_title), c.getString(R.string.silenced))
+    }
+
+    private fun show(c: Context, number: Int, title: String, body: String) {
         val open = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         fun base() = Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.mark).setContentIntent(open).setAutoCancel(true)
         // On a locked screen that hides what is private: the name of the application only. The same number: announced again, it replaces.
-        shade(c).notify(NOTICE, base().setContentTitle(title).setContentText(body).setStyle(Notification.BigTextStyle().bigText(body))
+        shade(c).notify(number, base().setContentTitle(title).setContentText(body).setStyle(Notification.BigTextStyle().bigText(body))
             .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(base().setContentTitle(c.getString(R.string.app)).build()).build())
     }
 }
@@ -78,7 +88,7 @@ object Notices {
 class NoticeJob : JobService() {
     override fun onStartJob(p: JobParameters): Boolean {
         thread {
-            try { Notices.look(applicationContext) } catch (_: IOException) { /* away from home: next time */ } catch (_: org.json.JSONException) { }
+            try { Notices.look(applicationContext) } catch (_: IOException) { Notices.silenced(applicationContext) /* or away from home: next time */ } catch (_: org.json.JSONException) { }
             jobFinished(p, false)
         }
         return true

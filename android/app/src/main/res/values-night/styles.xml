@@ -1,6 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- The same, for the dark: the house at night. -->
     <color name="brand">#FFB98A</color>
+    <color name="on_brand">#1F1A43</color>
     <color name="page">#1F1A43</color>
+    <color name="ink">#F5EFFF</color>
+    <color name="soft">#C3B7E2</color>
+    <color name="line">#5A4F96</color>
+    <color name="card">#2E275C</color>
+    <color name="wash">#4B3563</color>
+    <color name="ember">#FFA3B5</color>
+    <color name="ember_wash">#55254A</color>
+    <color name="press">#33F5EFFF</color>
+    <color name="sky1">#0C1238</color>
+    <color name="sky2">#3B2F78</color>
+    <color name="hill1">#332A66</color>
+    <color name="hill2">#251F50</color>
+    <color name="hill3">#1A1640</color>
+    <color name="wall">#8D86BD</color>
+    <color name="wall2">#6D669E</color>
+    <color name="roof">#15112F</color>
+    <color name="tree">#120F2B</color>
+    <color name="sun">#F4F1FF</color>
+    <color name="window_lit">#FFCF5C</color>
+    <color name="window_off">#3F3870</color>
+    <item name="stars" type="dimen" format="float">1</item>
     <bool name="light">false</bool>
 </resources>

@@ -21,6 +21,7 @@ class NotTheBox(why: String) : Exception(why)
 
 /** The connection to one box. [root]: its authority, the only one accepted; null: a public domain, the authorities of the phone. */
 class BoxTls(val origin: String, root: X509Certificate?) {
+    val host: String = URL(origin).host
     private val factory = root?.let { r ->
         val only = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null); setCertificateEntry("box", r) }
         val trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(only) }

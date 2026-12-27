@@ -2,6 +2,16 @@
 
 Elle ouvre l'écran du foyer servi par la box, sans certificat à installer : le QR code de `box devices add` porte l'empreinte de la box. Android 10 au minimum. Pas de service Google, pas de compte, pas de relais.
 
+## Réseau de la maison
+
+Depuis Android 17, une application ne joint les appareils de la maison qu'avec l'accord de la personne (`ACCESS_LOCAL_NETWORK`, « Appareils à proximité »). **Sans lui, Android ne dit rien : la box ne répond pas**, au bout de dix secondes.
+
+- L'application l'explique, puis le demande au moment de relier. Refusé deux fois, il ne se donne plus que dans les paramètres : un bouton y mène, et la liaison reprend au retour.
+- Retiré plus tard : l'écran principal et « Partager » le redemandent. Le message du jour ne peut plus arriver : le téléphone le dit une seule fois.
+- Un nom de domaine qui mène à une adresse de la maison est concerné aussi. Un VPN, non.
+
+La police Nunito est celle de la page (licence OFL, `res/raw/nunito_ofl.txt`), et la maison celle de `src/home/house.mjs`.
+
 ## Verrou
 
 - **Verrou** : si le téléphone a un code, un schéma ou une empreinte, l'application le demande avant de montrer l'écran du foyer ou un papier, puis de nouveau après une minute hors de l'application. Le travail en cours n'est pas perdu : une page déjà photographiée ou un fichier choisi attendent sous le verrou. L'aperçu dans la liste des applications récentes est vide. Sans code sur le téléphone, elle s'ouvre directement.

@@ -39,12 +39,14 @@ class Box private constructor(val origin: String, rootDer: ByteArray?) {
             return Box(origin, s.getString("root", null)?.let { Base64.decode(it, Base64.NO_WRAP) })
         }
 
-        /** Not on the main thread. The code leaves the phone only once the box is recognised. */
+        /** Not on the main thread. The code leaves the phone only once the box is recognised. [found]: something answers, and is to be checked. */
         @SuppressLint("ApplySharedPref")   // the next screen reads it
-        fun pair(c: Context, link: Link): Box {
+        fun pair(c: Context, link: Link, found: () -> Unit): Box {
             val root = link.fingerprint?.let { BoxTls.root("https://${link.host}/hearthold-box-root.crt", it).encoded }
             val box = Box(link.origin, root)
+            if (root != null) found()
             box.tls.leaf()
+            if (root == null) found()
             val con = box.tls.open("/home/pair").apply {
                 requestMethod = "POST"
                 doOutput = true
