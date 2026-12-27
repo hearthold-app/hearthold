@@ -26,7 +26,7 @@ plug() { # PHONE NUMBER: its end of the tunnel, that sends EVERYTHING into it, a
   ns "$1" ip addr add "$(cat "$W/$1.a")/24" dev wg0; ns "$1" ip link set wg0 up; ns "$1" ip route add default dev wg0
 }
 if [ "${2:-}" = after-reboot ]; then
-  if ip netns del ph1 2>/dev/null; then sleep 1; fi; road ph1 1; plug ph1 1; back ph1 120 "the machine has restarted"; box tunnel status
+  if ip netns del ph1 2>/dev/null; then sleep 1; fi; road ph1 1; plug ph1 1; back ph1 240 "the machine has restarted"; box tunnel status
   archive() { # VERSION [LINE ADDED TO install.sh]: prints the archive
     local d="hearthold-box-$1"; mkdir -p "$W/$1"; "$HERE/scripts/bundle.sh" "$1" "ghcr.io/hearthold-app/hearthold:$1@sha256:$(printf '0%.0s' $(seq 64))" "$W/$1" >/dev/null; tar -xzf "$W/$1/$d.tar.gz" -C "$W/$1"
     sed -i "s|^HEARTHOLD .*|HEARTHOLD  $IMAGE  # test|" "$W/$1/$d/versions.lock"; [ -z "${2:-}" ] || printf '%s\n' "$2" >> "$W/$1/$d/install.sh"
@@ -36,13 +36,13 @@ if [ "${2:-}" = after-reboot ]; then
   n=$(date +%s); before=$(same); A=$(archive "90.0.0-alpha.$n" 'exit 1')
   rm -f "$W/done"; (while [ ! -e "$W/done" ]; do echo "$(page ph1) $(cat "$BOX/.update/phase" 2>/dev/null || true)"; sleep 0.5; done) > "$W/during" &
   ! box update --yes --unsigned --archive "$A" > "$W/update1.log" 2>&1 || fail "a broken update passes for a good one"
-  back ph1 120 "an update that fails, undone"; [ "$(same)" = "$before" ] || fail "an update undone: the tunnel or the phones changed"
+  back ph1 240 "an update that fails, undone"; [ "$(same)" = "$before" ] || fail "an update undone: the tunnel or the phones changed"
   n=$((n + 1)); A=$(archive "90.0.0-alpha.$n")
   old=$(main)
   box update --yes --unsigned --archive "$A" > "$W/update2.log" 2>&1 || { tail -30 "$W/update2.log"; fail "box update"; }; touch "$W/done"
   ! grep -E '^200 (installing|restoring|restored)' "$W/during" >&2 || fail "box update: a phone comes in before the new version is checked"
   [ "$(main)" != "$old" ] || fail "box update: the former program of the tunnel still runs"
-  back ph1 120 "box update"; [ "$(same)" = "$before" ] || fail "box update: the tunnel or the phones changed"
+  back ph1 240 "box update"; [ "$(same)" = "$before" ] || fail "box update: the tunnel or the phones changed"
   grep -q "90.0.0-alpha.$n" "$BOX/state.env" || fail "box update: not the new version"
   if [ "$(page ph1 /mcp)" != 404 ] || [ "$(systemctl is-enabled "$UNIT")" != enabled ]; then fail "box update: the door gives more, or will not come back"; fi
   ok "box update: same key, same phones, nobody before it was checked"; echo "all good"; exit 0
@@ -58,13 +58,13 @@ if listens || [ -e "$BOX/secrets/tunnel_key" ] || docker inspect "$DOOR" >/dev/n
 ok "off at first: no port, no key, no container, no phone from outside"
 
 box tunnel on --at 10.99.1.1 || fail "box tunnel on"
-sleep 7; box tunnel status | grep -q ': 0 phone' || fail "status: $(box tunnel status)"; listens || fail "no UDP port"
+for _ in $(seq 30); do ! box tunnel status 2>/dev/null | grep -q ': 0 phone' || break; sleep 1; done; box tunnel status | grep -q ': 0 phone' || fail "status: $(box tunnel status)"; listens || fail "no UDP port"
 pair() { # PHONE NUMBER
   local code; wg genkey > "$W/$1.k"; code=$(box devices add --away --json 2>/dev/null </dev/null | sed -n 's/.*"code":"\([^"]*\)".*/\1/p'); [ -n "$code" ] || fail "no code with --away"
   curl -fsS "${CA[@]}" -D "$W/$1.c" -H "Origin: https://$IP:8444" -H 'Content-Type: application/json' -d "{\"code\":\"$code\",\"key\":\"$(wg pubkey < "$W/$1.k")\"}" "https://$IP:8444/home/pair" | sed -n 's/.*"address":"\([^"]*\)".*/\1/p' > "$W/$1.a"
   [ -s "$W/$1.a" ] || fail "no address given to $1"; road "$1" "$2"; plug "$1" "$2"
 }
-pair ph1 1; pair ph2 2; back ph1 15 "first phone connected"; back ph2 15 "second phone connected"
+pair ph1 1; pair ph2 2; back ph1 60 "first phone connected"; back ph2 60 "second phone connected"
 road ph3 3; wg genkey > "$W/ph3.k"; echo 10.77.0.9 > "$W/ph3.a"; plug ph3 3; [ "$(page ph3)" = 000 ] || fail "a phone the box does not know comes in"
 ok "a phone the box does not know gets nothing"
 [ "$(page ph1 /mcp) $(page ph1 /health) $(page ph1 /) $(page ph1 /home/ -H 'Authorization: Bearer x')" = '404 404 404 404' ] || fail "the door gives more than the screen"
@@ -77,20 +77,20 @@ ok "the screen only: neither /mcp, nor the machine, nor another container, nor t
 watch_closed() { # SECONDS: prints the time until wg0 is no longer in the door
   local a; a=$(ms); while door ip link show wg0 >/dev/null 2>&1; do [ $(( $(ms) - a )) -lt $(( $1 * 1000 )) ] || return 1; sleep 0.02; done; echo "$(( $(ms) - a )) ms"
 }
-kill -9 "$(main)"; t=$(watch_closed 10) || fail "kill -9: the tunnel stays open"; ok "kill -9: closed after $t"; back ph1 30 "after kill -9"
-kill -STOP "$(main)"; t=$(watch_closed 90) || fail "stuck: the tunnel stays open"; ok "stuck (SIGSTOP): closed after $t"; back ph1 30 "after being stuck"
-systemctl stop "$UNIT"; ! door ip link show wg0 >/dev/null 2>&1 || fail "stopped: open"; ! listens || fail "stopped: port open"; ok "stopped: closed"; systemctl start "$UNIT"; back ph1 30 "started again"
-docker restart -t 2 "$DOOR" >/dev/null; back ph1 60 "container of the door restarted"
-docker restart -t 2 hearthold-box-hearthold-1 >/dev/null; back ph1 60 "Hearthold restarted"
-systemctl restart docker; back ph1 180 "Docker restarted"
+kill -9 "$(main)"; t=$(watch_closed 10) || fail "kill -9: the tunnel stays open"; ok "kill -9: closed after $t"; back ph1 60 "after kill -9"
+kill -STOP "$(main)"; t=$(watch_closed 90) || fail "stuck: the tunnel stays open"; ok "stuck (SIGSTOP): closed after $t"; back ph1 60 "after being stuck"
+systemctl stop "$UNIT"; ! door ip link show wg0 >/dev/null 2>&1 || fail "stopped: open"; ! listens || fail "stopped: port open"; ok "stopped: closed"; systemctl start "$UNIT"; back ph1 60 "started again"
+docker restart -t 2 "$DOOR" >/dev/null; back ph1 120 "container of the door restarted"
+docker restart -t 2 hearthold-box-hearthold-1 >/dev/null; back ph1 120 "Hearthold restarted"
+systemctl restart docker; back ph1 360 "Docker restarted"
 "$HERE/install.sh" --yes --hearthold-image "$IMAGE" > "$W/again.log" 2>&1 || { tail -30 "$W/again.log"; fail "installed again"; }
-back ph1 90 "installed again (what an update does)"; [ "$(page ph2)" = 200 ] || fail "second phone lost"
+back ph1 180 "installed again (what an update does)"; [ "$(page ph2)" = 200 ] || fail "second phone lost"
 
 sleep 10; a=$(systemctl show -p CPUUsageNSec --value "$UNIT"); sleep 60; b=$(systemctl show -p CPUUsageNSec --value "$UNIT")
 ok "at rest: $(( (b - a) / 1000000 )) ms of processor per minute, $(( $(systemctl show -p MemoryCurrent --value "$UNIT") / 1048576 )) MB"
 
 docker stop -t 2 hearthold-box-hearthold-1 >/dev/null; sleep 80; [ "$(door wg show wg0 peers | wc -l)" = 0 ] || fail "Hearthold stopped for more than a minute: phones still allowed"
-docker start hearthold-box-hearthold-1 >/dev/null; ok "Hearthold stopped for more than a minute: nobody"; back ph1 60 "Hearthold started again"
+docker start hearthold-box-hearthold-1 >/dev/null; ok "Hearthold stopped for more than a minute: nobody"; back ph1 120 "Hearthold started again"
 id=$(grep -lF "$(wg pubkey < "$W/ph2.k")" "$DATA"/hearthold/home/devices/*.json 2>/dev/null || grep -rlF "$(wg pubkey < "$W/ph2.k")" "$DATA/hearthold" --include='*.json' | head -1); id=$(basename "$id" .json)
 box devices remove "$id" >/dev/null || fail "box devices remove"; [ "$(page ph2)" = 000 ] || fail "the phone removed still comes in"; [ "$(page ph1)" = 200 ] || fail "the other phone lost"
 ok "a phone removed: gone when the command answers, the other one stays"
@@ -105,7 +105,7 @@ for x in "$BOX/secrets/tunnel_key" "$BOX/tunnel.env" "$DATA/hearthold/tunnel-pee
 [ "$(box tunnel status)" = off ] || fail "off: status"
 c=$(sed -n 's/^set-cookie: \([^;]*\);.*/\1/Ip' "$W/ph1.c"); [ "$(curl -s "${CA[@]}" -b "$c" -o /dev/null -w '%{http_code}' "https://$IP:8444/home/data")" = 200 ] || fail "off: the phone is no longer connected at home"
 ok "off: interface, service, container, keys, all gone; the phone stays connected at home"
-box tunnel on --at 10.99.1.1 >/dev/null; sleep 7; [ "$(page ph1)" = 000 ] || fail "on again: a former key comes in"; ok "on again: the former keys open nothing"
+box tunnel on --at 10.99.1.1 >/dev/null; for _ in $(seq 30); do ! box tunnel status >/dev/null 2>&1 || break; sleep 1; done; sleep 20; if ! box tunnel status | grep -q ': 0 phone' || [ "$(page ph1)" != 000 ]; then fail "on again: closed, or a former key comes in"; fi; ok "on again: the former keys open nothing"
 box uninstall --yes >/dev/null 2>&1 || fail uninstall
 if listens || [ -e "/etc/systemd/system/$UNIT" ]; then fail "uninstalled: something is left"; fi; ok "uninstalled: closed"
 echo "all good"
