@@ -1,6 +1,7 @@
 #!/bin/sh
 # In the network of the door of the phones: keeps the keys of the tunnel equal to the list written by Hearthold (src/tunnel.mjs).
 #   tunnel-keep.sh FILE          for ever, every second
+#   tunnel-keep.sh FILE once     one time (box/lib/tunnel.sh)
 #   tunnel-keep.sh FILE check    after a removal: waits until it is so, or closes the whole tunnel and fails
 # A list that is missing, damaged or older than a minute opens to nobody: Hearthold stopped, or something is wrong.
 set -u
@@ -30,6 +31,7 @@ once() {
   [ "$(open)" = "$want" ]
 }
 
+if [ "${2:-}" = once ]; then once; exit; fi
 if [ "${2:-}" = check ]; then
   for _ in 1 2 3 4 5; do
     [ -d "/sys/class/net/$IF" ] || wg show "$IF" >/dev/null 2>&1 || exit 0   # no tunnel: nobody comes

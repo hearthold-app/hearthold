@@ -1,0 +1,18 @@
+# The door of the phones that come through the tunnel: the screen of the household, and nothing else of Hearthold.
+# On the address of the tunnel only. Neither the access of the AI (/mcp), nor the calendar feed, nor /health answers here.
+:8460 {
+	bind {$TUNNEL_ADDRESS:10.77.0.1}
+	tls internal {
+		on_demand
+	}
+	@screen {
+		path /home /home/*
+		not header Authorization *
+	}
+	handle @screen {
+		reverse_proxy {$HEARTHOLD:hearthold:8765}
+	}
+	handle {
+		respond 404
+	}
+}
