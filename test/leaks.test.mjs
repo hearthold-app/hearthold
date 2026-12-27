@@ -29,8 +29,8 @@ const NOT_CALLED = {
 };
 // Every module that sends, prints, writes or logs, and what looks at it.
 const WAYS_OUT = {
-  'app.mjs': 'logs', 'ask.mjs': 'AI question, home ask', 'audit.mjs': 'audit log', 'box-wire.mjs': 'it sets the applications up; its imports: home moving, box import photos', 'cli.mjs': 'the commands', 'connectors/actual.mjs': 'logs', 'connectors/caldav.mjs': 'reads; the reminder',
-  'connectors/immich-album.mjs': 'reads', 'connectors/immich.mjs': 'reads', 'connectors/immich-view.mjs': 'reads', 'import.mjs': 'home moving; box import, on the terminal of the box', 'photo-import.mjs': 'box import photos', 'moving.mjs': 'home moving, logs', 'home/moving.mjs': 'the phone: home moving', 'papers.mjs': 'home papers, paper, paper-thumb, paper-file', 'photos.mjs': 'home photos, photo', 'home/papers.mjs': 'the phone: home papers', 'home/photos.mjs': 'the phone: home photos', 'home/privacy.mjs': 'the phone: home privacy', 'home/health.mjs': 'the phone: home data', 'connectors/paperless.mjs': 'reads; triage --apply', 'deposit.mjs': 'home deposit', 'dossier.mjs': 'dossier', 'home.mjs': 'home', 'home/app.mjs': 'the phone: home data', 'home/ask.mjs': 'the phone: home ask',
+  'app.mjs': 'logs', 'ask.mjs': 'AI question, home ask, home explain', 'audit.mjs': 'audit log', 'box-wire.mjs': 'it sets the applications up; its imports: home moving, box import photos', 'cli.mjs': 'the commands', 'connectors/actual.mjs': 'logs', 'connectors/caldav.mjs': 'reads; the reminder',
+  'connectors/immich-album.mjs': 'reads', 'connectors/immich.mjs': 'reads', 'connectors/immich-view.mjs': 'reads', 'import.mjs': 'home moving; box import, on the terminal of the box', 'photo-import.mjs': 'box import photos', 'immich-call.mjs': 'box import photos; the preparation of Immich', 'moving.mjs': 'home moving, logs', 'home/moving.mjs': 'the phone: home moving', 'papers.mjs': 'home papers, paper, paper-thumb, paper-file', 'photos.mjs': 'home photos, photo', 'home/papers.mjs': 'the phone: home papers, home explain', 'home/photos.mjs': 'the phone: home photos', 'home/privacy.mjs': 'the phone: home privacy', 'home/health.mjs': 'the phone: home data', 'connectors/paperless.mjs': 'reads; triage --apply', 'deposit.mjs': 'home deposit', 'dossier.mjs': 'dossier', 'home.mjs': 'home', 'home/app.mjs': 'the phone: home data', 'home/ask.mjs': 'the phone: home ask',
   'home/deposit.mjs': 'the phone: home deposit', 'home/push.mjs': 'the phone: home push', 'home/sw.mjs': 'the phone: push', 'http.mjs': 'the server', 'init.mjs': 'not a paper: a configuration', 'llm.mjs': 'AI question, AI sorting', 'mcp.mjs': 'the tools', 'members.mjs': 'logs',
   'notify.mjs': 'notify', 'pdf.mjs': 'the dossier in one PDF', 'push.mjs': 'push', 'stdio.mjs': 'upcoming_deadlines by serve --stdio', 'triage-apply.mjs': 'triage --apply, --undo', 'triage-schedule.mjs': 'logs: numbers only', 'triage.mjs': 'triage, AI sorting', 'zip-write.mjs': 'dossier: the file',
 };
@@ -54,7 +54,7 @@ test('leaks: nothing Hearthold can give out is left aside', () => {
   assert.deepEqual(missing, [], 'new, and not covered by the leak test: see NOT_CALLED and WAYS_OUT');
   // The error of a damaged JSON quotes the answer: sources are read with readJson (privacy.mjs), or inside a try that tells nothing.
   const direct = modules.filter((f) => !f.startsWith('home/') && /\.json\(\)/.test(read(f)));
-  assert.deepEqual(direct, ['box-wire.mjs', 'deposit.mjs', 'init.mjs', 'photo-import.mjs', 'privacy.mjs'], 'read the answers of the sources with readJson');
+  assert.deepEqual(direct, ['box-wire.mjs', 'deposit.mjs', 'immich-call.mjs', 'init.mjs', 'privacy.mjs'], 'read the answers of the sources with readJson');
 });
 
 /** A copy of the program with known bugs put back. A text that is no longer there fails: the proof must follow the code. */
@@ -93,7 +93,7 @@ test('leaks: the other bugs this test found are caught when put back', { timeout
     ['privacy.mjs', 'if (!this.classify(doc).show) return false;\n    if (doc.judged) return !!doc.judged.file;', 'return true;'], // the screen shows the file of any paper
     ['connectors/immich-view.mjs', "&& [undefined, 'timeline'].includes(b.visibility?.[i])", ''],
     ['moving.mjs', 'const { id, subject, state, progress, report } = job;\n    return { id,', 'const { id, subject, state, progress, report } = job;\n    return { name: job.name, id,'],
-    ['photo-import.mjs', "r.json().catch(() => ({}))", 'r.text().then((t) => { try { return JSON.parse(t); } catch { throw new Error(t); } })'],
+    ['immich-call.mjs', "r.json().catch(() => ({}))", 'r.text().then((t) => { try { return JSON.parse(t); } catch { throw new Error(t); } })'],
     ['dossier.mjs', 'now && sees(now) ? now : null', 'now'],
   ]);
   for (const l of ['member report (camille): title of a payslip of Camille', 'notify without titles (nobody): title of an ordinary paper of the household', 'privacy_rules (camille): a hidden category', 'privacy_rules (alex): the name of a private calendar',

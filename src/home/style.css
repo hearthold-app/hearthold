@@ -42,7 +42,7 @@ section>h2{font-size:1.15rem;font-weight:800;margin:0 .25rem .6rem}
 .list{border-radius:var(--r);background:var(--card);overflow:hidden;box-shadow:var(--lift)}
 .row{display:flex;align-items:center;gap:.9rem;min-height:3.6rem;padding:.7rem 1.1rem}
 li+li>.row{border-top:1px solid var(--line)}
-a.row:active,.app:active .tile{background:var(--wash)}
+a.row:active{background:var(--wash)}
 .row .name{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:700}
 .what{flex:1;min-width:0;display:flex;flex-direction:column}
 .what .why{font-size:.875rem}
@@ -70,7 +70,6 @@ progress.over::-webkit-progress-value{background:var(--ember)}progress.over::-mo
 
 .apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(5.2rem,1fr));gap:1rem .5rem}
 .app{display:flex;flex-direction:column;align-items:center;gap:.4rem;font-size:.85rem;font-weight:700;text-align:center}
-.tile{display:grid;place-items:center;width:4rem;height:4rem;border-radius:1.25rem;background:var(--card);color:var(--main)}.tile .icon{width:1.8rem;height:1.8rem}
 
 button{font:inherit;border:0;cursor:pointer;color:inherit}button:disabled{opacity:.45}
 .primary{width:100%;min-height:3.4rem;padding:.8rem 1.2rem;border-radius:1.1rem;background:var(--main);color:var(--page);font-weight:700}
@@ -108,6 +107,9 @@ input:focus{outline:0;border-color:var(--main)}.bad{margin-top:.7rem;color:var(-
 .camera .bar{display:flex;justify-content:space-between;align-items:center;padding:.6rem;padding-bottom:max(.6rem,env(safe-area-inset-bottom))}
 .camera .bar button:last-child{min-height:3rem;padding:.6rem 1.2rem;border-radius:1rem;background:#fff;color:#000;font-weight:700}
 .camera .bar .quiet{align-self:center}
+.camera .clean{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;justify-content:center;gap:.6rem;padding:.5rem;background:#000}
+.camera .edges{flex:1;min-height:0;display:grid;place-items:center}.camera .edges canvas{max-width:100%;max-height:100%;min-height:0;touch-action:none}
+.camera .looks{display:flex;justify-content:center;gap:.4rem}.camera .looks button{padding:.5rem .9rem;border-radius:1rem;background:#222;color:#fff;font-size:.95rem}.camera .looks [aria-pressed=true]{background:var(--main);color:var(--page)}
 .camera .shoot{width:4.4rem;height:4.4rem;border-radius:50%;background:#fff;border:.4rem solid #888}
 
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.16s}
@@ -199,3 +201,5 @@ main.on-home{padding-top:0}
 .sum small{font-size:1.05rem;font-weight:750;letter-spacing:0}.kept{display:flex;gap:.6rem;align-items:center;margin-top:.8rem;font-weight:700}.kept .icon{width:1.2rem;height:1.2rem}.panel>.name{font-weight:800}.panel>.name+.why{margin-top:.2rem}
 :not(.moving)>section>.list+.soft{margin:.7rem .25rem 0}
 .moving{display:flex;flex-direction:column;gap:1rem}.moving section{display:grid;gap:.75rem;margin:0}.moving section>*{margin:0;min-width:0}.moving .quiet{color:var(--soft)}.moving .what .why+.why{margin-top:.15rem}.moving a.second{display:grid;place-items:center}.steps{margin:0;padding:1rem 1.1rem 1rem 2.4rem;border-radius:var(--r);background:var(--card);box-shadow:var(--lift)}.steps li+li{margin-top:.6rem}.steps li::marker{font-weight:800;color:var(--main)}.notes{color:var(--soft)}.choices .second{min-height:4.5rem;font-weight:800;background:var(--card);box-shadow:var(--lift)}
+.letter .known{margin-top:.6rem;font-weight:700}.explain{display:grid;gap:.7rem;margin-bottom:1.2rem}.explain>div{scroll-margin-top:1rem}.explain .quiet{display:flex;align-items:center;justify-content:center;gap:.5rem}.letter h3{margin:1rem 0 .4rem;font-size:1rem}.letter ul{display:grid;gap:.6rem;margin:0;padding:0;list-style:none}.letter li{display:grid;padding:.7rem .9rem;border-radius:1rem;background:var(--page)}.letter p{overflow-wrap:anywhere}
+.start{display:grid;gap:.75rem}.start h2{margin:0}.start .choice .why{display:block;margin-top:.2rem;font-weight:500;font-size:.875rem}.start .choice:first-child .why{color:var(--hero-soft)}.start .choice:only-child{grid-column:1/-1}.start button.thing{width:100%;text-align:left}

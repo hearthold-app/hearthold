@@ -145,6 +145,15 @@ status() {
     [ -e "$BOX_DIR/backup.noted" ] || say 'Is the password of the backups written down outside the box? Without it, they cannot be read. To see it and confirm: sudo box backup password'
   fi
   auto_status
+  tags_status
+}
+# A tag made in Paperless belongs to the account that made it: Hearthold cannot read its name, so the members do not see their own papers.
+tags_status() {
+  local n config="$BOX_DIR/hearthold/config/hearthold.json"
+  if [ -r "$config" ] && ! grep -q '"members"' "$config"; then return 0; fi
+  n=$(timeout 60 docker compose --project-directory "$BOX_DIR" -f "$BOX_DIR/compose.yaml" --env-file "$BOX_DIR/.env" exec -T -e BOX_MESSAGES=en hearthold node /app/src/cli.mjs check --config /config/hearthold.json 2>/dev/null </dev/null \
+    | sed -n 's/^WARNING: \([0-9]*\) Paperless documents\{0,1\} ha[sv]e\{0,1\} a tag that .*/\1/p') || true
+  [ -z "$n" ] || t '\nWARNING: papers hidden from the members of the household: %s. Their tag belongs to one Paperless account. In Paperless, edit the tag and leave its owner empty.\n' "$n" >&2
 }
 auto_status() {
   local when rc

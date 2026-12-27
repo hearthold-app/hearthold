@@ -3,11 +3,6 @@ import zlib from 'node:zlib';
 
 const MAX_ENTRY = 256 << 20; // 256 MiB uncompressed: refuse anything larger (zip bombs, small containers)
 
-/** Names of the entries of a ZIP buffer. */
-export function zipEntries(buf) {
-  return centralDirectory(buf).map((e) => e.name);
-}
-
 /** Uncompressed content of one entry, or null if it is not in the archive. */
 export function zipRead(buf, name, max = MAX_ENTRY) {
   const e = centralDirectory(buf).find((x) => x.name === name);

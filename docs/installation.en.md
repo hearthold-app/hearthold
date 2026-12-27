@@ -66,7 +66,7 @@ The other sources (subscriptions, budget, calendars, photos), the [household mem
 
 ## Check the image (optional)
 
-From 0.14.0-alpha.1 on, the Docker image is signed. With [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3, replace both `VERSION`:
+From 0.13.2-alpha.1 on, the Docker image is signed. With [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3, replace both `VERSION`:
 
 ```sh
 cosign verify ghcr.io/hearthold-app/hearthold:VERSION \

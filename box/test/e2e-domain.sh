@@ -92,7 +92,7 @@ st=$(box status 2>&1 || true); echo "$st" | grep -q "https://paperless.$DOMAIN" 
 ok "a box in use moves to a domain: same data, same passwords, people can sign in"
 
 # Local network only, even with a domain. (A name that points to a public address does not change the source of a request.)
-from_outside() { docker run --rm --network e2e-outside curlimages/curl:8.11.1 -sk -o /dev/null -w '%{http_code}' --max-time 10 --resolve "paperless.$DOMAIN:443:$CADDY_OUT" --resolve "paperless.$DOMAIN:80:$CADDY_OUT" "$1" 2>/dev/null || true; }
+from_outside() { docker run --rm --network e2e-outside curlimages/curl:8.11.1@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377cdd33e90473c6f9f9a69 -sk -o /dev/null -w '%{http_code}' --max-time 10 --resolve "paperless.$DOMAIN:443:$CADDY_OUT" --resolve "paperless.$DOMAIN:80:$CADDY_OUT" "$1" 2>/dev/null || true; }
 out=$(from_outside "https://paperless.$DOMAIN/api/"); [ "$out" = 000 ] || fail "Paperless answers a client outside the local network ($out)"
 out=$(from_outside "http://paperless.$DOMAIN/api/"); [ "$out" = 308 ] || fail "port 80 does more than redirect ($out)"
 ok "outside the local network: port 80 redirects, nothing else answers"

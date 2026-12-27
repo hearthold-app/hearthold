@@ -8,8 +8,8 @@ import readline from 'node:readline';
 import { ENV_PREFIX, HOMEPAGE, NAME } from './meta.mjs';
 import { Policy, readJson } from './privacy.mjs';
 import { loadConfig } from './config.mjs';
+import { fold } from './words.mjs';
 
-const fold = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 // Checked in this order: a name that matches a refused word is refused even if it also says « facture ».
 const RULES = [
@@ -128,7 +128,7 @@ export function gitWarning(dir) {
 }
 
 /** Write the files; refuse to overwrite unless force, which keeps a dated backup first. */
-export function writeFiles(out, files, { force = false, now = new Date() } = {}) {
+function writeFiles(out, files, { force = false, now = new Date() } = {}) {
   const targets = Object.keys(files).map((f) => path.join(out, f));
   const existing = targets.filter((f) => fs.existsSync(f));
   if (existing.length && !force) throw new Error(`already exists: ${existing.join(', ')} (use --force to replace, with a backup)`);
@@ -145,7 +145,7 @@ export function writeFiles(out, files, { force = false, now = new Date() } = {})
 }
 
 /** Questions on a stream, one line per answer (an injected stream in tests, stdin otherwise). */
-export function prompter(input, output) {
+function prompter(input, output) {
   const lines = [], waiting = [];
   let ended = false;
   const rl = readline.createInterface({ input, terminal: false });
