@@ -208,7 +208,7 @@ class PaperActivity : Activity() {
         web = view
         frame.removeAllViews()
         frame.addView(view, ViewGroup.LayoutParams(-1, -1))
-        val unseen = Html.escapeHtml(getString(R.string.paper_failed))   // an image the WebView refuses, too large for instance: said in its place
+        val unseen = Html.escapeHtml(getString(R.string.paper_failed)).replace("\"", "&quot;")   // an image the WebView refuses, too large for instance: said in its place
         val pages = sizes.withIndex().joinToString("") { (i, s) -> "<img loading=lazy alt=\"${if (s == null) unseen else i + 1}\" src=\"$i\"${s?.let { " width=${it.first} height=${it.second}" }.orEmpty()}>" }
         val more = if (count > sizes.size) "<p>${getString(R.string.paper_long, sizes.size, count)}</p>" else ""
         view.loadDataWithBaseURL("https://$HOST/", "<!doctype html><meta http-equiv=Content-Security-Policy content=\"default-src 'none'; img-src https://$HOST; style-src 'unsafe-inline'\">" +
