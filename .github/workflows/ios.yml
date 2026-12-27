@@ -1,5 +1,7 @@
 name: iOS
 on:
+  push:
+    branches: [feat/ios]   # provisoire, à retirer avant la PR
   pull_request:
     paths: ['ios/**', 'src/home/**', 'src/home.mjs', 'src/push.mjs', 'src/papers.mjs', '.github/workflows/ios.yml']
 permissions:
