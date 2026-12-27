@@ -173,4 +173,19 @@ final class PairUITests: XCTestCase {
         XCTAssertEqual(try current(), link, "the code was not used")
         picture("4-refused")
     }
+
+    /// Only for the boards of screens: not kept.
+    func testBoards() throws {
+        XCTAssertTrue(app.staticTexts["Reliez votre box"].waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 2); picture("b1-connect")
+        try connect(link().replacingOccurrences(of: ":8444", with: ":8499"))
+        _ = app.staticTexts["error"].waitForExistence(timeout: 40); picture("b2-unreachable")
+        app.terminate(); app.launch()
+        try connect(link())
+        XCTAssertTrue(house.waitForExistence(timeout: 120))
+        Thread.sleep(forTimeInterval: 4); picture("b3-home")
+        app.swipeUp(); Thread.sleep(forTimeInterval: 2); picture("b4-home-below")
+        house.tap(); Thread.sleep(forTimeInterval: 3); picture("b5-house")
+        app.swipeUp(); Thread.sleep(forTimeInterval: 2); picture("b6-house-below")
+    }
 }

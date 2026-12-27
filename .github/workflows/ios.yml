@@ -1,7 +1,7 @@
 name: iOS
 on:
-  pull_request:
-    paths: ['ios/**', 'src/home/**', 'src/home.mjs', 'src/push.mjs', 'src/papers.mjs', '.github/workflows/ios.yml']
+  push:
+    branches: [essai/ios-captures]
 permissions:
   contents: read
 concurrency:
@@ -14,6 +14,7 @@ jobs:
     timeout-minutes: 45
     env:
       BOX: ${{ github.workspace }}/ios-box
+      ID: org.hearthold.app
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,24 +40,28 @@ jobs:
           show() { tee -a "$RUNNER_TEMP/build.log" | grep -E "error:|warning: |Test Case|Executed|NOTE: |\*\* |failed"; }
           run build-for-testing | show
           # Compiled first, then the simulator, waited for until it is really up: busy with both, it never starts the tests of the screen.
-          for try in 1 2; do
+          for try in 1; do
             xcrun simctl boot "$phone" || true   # kept on afterwards, for its log
             xcrun simctl bootstatus "$phone" -b
             # The first page of a new simulator takes minutes to come: this one, of the pretended box, is not part of the tests.
             xcrun simctl openurl "$phone" "$(sed -E 's#(https://[0-9.]+):.*#\1/hearthold-box-root.crt#' "$BOX/link.txt")" || true; sleep 90
             rm -rf "$RUNNER_TEMP/result.xcresult"; : > "$RUNNER_TEMP/build.log"; rc=0
-            TEST_RUNNER_BOX_FOLDER="$BOX" run test-without-building -resultBundlePath "$RUNNER_TEMP/result.xcresult" -parallel-testing-enabled NO | show || rc=$?
-            [ "$rc" != 0 ] || exit 0
-            # Once more, only when the tests of the screen did not start at all. A test that fails is a failure.
-            if [ "$try" = 2 ] || ! grep -q 'failed to initialize for UI testing' "$RUNNER_TEMP/build.log" || grep -q "Test Case .*failed" "$RUNNER_TEMP/build.log"; then exit "$rc"; fi
-            xcrun simctl shutdown "$phone" || true
+            break
           done
-      - name: pictures
-        if: always()
-        run: |
-          cat "$RUNNER_TEMP/box.log" || true
-          xcrun simctl spawn booted log show --last 15m --style compact --predicate 'process == "Hearthold" AND (subsystem == "org.hearthold.app" OR eventMessage CONTAINS[c] "ATS" OR eventMessage CONTAINS "NSURLError" OR eventMessage CONTAINS "Trust")' | cut -c1-400 | tail -60 || true
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/result.xcresult" --output-path "$RUNNER_TEMP/pictures" || true
+          mkdir -p "$RUNNER_TEMP/pictures"
+          for look in light dark large; do
+            case $look in dark) xcrun simctl ui "$phone" appearance dark ;; *) xcrun simctl ui "$phone" appearance light ;; esac
+            case $look in large) xcrun simctl ui "$phone" content_size accessibility-large ;; *) xcrun simctl ui "$phone" content_size large ;; esac
+            TEST_RUNNER_BOX_FOLDER="$BOX" run test-without-building -only-testing:HeartholdUITests/PairUITests/testBoards -resultBundlePath "$RUNNER_TEMP/$look.xcresult" -parallel-testing-enabled NO | show || true
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/$look.xcresult" --output-path "$RUNNER_TEMP/pictures/$look" || true
+          done
+          pkill -f ios/ci/box.mjs || true   # the box goes away: what the application says then
+          for look in light dark large; do
+            case $look in dark) xcrun simctl ui "$phone" appearance dark ;; *) xcrun simctl ui "$phone" appearance light ;; esac
+            case $look in large) xcrun simctl ui "$phone" content_size accessibility-large ;; *) xcrun simctl ui "$phone" content_size large ;; esac
+            xcrun simctl terminate "$phone" "$ID" || true; xcrun simctl launch "$phone" "$ID" -AppleLanguages '(fr)' -AppleLocale fr_FR; sleep 45
+            xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/pictures/$look/b7-box-gone.png" || true
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
