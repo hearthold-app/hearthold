@@ -60,6 +60,21 @@ test('scan: a creased sheet is followed along its edges, and a frame printed on 
   const mid = kept.width >> 1; let tall = 0; while (kept.data[(tall * kept.width + mid) * 4] < 130) tall++; assert.ok(tall / kept.height > 0.034, `frame cut: ${tall}`);
 });
 
+test('scan: what is printed along a side, a striped table, corners put by hand: the page is not cut, nor made larger', () => {
+  const w = 600, h = 800, Q = [[100, 90], [510, 90], [510, 670], [100, 670]], BLUE = [30, 60, 110], DARK = [55, 50, 45];
+  const make = (print = () => null, table = () => DARK) => { const data = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data.set([...(x >= 100 && x < 510 && y >= 90 && y < 670 ? print(x, y) ?? [212, 210, 205] : table(x, y)), 255], (y * w + x) * 4); return { data, width: w, height: h }; };
+  /** The share of the middle column, or line, that has this look. */
+  const share = (page, look, down = true) => { let n = 0; const size = down ? page.height : page.width; for (let i = 0; i < size; i++) { const o = (down ? i * page.width + (page.width >> 1) : (page.height >> 1) * page.width + i) * 4; n += look(page.data[o], page.data[o + 2]); } return n / size; };
+  const blue = (r, b) => b > r + 40, brown = (r) => r < 100;
+  assert.ok(share(straighten(make((x, y) => (y < 125 ? BLUE : null)), Q), blue) > 0.055, 'a band along the top is kept');
+  assert.ok(share(straighten(make((x, y) => (y < 99 ? BLUE : null)), Q), blue) > 0.013, 'a thin one too');
+  assert.ok(share(straighten(make((x) => (x < 125 ? BLUE : null)), Q), blue, false) > 0.055, 'a column along the left too');
+  const wave = make((x, y) => (y < 90 + 35 * Math.sin(Math.PI * (x - 100) / 410) ? BLUE : null)); assert.ok(share(straighten(wave, findSheet(wave)), blue) > 0.045, 'a wave of colour that ends at the corners');
+  assert.ok(share(straighten(make(undefined, (x, y) => ((y / 30 | 0) % 2 ? [228, 226, 222] : DARK)), Q), brown) < 0.01, 'a striped cloth stays outside');
+  const part = [[116, 110], [494, 110], [494, 650], [116, 650]], ring = make((x, y) => (x < 112 || x >= 498 || y < 106 || y >= 654 ? [235, 205, 175] : null)), kept = straighten(ring, part);
+  for (const down of [true, false]) assert.equal(share(kept, (r, b) => r > b + 40, down), 0, 'corners put by hand on a part of the page are kept');
+});
+
 test('scan: a photo of twelve million pixels takes seconds, not minutes', () => {
   const big = photo(SHEET.map(([x, y]) => [x * 3.33, y * 3.33]), { w: 3000, h: 4000 }), t = performance.now(), q = findSheet(big), page = whiten(straighten(big, q));
   assert.ok(Math.max(page.width, page.height) <= 2339); assert.ok(performance.now() - t < 8000, `${Math.round(performance.now() - t)} ms`); console.log(`scan: ${Math.round(performance.now() - t)} ms`);

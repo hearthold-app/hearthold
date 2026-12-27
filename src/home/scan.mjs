@@ -76,6 +76,8 @@ const STEPS = 48, OUT = 0.1, DEEP = 0.1;
 function edges(image, [a, b, c, d, e, f, m, n]) {
   const { g, w, h, k } = small(image, 1000, white), none = () => new Float32Array(STEPS + 1);
   const level = (u, v) => { const z = m * u + n * v + 1, x = Math.floor((a * u + b * v + c) / z / k), y = Math.floor((d * u + e * v + f) / z / k); return x < 0 || y < 0 || x >= w || y >= h ? null : g[y * w + x]; };
+  /** The tint at a place of the page: how far red is from green and from blue. */
+  const tint = (u, v) => { const z = m * u + n * v + 1, x = Math.floor((a * u + b * v + c) / z), y = Math.floor((d * u + e * v + f) / z), o = (y * image.width + x) * 4, l = image.data; return x < 0 || y < 0 || x >= image.width || y >= image.height ? null : [l[o] - l[o + 1], l[o] - l[o + 2]]; };
   return [(p, t) => [p, t], (p, t) => [t, 1 - p], (p, t) => [1 - p, t], (p, t) => [t, p]].map((place) => { // left, bottom, right, top: from outside to inside
     const found = [], rank = (from, to, t, r) => { const l = []; for (let p = from; p < to; p += 0.005) { const v = level(...place(p, t)); if (v !== null) l.push(v); } return l.sort((x, y) => x - y)[Math.floor(l.length * r)]; };
     const outside = Array.from({ length: STEPS + 1 }, (_, i) => rank(-OUT, -0.02, i / STEPS, 0.25)).filter((x) => x !== undefined).sort((x, y) => x - y), table = outside[outside.length >> 1];
@@ -88,6 +90,11 @@ function edges(image, [a, b, c, d, e, f, m, n]) {
     if (found.filter((x) => x === null).length > STEPS / 6) return none();
     const near = (l, i, r) => l.slice(Math.max(0, i - r), i + r + 1).filter((x) => x !== null).sort((x, y) => x - y), middle = found.map((_, i) => { const l = near(found, i, 2); return l.length ? l[l.length >> 1] : 0; });
     if (middle.some((x, i) => i && Math.abs(x - middle[i - 1]) > 0.012)) return none(); // paper bends, it does not jump: this is something printed
+    // Between the line and a deep edge there must be the table: another tint is a wave of colour printed there.
+    const deep = middle.map((x, i) => [x, i / STEPS]).filter(([x, t]) => x > 0.015 && t > 0 && t < 1), other = deep.filter(([x, t]) => { const l = tint(...place(x / 2, t)), o = tint(...place(-0.04, t)); return l && o && Math.hypot(l[0] - o[0], l[1] - o[1]) > 40; });
+    if (other.length > deep.length / 3) return none();
+    // The line goes through the corners: far from them already there, this is a band printed along the whole side, a striped table, or corners put by hand on a part of the page.
+    if ([1, STEPS - 1].some((i) => middle[i] < -0.02 || middle[i] > 0.012)) return none();
     return Float32Array.from(middle, (_, i) => { const l = near(middle, i, 1); return l.reduce((s, x) => s + x, 0) / l.length + 0.004; });
   });
 }
