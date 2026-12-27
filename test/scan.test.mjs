@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { convex, findSheet, straighten, whiten } from '../src/home/scan.mjs';
+import { convex, findSheet, locate, straighten, whiten } from '../src/home/scan.mjs';
 
 const inside = (q, x, y) => q.every(([a, b], i) => { const [c, d] = q[(i + 1) % 4]; return (c - a) * (y - b) - (d - b) * (x - a) >= 0; });
 /** A sheet on a table: a shadow across it, lines of writing, some noise that is the same each time. */
@@ -73,6 +73,17 @@ test('scan: what is printed along a side, a striped table, corners put by hand: 
   assert.ok(share(straighten(make(undefined, (x, y) => ((y / 30 | 0) % 2 ? [228, 226, 222] : DARK)), Q), brown) < 0.01, 'a striped cloth stays outside');
   const part = [[116, 110], [494, 110], [494, 650], [116, 650]], ring = make((x, y) => (x < 112 || x >= 498 || y < 106 || y >= 654 ? [235, 205, 175] : null)), kept = straighten(ring, part);
   for (const down of [true, false]) assert.equal(share(kept, (r, b) => r > b + 40, down), 0, 'corners put by hand on a part of the page are kept');
+});
+
+test('scan: the corners are right beside a light table and with a band printed on top; in doubt, the person is asked', () => {
+  const w = 600, h = 800, Q = [[100, 90], [510, 90], [510, 670], [100, 670]], DARK = [55, 50, 45], PAPER = [212, 210, 205];
+  const make = ({ print = () => null, table = () => DARK, on = () => true, light = () => 1 }) => { const data = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data.set([...(x >= 100 && x < 510 && y >= 90 && y < 670 && on(x, y) ? print(x, y) ?? PAPER : table(x, y)).map((v) => v * light(x, y)), 255], (y * w + x) * 4); return { data, width: w, height: h }; };
+  const off = (l) => Math.max(...l.corners.map(([x, y], i) => Math.hypot(x - Q[i][0], y - Q[i][1])));
+  const right = { plain: {}, 'a grey table on the right': { table: (x) => (x >= 510 ? [150, 150, 150] : DARK) }, 'a dark band on top': { print: (x, y) => (y < 130 ? [30, 60, 110] : null) }, 'a dark column on the left': { print: (x) => (x < 125 ? [30, 60, 110] : null) },
+    'the shadow of the phone at the bottom': { light: (x, y) => (y > 640 ? 0.45 : 1) } };
+  for (const [what, o] of Object.entries(right)) { const l = locate(make(o)); assert.ok(l && off(l) < 10, `${what}: ${l && off(l)}`); assert.ok(l.sure || /shadow/.test(what), `${what}: sure`); } // in a shadow, asking is no fault
+  const doubt = { 'a table as light as the paper on the right': { table: (x) => (x >= 510 ? [228, 226, 222] : DARK) }, 'a folded corner': { on: (x, y) => x - 100 + y - 90 > 90 } };
+  for (const [what, o] of Object.entries(doubt)) { const l = locate(make(o)); assert.ok(!l?.sure || off(l) < 10, `${what}: not proposed as if it were right`); }
 });
 
 test('scan: a photo of twelve million pixels takes seconds, not minutes', () => {
