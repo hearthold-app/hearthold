@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.SystemClock
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 
@@ -43,8 +44,8 @@ abstract class LockedActivity : Activity() {
         super.onCreate(state)
         // The list of the last applications shows a picture of the screen.
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false) else window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        frame = FrameLayout(this).apply { visibility = View.INVISIBLE }   // never GONE: a page without a size comes back blank
-        cover = FrameLayout(this)
+        frame = FrameLayout(this)
+        cover = FrameLayout(this).apply { setBackgroundColor(getColor(R.color.page)); isClickable = true }   // opaque, and no touch goes through
         setContentView(FrameLayout(this).apply { respectSystemBars(); addView(frame); addView(cover) })
     }
 
@@ -64,7 +65,11 @@ abstract class LockedActivity : Activity() {
 
     private fun draw() {
         val closed = closed()
-        frame.visibility = if (closed) View.INVISIBLE else View.VISIBLE
+        // The page is drawn under the cover while the phone asks for the code: its first drawing is slow, and would freeze the screen once opened.
+        // Nobody reaches it meanwhile: neither the eyes, nor a finger, nor a keyboard, nor what reads the screen aloud.
+        frame.descendantFocusability = if (closed) ViewGroup.FOCUS_BLOCK_DESCENDANTS else ViewGroup.FOCUS_AFTER_DESCENDANTS
+        frame.importantForAccessibility = if (closed) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        if (closed) frame.clearFocus()
         cover.visibility = if (closed) View.VISIBLE else View.GONE
         cover.removeAllViews()
         if (closed) cover.addView(messageView(R.string.locked, R.string.unlock, ::ask))
