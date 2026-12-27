@@ -44,6 +44,10 @@ docker run -d --name e2e-pebble --network e2e-outside --ip "$PEBBLE_IP" --networ
 install -m 644 "$T/acme-root.pem" "$DATA_DIR/caddy/acme-root.pem"
 export BOX_ACME_CA=https://pebble:14000/dir
 
+# By its address, the code of a phone carries the print of the box's own authority: the application needs it.
+box devices add --json 2>/dev/null </dev/null | grep -qE '"link":"[^"#]*/home/#[^."]+\.[A-Za-z0-9_-]{43}"' || fail "the code of a phone does not name the authority of the box"
+ok "by its address: the code of a phone names the authority of the box"
+
 # The box in use moves to the domain.
 "$HERE/install.sh" --yes --domain "$DOMAIN" --hearthold-image "$IMAGE" >"$T/out" 2>&1 || fail "--domain on a box in use"
 docker network connect --ip "$CADDY_OUT" e2e-outside "$(caddy_id)"; docker restart "$(caddy_id)" >/dev/null
