@@ -30,4 +30,4 @@ jobs:
         run: sudo systemctl stop apache2 nginx 2>/dev/null || true
       - run: sudo ATTACK_SEED="$ATTACK_SEED" box/test/e2e-attack.sh hearthold:ci
         env:
-          ATTACK_SEED: ${{ inputs.seed }}
+          ATTACK_SEED: ${{ inputs.seed || '1798382298' }}

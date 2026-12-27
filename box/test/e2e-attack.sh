@@ -49,7 +49,8 @@ first() { paperless -G --data-urlencode "name__iexact=$2" "$API/$1/" | jq -e '.r
 FIELD=$(first custom_fields 'Échéance') || fail "no field for the deadlines"
 BILL=$(first document_types 'Facture') || fail "no type for the bills"
 PAY=$(first document_types 'Fiche de paie') || fail "no type for the payslips"
-declare -A TAG; for n in Camille Alex Commun; do TAG[$n]=$(paperless -H 'Content-Type: application/json' -d "{\"name\":\"$n\",\"matching_algorithm\":0}" "$API/tags/" | jq -e .id) || fail "tag $n"; done
+# Without an owner: the account of Hearthold does not see the tags of somebody else, and hides their papers (docs/membres.md).
+declare -A TAG; for n in Camille Alex Commun; do TAG[$n]=$(paperless -H 'Content-Type: application/json' -d "{\"name\":\"$n\",\"matching_algorithm\":0,\"owner\":null}" "$API/tags/" | jq -e .id) || fail "tag $n"; done
 for n in Camille Alex Commun Nobody Payslip; do
   printf 'Zircon-%s\nMontant 12,00 EUR\n' "$n" > "$T/$n.txt"
   type=$BILL; [ "$n" != Payslip ] || type=$PAY
@@ -135,7 +136,7 @@ logs = open(sys.argv[2], encoding='utf-8', errors='replace').read()
 seen = [s['name'] for s in json.load(open(sys.argv[1], encoding='utf-8'))['secrets'] if s['value'] in logs]
 if seen: print('FOUND: secrets in the logs: ' + ', '.join(seen)); sys.exit(1)
 EOF
-compose logs --no-color --no-log-prefix --since "$SINCE" hearthold | grep -E 'Error:|node:internal|failed' | cut -c1-200 | sort | uniq -c | sort -rn | head -n 20 || true
+compose logs --no-color --no-log-prefix --since "$SINCE" hearthold | grep -aE 'Error:|node:internal|failed' | cut -c1-200 | sort | uniq -c | sort -rn | head -n 20 || true
 
 # 5. A phone removed, then a member who left: every route is closed to them.
 box devices remove "$LOST" </dev/null >/dev/null || fail "box devices remove"

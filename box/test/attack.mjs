@@ -12,7 +12,7 @@ const src = (f) => fs.readFileSync(new URL(`../../src/${f}`, import.meta.url), '
 const ORIGIN = `https://${S.ip}:8444`, COOKIE = '__Secure-hearthold_home', sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const CA = fs.readFileSync(path.join(DIR, 'root.crt'));
 const found = new Set(), notes = new Map();
-const bad = (what) => { if (!found.has(what)) { found.add(what); console.log(`FOUND: ${what}`); } };
+const bad = (what) => { if (!found.has(what)) { found.add(what); if (found.size <= 30) console.log(`FOUND: ${what.replace(/[^\x20-\x7e\u00a0-\uffff]/g, '?').slice(0, 600)}`); } };
 const note = (what) => notes.set(what, (notes.get(what) || 0) + 1);
 
 /** One request, its path sent exactly as written. → { code, headers, body } or { code: 0, error } */
@@ -249,6 +249,7 @@ const steps = {
       if (said === 'rpc -32603') bad(`random ${i}, /mcp, internal error: ${String(body).slice(0, 300)}`);
       if (OFF.test(said) && calm.has(t.name)) { if (!notes.has(`${t.name} says « unavailable » for some requests`)) console.log(`   first one, ${t.name}: ${JSON.stringify(given).slice(0, 200)}`); note(`${t.name} says « unavailable » for some requests`); }
     }
+    const up = await ask(8444, 'GET', '/health'); if (up.code !== 200) bad(`Hearthold does not answer any more after the random messages (${up.code})`);
     const names = CLOSED.map(([, n]) => n.split('?')[0]);
     for (let i = 0; i < 700 && Date.now() < end + 120e3; i++, sent++) {
       const post = chance(0.4), name = chance(0.85) ? pick(names) : encodeURIComponent(string().toWellFormed()).slice(0, 200), q = chance(0.6) ? `?${pick(['id', 'q', 'task', 'subject', '__proto__'])}=${chance(0.8) ? encodeURIComponent(string().toWellFormed()).slice(0, 3000) : int(50)}` : '';
