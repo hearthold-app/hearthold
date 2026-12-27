@@ -4,6 +4,8 @@ name: Attack
 on:
   schedule:
     - cron: '41 3 * * 3'
+  push:   # temporary, until it is on main
+    branches: [feat/attaque]
   workflow_dispatch:
     inputs:
       seed:
