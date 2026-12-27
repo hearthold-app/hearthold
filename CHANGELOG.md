@@ -4,6 +4,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ## [Unreleased]
 
+## [0.15.0-alpha.1] - en préparation
+
 ### Ajouté
 
 - **Commencer de zéro** : tant que la maison est vide, l'accueil propose deux chemins au même niveau, commencer sans rien importer ou emmener ses données. Le premier montre quoi faire d'abord ; le transfert reste possible plus tard, dans Maison.
