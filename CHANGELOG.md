@@ -25,6 +25,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 - **Grande police ou petit téléphone : plus rien ne sort de l'écran.** L'onglet Maison, « Garder » du scan et l'envoi d'une question étaient coupés dès 120 à 145 %. Un essai mesure maintenant chaque écran dans un navigateur, de 320 à 390 points et jusqu'à 200 %.
 - Sans aucun papier, la page Papiers disait « Le texte de ce papier n'a pas pu être lu ».
+- **Scan d'une feuille pliée** : la trace grise laissée par un pli est effacée, comme la teinte jaune d'une lampe placée d'un côté. Un trait ou un cadre imprimé garde sa couleur.
 
 ## [0.15.1-alpha.1] - 2026-12-27
 
