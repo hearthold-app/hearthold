@@ -1,7 +1,7 @@
 name: iOS
 on:
   push:
-    branches: [feat/ios-014]
+    branches: [feat/ios-014, fix/ios-essais]
     paths: ['ios/**', 'src/home/**', 'src/home.mjs', 'src/push.mjs', 'src/papers.mjs', '.github/workflows/ios.yml']
   pull_request:
     paths: ['ios/**', 'src/home/**', 'src/home.mjs', 'src/push.mjs', 'src/papers.mjs', '.github/workflows/ios.yml']
