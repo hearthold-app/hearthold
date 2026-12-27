@@ -8,7 +8,8 @@ import { Policy } from '../src/privacy.mjs';
 import { Paperless } from '../src/connectors/paperless.mjs';
 import { parseDossiers, planDossier, writeDossier, formatDossier, privatePapers, addPrivate } from '../src/dossier.mjs';
 import { ZipWriter } from '../src/zip-write.mjs';
-import { zipEntries, zipRead } from '../src/zip.mjs';
+import { zipRead } from '../src/zip.mjs';
+import { zipEntries } from './zip-entries.mjs';
 import { buildApp } from '../src/app.mjs';
 import { loadConfig } from '../src/config.mjs';
 

@@ -8,7 +8,8 @@ import { parseDossiers, planDossier, writeDossier, formatDossier } from '../src/
 import { readPrice, isPurchase, inventoryCsv, placePhotos, addPhotos } from '../src/inventory.mjs';
 import { ImmichAlbum } from '../src/connectors/immich-album.mjs';
 import { loadConfig } from '../src/config.mjs';
-import { zipEntries, zipRead } from '../src/zip.mjs';
+import { zipRead } from '../src/zip.mjs';
+import { zipEntries } from './zip-entries.mjs';
 
 const doc = (id, title, created, content = '', o = {}) => ({ id, title, type: 'Facture', created, content, correspondent: 'Magasin', owner: null, tags: [], deadline: null, deadline_label: null, link: `https://p.example/${id}`, ...o });
 const DOCS = [
