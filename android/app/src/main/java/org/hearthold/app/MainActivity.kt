@@ -35,6 +35,7 @@ class MainActivity : LockedActivity() {
     private var verified: ByteArray? = null   // the certificate of the box, checked by BoxTls; main thread only
     private var files: ValueCallback<Array<Uri>>? = null
     private var camera: PermissionRequest? = null
+    private var asked: AlertDialog? = null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -94,10 +95,12 @@ class MainActivity : LockedActivity() {
             return
         }
         if (!Notices.on(this)) { ask(R.string.notices_on, Notices::start); return }
-        AlertDialog.Builder(this).setTitle(R.string.notices).setMessage(R.string.notices_on)
+        asked = AlertDialog.Builder(this).setTitle(R.string.notices).setMessage(R.string.notices_on)
             .setPositiveButton(R.string.notices_keep) { _, _ -> ask(R.string.notices_on, Notices::start) }   // said again to the box, which may have forgotten
             .setNegativeButton(R.string.notices_stop) { _, _ -> ask(R.string.notices_off, Notices::end) }.show()
     }
+
+    override fun locked() { asked?.dismiss(); asked = null }
 
     private fun ask(done: Int, what: (Context, Box) -> Boolean) {
         val b = box ?: return

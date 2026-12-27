@@ -43,7 +43,8 @@ abstract class LockedActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         // The list of the last applications shows a picture of the screen.
-        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false) else window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)   // see draw()
         frame = FrameLayout(this)
         cover = FrameLayout(this).apply { setBackgroundColor(getColor(R.color.page)); isClickable = true }   // opaque, and no touch goes through
         setContentView(FrameLayout(this).apply { respectSystemBars(); addView(frame); addView(cover) })
@@ -61,6 +62,9 @@ abstract class LockedActivity : Activity() {
 
     override fun onDestroy() { asking?.cancel(); super.onDestroy() }
 
+    /** The screen has just been covered: a window of its own above it is to be closed. */
+    protected open fun locked() = Unit
+
     private fun closed() = !door.open && hasScreenLock(this)
 
     private fun draw() {
@@ -69,7 +73,11 @@ abstract class LockedActivity : Activity() {
         // Nobody reaches it meanwhile: neither the eyes, nor a finger, nor a keyboard, nor what reads the screen aloud.
         frame.descendantFocusability = if (closed) ViewGroup.FOCUS_BLOCK_DESCENDANTS else ViewGroup.FOCUS_AFTER_DESCENDANTS
         frame.importantForAccessibility = if (closed) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
-        if (closed) frame.clearFocus()
+        // The assistant of Android is given the text of a page, even covered, and a shared screen its picture: this flag refuses both.
+        // Before Android 13 it stays, for the list of the last applications.
+        if (closed) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else if (Build.VERSION.SDK_INT >= 33) window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (closed) { frame.clearFocus(); locked() }
         cover.visibility = if (closed) View.VISIBLE else View.GONE
         cover.removeAllViews()
         if (closed) cover.addView(messageView(R.string.locked, R.string.unlock, ::ask))

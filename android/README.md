@@ -5,7 +5,8 @@ Elle ouvre l'écran du foyer servi par la box, sans certificat à installer : le
 ## Verrou
 
 - **Verrou** : si le téléphone a un code, un schéma ou une empreinte, l'application le demande avant de montrer l'écran du foyer ou un papier, puis de nouveau après une minute hors de l'application. Le travail en cours n'est pas perdu : une page déjà photographiée ou un fichier choisi attendent sous le verrou. L'aperçu dans la liste des applications récentes est vide. Sans code sur le téléphone, elle s'ouvre directement.
-- **Pas verrouillé** : « Partager » vers Paperless, qui n'affiche que le nom des fichiers partagés, et l'écran pour relier le téléphone.
+- **Pas verrouillé** : « Partager » vers Paperless, qui n'affiche que le nom des fichiers partagés, et l'écran pour relier le téléphone : relier à une autre box coupe le lien d'avant, sans rien montrer.
+- **Le message du jour** s'affiche dans les notifications sans le code de l'application. Sur l'écran verrouillé, il n'est caché que si le téléphone cache le contenu privé des notifications.
 
 ## Compiler
 
