@@ -35,7 +35,7 @@ function make({ says = '', code = 0 } = {}) {
   // The nightly timer is written next to the test, never in the machine that runs it.
   const lib = path.join(B, 'lib/backup.sh'), sh = fs.readFileSync(lib, 'utf8'), unit = 'UNIT=/etc/systemd/system/';
   const stamp = 'STAMP=/var/lib/systemd/timers/';
-  assert.ok(sh.includes(unit)); assert.ok(sh.includes(stamp)); fs.writeFileSync(lib, sh.replace(unit, `UNIT=${T}/`).replace(stamp, `STAMP=${T}/timers/`));
+  assert.ok(sh.includes(unit)); assert.ok(sh.includes(stamp)); fs.writeFileSync(lib, sh.replace(unit, `UNIT=${T}/`).replace(stamp, `STAMP=${T}/timers/`).replace('/run/systemd/system', T));   // T: also where systemd does not run
   fs.writeFileSync(path.join(T, 'bin/systemctl'), '#!/bin/bash\n[ "$1" != is-active ] || [ -e "$T/active" ]\n', { mode: 0o755 });
   fs.writeFileSync(path.join(T, 'bin/docker'), DOCKER, { mode: 0o755 });
   fs.writeFileSync(path.join(T, 'bin/id'), '#!/bin/bash\necho 0\n', { mode: 0o755 });
