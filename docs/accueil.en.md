@@ -4,6 +4,8 @@
 
 One page for the phone, at `/home/` of Hearthold: the appointments of the next 7 days, the tasks, the deadlines of the next 30 days and links to your apps. There is no AI in it unless you turn the assistant on. Off by default.
 
+**At first, the house is empty**: the first screen offers to start from nothing (a first paper, an appointment, a subscription) or to bring your data from Google, Apple or elsewhere. Nothing forces you to import, and you can do it later, from House. Both choices go away with the first paper filed or the first appointment that comes near.
+
 ## On the box
 
 Everything is ready: `box devices add` shows a QR code to scan ([box.en.md](box.en.md#the-week-on-your-phone)). `sudo box devices add --deposit` also lets that phone add papers.

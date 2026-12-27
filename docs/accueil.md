@@ -17,6 +17,8 @@ Une page pour le téléphone, à l'adresse `/home/` de Hearthold : les rendez-vo
 
 `"budget": true` ajoute le budget du mois : dépensé, reçu et budgets dépassés. Seuls les téléphones reliés avec `--household` le voient. C'est éteint par défaut, car un écran de téléphone se montre facilement. Les catégories masquées comptent dans le total, sans être nommées.
 
+**Au début, la maison est vide** : l'accueil propose de commencer de zéro (un premier papier, un rendez-vous, un abonnement) ou d'emmener vos données de Google, d'Apple ou d'ailleurs. Rien n'oblige à importer, et vous pouvez le faire plus tard, dans Maison. Ces deux choix disparaissent au premier papier rangé ou au premier rendez-vous proche.
+
 ## Ajouter un papier depuis le téléphone
 
 `"deposit": true` permet à **certains** téléphones d'envoyer des papiers dans Paperless : photo d'une ou plusieurs pages (réunies en un PDF sur le téléphone), fichier déjà présent ou, sur Android, menu « Partager » une fois l'écran installé. C'est éteint par défaut.
