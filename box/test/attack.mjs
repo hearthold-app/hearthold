@@ -55,7 +55,7 @@ const id = S.papers.Camille;
 // Every route of the household's screen that needs a phone.
 const CLOSED = [['GET', 'data'], ['GET', 'papers'], ['GET', 'papers?q=Zircon'], ['GET', `paper?id=${id}`], ['GET', `paper-thumb?id=${id}`], ['GET', `paper-file?id=${id}`], ['GET', 'photos'], ['GET', 'photo?id=x'],
   ['GET', 'privacy'], ['GET', 'deposit?task=00000000-0000-0000-0000-000000000000'], ['POST', 'deposit', '%PDF-1.4', FILE], ['GET', 'moving'], ['POST', 'moving?subject=calendars', 'BEGIN:VCALENDAR', FILE],
-  ['POST', 'moving/resume', '{"id":"x"}'], ['POST', 'moving/undo', '{"id":"x"}'], ['POST', 'moving/drop', '{"id":"x"}'], ['POST', 'ask', '{"turns":[{"role":"user","content":"Zircon"}]}'], ['POST', 'push', '{"poll":true}']];
+  ['POST', 'moving/resume', '{"id":"x"}'], ['POST', 'moving/undo', '{"id":"x"}'], ['POST', 'moving/drop', '{"id":"x"}'], ['POST', 'ask', '{"turns":[{"role":"user","content":"Zircon"}]}'], ['POST', 'explain', `{"id":${id}}`], ['POST', 'push', '{"poll":true}']];
 const OPEN = ['pair', 'leave', 'share']; // they ask for a code, or give nothing
 const home = (who, method, name, { body, headers = {}, origin = ORIGIN, timeout } = {}) => ask(8444, method, `/home/${name}`, { timeout, body,
   headers: { ...(method === 'POST' ? { ...(origin === null ? {} : { Origin: origin }), ...JSON_TYPE } : {}), ...(who ? { Cookie: `${COOKIE}=${jar[who]}` } : {}), ...headers } });

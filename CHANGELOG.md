@@ -11,6 +11,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 - **Expliquer un courrier**, dans les papiers du téléphone quand l'assistant est allumé : qui écrit, ce qu'on vous demande, avant quand, en mots simples. Un nombre ou une date absents du papier ne sont pas affichés, ni aucun lien ou numéro de téléphone, et l'écran dit quand il a écarté quelque chose ; un papier confidentiel n'est pas envoyé à l'IA. Essayé avec des réponses préparées, pas encore avec un vrai modèle.
 - `box status` prévient quand des papiers sont cachés aux membres parce que leur étiquette a un propriétaire dans Paperless, et dit quoi faire.
 
+### Corrigé
+
+- Un nom d'outil qui n'est pas du texte est refusé, au lieu d'une erreur interne.
+
+### Sécurité du projet
+
+- Une box jetable est installée puis attaquée chaque semaine : ports, téléphones retirés, papiers des autres membres, fichiers piégés, demandes au hasard.
+
 ## [0.14.1-alpha.1] - 2026-12-27
 
 ### Corrigé
