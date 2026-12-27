@@ -108,6 +108,10 @@ These names must point to the box, and port 80 must be reachable from the Intern
 certificates** (and to redirect to HTTPS). The applications stay limited to the local network, except with `--public`.
 Do not open port 443 if you did not choose `--public`: it would be useless.
 
+A box already installed can move to a domain: `sudo box setup --domain home.example.org`. The data, the accounts and the passwords
+stay. On each device, the addresses already saved are to be changed (applications, calendars: `box pair` gives the QR codes again), and
+the one of Hearthold in your AI assistant. The phones that show the home screen are to be connected again: `sudo box devices add`.
+
 ## Every day
 
 ```sh

@@ -113,7 +113,8 @@ N'ouvrez pas le port 443 si vous n'avez pas choisi `--public` : il ne servirait 
 
 Une box déjà installée peut passer à un domaine : `sudo box setup --domain maison.example.org`. Les données, les comptes, les
 mots de passe et les liens donnés par l'assistant suivent. Restent à changer, sur chaque appareil, les adresses déjà
-enregistrées (applications, agendas : `box pair` redonne les QR codes) et celle de Hearthold dans votre assistant IA. Le
+enregistrées (applications, agendas : `box pair` redonne les QR codes) et celle de Hearthold dans votre assistant IA. Les
+téléphones qui montrent l'écran du foyer sont à relier de nouveau : `sudo box devices add`. Le
 certificat de la box installé sur les téléphones ne sert plus, mais gardez-le si vous pensez revenir en arrière
 (`--domain none`) : c'est le même qui resservira.
 
