@@ -52,9 +52,17 @@ PAY=$(first document_types 'Fiche de paie') || fail "no type for the payslips"
 # Without an owner: the account of Hearthold does not see the tags of somebody else, and hides their papers (docs/membres.md).
 declare -A TAG; for n in Camille Alex Commun; do TAG[$n]=$(paperless -H 'Content-Type: application/json' -d "{\"name\":\"$n\",\"matching_algorithm\":0,\"owner\":null}" "$API/tags/" | jq -e .id) || fail "tag $n"; done
 for n in Camille Alex Commun Nobody Payslip; do
-  printf 'Zircon-%s\nMontant 12,00 EUR\n' "$n" > "$T/$n.txt"
+  python3 - "Zircon-$n" > "$T/$n.pdf" <<'EOF'
+import sys
+page = f'BT /F1 24 Tf 60 700 Td ({sys.argv[1]} Montant 12,00 EUR) Tj ET'
+parts = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+         f'<< /Length {len(page)} >>\nstream\n{page}\nendstream', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
+out, at = '%PDF-1.4\n', []
+for i, p in enumerate(parts): at.append(len(out)); out += f'{i + 1} 0 obj\n{p}\nendobj\n'
+print(out + 'xref\n0 6\n0000000000 65535 f \n' + ''.join(f'{x:010} 00000 n \n' for x in at) + f'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{len(out)}\n%%EOF')
+EOF
   type=$BILL; [ "$n" != Payslip ] || type=$PAY
-  paperless -o /dev/null -F "document=@$T/$n.txt" -F "title=Zircon-$n" -F "document_type=$type" ${TAG[$n]:+-F "tags=${TAG[$n]}"} "$API/documents/post_document/" || fail "paper $n"
+  paperless -o /dev/null -F "document=@$T/$n.pdf" -F "title=Zircon-$n" -F "document_type=$type" ${TAG[$n]:+-F "tags=${TAG[$n]}"} "$API/documents/post_document/" || fail "paper $n"
 done
 PAPERS='{}'
 for n in Camille Alex Commun Nobody Payslip; do

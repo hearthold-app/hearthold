@@ -64,7 +64,7 @@ export class McpServer {
 
   async call(params) {
     const tool = this.tools.get(params?.name);
-    if (!tool) throw new RpcError(-32602, `unknown tool: ${String(params?.name).slice(0, 60)}`);
+    if (!tool) throw new RpcError(-32602, `unknown tool: ${typeof params?.name === 'string' ? params.name.slice(0, 60) : typeof params?.name}`);
     const args = params.arguments ?? {};
     if (typeof args !== 'object' || Array.isArray(args)) throw new RpcError(-32602, 'arguments must be an object');
     const problem = checkArgs(tool.inputSchema, args);

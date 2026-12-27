@@ -48,6 +48,7 @@ test('JSON-RPC over POST', async () => {
 test('a message that is not an object is refused, and the server goes on', async () => {
   for (const body of ['"hello"', '5', 'true', 'null', '[]', '["x"]', '[[]]', '{}']) assert.equal((await post(body)).status, 200, body);
   assert.deepEqual((await (await post('"hello"')).json()).error.code, -32600);
+  assert.equal((await (await post('{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":[{"toString":1}]}}')).json()).error.code, -32602, 'a name that is not text');
   assert.equal((await fetch(base + '/health')).status, 200);
 });
 
