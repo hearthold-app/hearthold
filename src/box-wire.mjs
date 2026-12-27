@@ -306,7 +306,6 @@ export function mergeMissing({ configFile, extraFile, writtenFile, log = () => {
     && cfg[k].public_url === written[k]?.public_url && cfg[k].public_url !== extra[k].public_url);
   for (const k of added) cfg[k] = extra[k];
   for (const k of moved) cfg[k].public_url = extra[k].public_url;
-  const save = (file, data) => { fs.writeFileSync(file + '.tmp', JSON.stringify(data, null, 2) + '\n', { mode: 0o644 }); fs.renameSync(file + '.tmp', file); };
   // The links of the home screen follow too, one by one: those the box wrote, not those changed or added by hand.
   const list = (o) => (Array.isArray(o?.home?.links) ? o.home.links : []);
   if (!added.includes('home') && list(cfg).length && list(written).length && extra.home) {
@@ -327,13 +326,16 @@ export function mergeMissing({ configFile, extraFile, writtenFile, log = () => {
   if (!added.includes('home') && cfg.home && extra.home?.photos && !('photos' in cfg.home)) { cfg.home.photos = true; added.push('home.photos'); }
   // Reading the papers: every phone was already told that it sees them, within the privacy rules. A « false » written by hand stays.
   if (!added.includes('home') && cfg.home && extra.home?.papers && !('papers' in cfg.home)) { cfg.home.papers = true; added.push('home.papers'); }
-  if (added.length || moved.length) save(configFile, cfg);
-  if (writtenFile) save(writtenFile, extra);
+  if (added.length || moved.length) writeConfig(configFile, cfg);
+  if (writtenFile) writeConfig(writtenFile, extra);
   if (!added.length && !moved.length) log(tr('hearthold: configuration already there, kept'));
   if (added.length) log(tr('hearthold: configuration kept, added: %s', added.join(', ')));
   if (moved.length) log(tr('hearthold: new address of the box for %s', moved.join(', ')));
   return { added, moved };
 }
+
+/** Whole or not at all: a cut never leaves half a configuration. */
+function writeConfig(file, cfg) { fs.writeFileSync(file + '.tmp', JSON.stringify(cfg, null, 2) + '\n', { mode: 0o644 }); fs.renameSync(file + '.tmp', file); }
 
 /** « box devices add --deposit »: let phones add papers (or not any more), in a configuration already there. */
 export function setDeposit({ configFile, on, log = () => {} }) {
@@ -341,7 +343,7 @@ export function setDeposit({ configFile, on, log = () => {} }) {
   if (on && !cfg.home?.enabled) throw new Error(tr('the screen of the household (home) is off in hearthold.json'));
   if (!!cfg.home?.deposit === on) return { changed: false };
   cfg.home.deposit = on;
-  fs.writeFileSync(configFile + '.tmp', JSON.stringify(cfg, null, 2) + '\n', { mode: 0o644 }); fs.renameSync(configFile + '.tmp', configFile);
+  writeConfig(configFile, cfg);
   log(tr('hearthold: papers added from a phone: %s', on ? tr('allowed, phone by phone') : tr('off')));
   return { changed: true };
 }
@@ -353,7 +355,7 @@ function setMoving({ configFile, on }) {
   if (on && !cfg.caldav) throw new Error(tr('the calendars (caldav) are not in hearthold.json'));
   if (!!cfg.home?.moving === on) return { changed: false };
   cfg.home.moving = on;
-  fs.writeFileSync(configFile + '.tmp', JSON.stringify(cfg, null, 2) + '\n', { mode: 0o644 }); fs.renameSync(configFile + '.tmp', configFile);
+  writeConfig(configFile, cfg);
   return { changed: true };
 }
 
@@ -400,7 +402,7 @@ export function setAi({ configFile, on, url, model, atHome = false }) {
     if (cfg.home?.assistant) cfg.home.assistant = false;
     if (cfg.triage?.enabled) cfg.triage.enabled = false;
   }
-  fs.writeFileSync(configFile + '.tmp', JSON.stringify(cfg, null, 2) + '\n', { mode: 0o644 }); fs.renameSync(configFile + '.tmp', configFile);
+  writeConfig(configFile, cfg);
 }
 
 export async function boxWire(app, { env = process.env, fetchImpl = fetch, log = (m) => process.stderr.write(m + '\n') } = {}) {
