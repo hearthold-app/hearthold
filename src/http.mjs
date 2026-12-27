@@ -77,7 +77,9 @@ export function createHttpServer({ server, token, calendarToken, sources, member
     try { msg = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch {
       return send(400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'parse error' } });
     }
-    const out = await caller.server.handle(msg);
+    let out;
+    // Nothing that a message holds may stop the server: the same process serves the whole household.
+    try { out = await caller.server.handle(msg); } catch (e) { log(`mcp failed: ${e.message}`); return send(500, { jsonrpc: '2.0', id: null, error: { code: -32603, message: 'internal error' } }); }
     if (out === null) { res.writeHead(202, { 'Cache-Control': 'no-store' }); return res.end(); }
     return send(200, out);
   });
