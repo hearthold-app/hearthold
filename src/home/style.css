@@ -42,7 +42,7 @@ section>h2{font-size:1.15rem;font-weight:800;margin:0 .25rem .6rem}
 .list{border-radius:var(--r);background:var(--card);overflow:hidden;box-shadow:var(--lift)}
 .row{display:flex;align-items:center;gap:.9rem;min-height:3.6rem;padding:.7rem 1.1rem}
 li+li>.row{border-top:1px solid var(--line)}
-a.row:active,.app:active .tile{background:var(--wash)}
+a.row:active{background:var(--wash)}
 .row .name{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:700}
 .what{flex:1;min-width:0;display:flex;flex-direction:column}
 .what .why{font-size:.875rem}
@@ -70,7 +70,6 @@ progress.over::-webkit-progress-value{background:var(--ember)}progress.over::-mo
 
 .apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(5.2rem,1fr));gap:1rem .5rem}
 .app{display:flex;flex-direction:column;align-items:center;gap:.4rem;font-size:.85rem;font-weight:700;text-align:center}
-.tile{display:grid;place-items:center;width:4rem;height:4rem;border-radius:1.25rem;background:var(--card);color:var(--main)}.tile .icon{width:1.8rem;height:1.8rem}
 
 button{font:inherit;border:0;cursor:pointer;color:inherit}button:disabled{opacity:.45}
 .primary{width:100%;min-height:3.4rem;padding:.8rem 1.2rem;border-radius:1.1rem;background:var(--main);color:var(--page);font-weight:700}
