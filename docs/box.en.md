@@ -108,6 +108,11 @@ These names must point to the box, and port 80 must be reachable from the Intern
 certificates** (and to redirect to HTTPS). The applications stay limited to the local network, except with `--public`.
 Do not open port 443 if you did not choose `--public`: it would be useless.
 
+A box already installed can move to a domain: `sudo box setup --domain home.example.org`. The data, the accounts and the passwords
+stay. On each device, the addresses already saved are to be changed (applications, calendars: `box pair` gives the QR codes again), and
+the one of Hearthold in your AI assistant. The phones that show the home screen are to be connected again: `sudo box devices add`.
+The certificate of the box is no longer used, but keep it on the phones if you may go back (`--domain none`): the same one will serve again.
+
 ## Every day
 
 ```sh
@@ -209,7 +214,7 @@ It tells you if an application no longer works, if the disk is almost full or mi
 the backup is more than two days old, if the address of the machine has changed, or if an update failed. **One message** per
 problem, only if it lasts, then another when all is well again. `sudo box check` runs the check at once.
 
-On the phones connected for the whole household, the House tab says the same in plain words ("My box"): backup, updates, free
+On the phones connected for the whole household, the Watch page (House tab) says the same in plain words: backup, updates, free
 space, applications, and what to do when the box is sure of it. A box without a backup "needs a look".
 
 Messages name applications and folders of the box, never a paper, a person or an amount. If the whole machine stops, it can no
@@ -276,7 +281,7 @@ come from a private network.
 
 ## First steps
 
-The home page of the box starts with "To begin": the certificate, the passwords, a first paper, a phone, the address to reserve, the backup. In detail, application by application:
+The home page of the box shows the first steps, one at a time: the certificate, a phone, the passwords, a first paper, the address to reserve, the backup. In detail, application by application:
 
 - **Papers**: drop a PDF or a photo in Paperless, then choose its type. Every new paper already bears the "Deadline" field:
   fill it in if there is a date not to miss.

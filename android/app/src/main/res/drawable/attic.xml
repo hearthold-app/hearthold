@@ -1,0 +1,5 @@
+<!-- The window under the roof, lit. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="390dp" android:height="432dp" android:viewportWidth="390" android:viewportHeight="432">
+    <path android:pathData="M185 203a17 17 0 1 0 34 0a17 17 0 1 0 -34 0z" android:fillColor="@color/window_lit" />
+    <path android:pathData="M202 186v34M185 203h34" android:strokeColor="@color/roof" android:strokeWidth="3" />
+</vector>

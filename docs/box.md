@@ -113,7 +113,8 @@ N'ouvrez pas le port 443 si vous n'avez pas choisi `--public` : il ne servirait 
 
 Une box déjà installée peut passer à un domaine : `sudo box setup --domain maison.example.org`. Les données, les comptes, les
 mots de passe et les liens donnés par l'assistant suivent. Restent à changer, sur chaque appareil, les adresses déjà
-enregistrées (applications, agendas : `box pair` redonne les QR codes) et celle de Hearthold dans votre assistant IA. Le
+enregistrées (applications, agendas : `box pair` redonne les QR codes) et celle de Hearthold dans votre assistant IA. Les
+téléphones qui montrent l'écran du foyer sont à relier de nouveau : `sudo box devices add`. Le
 certificat de la box installé sur les téléphones ne sert plus, mais gardez-le si vous pensez revenir en arrière
 (`--domain none`) : c'est le même qui resservira.
 
@@ -220,7 +221,7 @@ Elle prévient si une application ne marche plus, si le disque est presque plein
 si la sauvegarde a plus de deux jours, si l'adresse de la machine a changé, ou si une mise à jour a échoué. **Un seul message** par
 problème, seulement s'il dure, puis un autre quand tout est rentré dans l'ordre. `sudo box check` fait le contrôle tout de suite.
 
-Sur les téléphones reliés pour tout le foyer, l'onglet Maison dit la même chose en mots simples (« Ma box ») : sauvegarde, mises à
+Sur les téléphones reliés pour tout le foyer, la page Vigie (onglet Maison) dit la même chose en mots simples : sauvegarde, mises à
 jour, place libre, applications, et quoi faire quand la box en est sûre. Une box sans sauvegarde y est « à regarder ».
 
 Les messages nomment des applications et des dossiers de la box, jamais un papier, une personne ou un montant. Si la machine
@@ -287,7 +288,7 @@ pas d'un réseau privé.
 
 ## Premiers pas
 
-La page d'accueil de la box commence par « Pour commencer » : le certificat, les mots de passe, un premier papier, un téléphone, l'adresse à réserver, la sauvegarde. Le détail, application par application :
+La page d'accueil de la box montre les premiers pas, un à la fois : le certificat, un téléphone, les mots de passe, un premier papier, l'adresse à réserver, la sauvegarde. Le détail, application par application :
 
 - **Papiers** : déposez un PDF ou une photo dans Paperless, puis choisissez son type. Chaque nouveau papier porte déjà le champ
   « Échéance » : remplissez-le s'il y a une date à ne pas manquer.

@@ -5,3 +5,12 @@ config/hearthold.json
 *.jsonl
 *.log
 state/
+# Signing keys: never here, see android/README.md
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.bks
+keystore.properties
+key.properties
+signing.properties

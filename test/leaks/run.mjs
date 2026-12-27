@@ -86,7 +86,7 @@ export async function run(src, { commands = true } = {}) {
     const { Devices } = await import(pathToFileURL(path.join(src, 'home.mjs'))), devices = new Devices(path.join(dir, 'home-state')), phones = {}; let sent = 0;
     const post = (p, Cookie, body, type = 'application/json') => route(`/home/${p}`, { method: 'POST', headers: { Origin: at, 'Content-Type': type, 'X-File-Name': byName('file name of a paper of Alex'), ...(Cookie ? { Cookie } : {}) }, body: typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body) });
     for (const who of ALL) {
-      const Cookie = phones[who] = (await post('pair', null, { code: devices.newCode(who === 'household' ? null : who, true, true) })).cookie, get = async (p) => (await route(`/home/${p}`, { headers: { Cookie } })).text;
+      const Cookie = phones[who] = (await post('pair', null, { code: devices.newCode(who === 'household' ? null : who, true, true, true) })).cookie, get = async (p) => (await route(`/home/${p}`, { headers: { Cookie } })).text;
       look('home data', who, await get('data'), [own(who), sub(who), event(who)]);
       const files = (JSON.parse(await get('data')).deadlines ?? []).map((d) => d.paper), long = papers.find((p) => p.name === 'a very long paper'); // the deadline opens the paper, when its file may be shown
       if (!files.includes(papers[3].id) || files.includes(long.id)) empty.push(`home data (${who}): the papers a deadline opens`);
@@ -97,7 +97,7 @@ export async function run(src, { commands = true } = {}) {
       look('home deposit', who, await get(`deposit?task=${JSON.parse(added).task}`), ['state']);
       look('home papers', who, await get('papers'), [own(who)]); look('home papers', who, await get('papers?q=commun'), [own(who)]); look('home papers', who, await get('papers?q=bulletin'));
       for (const [i, p] of papers.entries()) for (const n of ['paper', 'paper-thumb', 'paper-file']) look(`home ${n}`, who, await get(`${n}?id=${p.id}`), i === 3 ? [n === 'paper' ? p.t : p.inside] : []);
-      look('home privacy', who, await get('privacy'));
+      look('home privacy', who, await get('privacy')); look('home budget', who, await get('budget'), [who === 'household' ? byName('a category paid by everybody') : 'error']);
       const month = await get(`photos?month=${today().slice(0, 7)}`), shown = JSON.parse(month).items ?? [], images = who === 'household' ? ['image of a photo of Camille', 'image of a photo of Alex'].map(byName) : [];
       look('home photos', who, month); look('home photos', who, await get('photos'));
       let all = ''; for (const k of [...shown.map((x) => x.k), ...[1, 2, 3, 4].map((n) => `${photoId(n)}.${(shown[0]?.k ?? '').slice(37) || 'x'.repeat(22)}`)]) for (const size of ['thumbnail', 'preview']) all += await get(`photo?k=${k}&size=${size}`);
@@ -128,6 +128,10 @@ export async function run(src, { commands = true } = {}) {
       }
     }
     world.mode = null;
+    const before = devices.list().map((d) => d.id); await post('pair', null, { code: devices.newCode(null) });
+    const cut = await post('unpair', phones.household, { id: devices.list().find((d) => !before.includes(d.id)).id });
+    if (devices.list().length !== before.length) throw new Error('home unpair: nothing was cut');
+    look('home unpair', NOBODY, cut.text);
     look('home leave', NOBODY, (await post('leave', phones.alex, {})).text);
     child.kill(); await until(() => child.exitCode !== null || child.signalCode !== null, 'the end of the server');
     look('logs of the server', NOBODY, stderr);

@@ -1,42 +1,52 @@
 // Add papers: photos of the pages, made clean and put into one PDF on the phone, or files already there. Shown to the phones allowed to.
+import { corner } from './house.mjs';
 import { convex, locate, straighten, whiten } from './scan.mjs';
 const T = document.documentElement.lang === 'fr' ? {
   title: 'Ajouter un papier', scan: 'Photographier un papier', pick: 'Choisir un fichier', frame: 'Cadrez la page', focus: 'Mise au point…', page: (n) => `${n} page${n > 1 ? 's' : ''}`, undo: 'Retirer', cancel: 'Annuler', shared: 'Envoyer ces fichiers à Paperless ?', send: 'Envoyer', shoot: 'Prendre la page', clean: 'Mise au propre…', keep: 'Garder', again: 'Reprendre', edges: 'Ajuster les bords', next: 'Valider', drag: 'Placez les quatre coins sur ceux de la feuille.', lost: 'Feuille non trouvée : placez les quatre coins.', check: 'Un bord se voit mal : vérifiez les quatre coins.', looks: { colour: 'Couleur', grey: 'Noir et blanc', photo: 'Photo' }, look: 'Aspect de la page',
-  sending: 'envoi', pending: 'en cours', added: 'reçu, à classer', received: 'reçu', duplicate: 'déjà envoyé', failed: 'refusé', later: 'à vérifier', big: 'trop gros (30 Mo au plus)', type: 'type refusé', off: 'échec', many: 'trop d\'envois, attendez', denied: 'L\'appareil photo est refusé ou absent : autorisez-le pour cette page, ou choisissez un fichier.', scanned: 'Papier', kb: 'Ko', mb: 'Mo', member: 'Un papier envoyé n\'apparaît pas tout de suite ici : une personne du foyer doit d\'abord le classer. Inutile de le renvoyer.',
+  sending: 'Envoi à la box…', pending: 'Arrivé. La box le lit…', added: 'C\'est reçu. Il reste à le classer.', received: 'C\'est reçu.', duplicate: 'Déjà sur la box : rien à faire.', failed: 'La box ne peut pas le lire. Reprenez la photo, ou choisissez un PDF.', later: 'Bien envoyé. La box le lit encore : regardez dans Papiers plus tard.', big: 'Trop gros : 30 Mo au plus. Envoyez-le en plusieurs fois.', type: 'Ce genre de fichier n\'est pas pris. Choisissez un PDF ou une photo.', off: 'Pas envoyé. Cet appareil est-il sur le Wi-Fi de la maison ?', many: 'Trop d\'envois d\'un coup. Attendez une minute.', retry: 'Réessayer', glad: 'Bien arrivé', at: (h) => `Papier de ${h}`, denied: 'L\'appareil photo est refusé ou absent : autorisez-le pour cette page, ou choisissez un fichier.', scanned: 'Papier', kb: 'Ko', mb: 'Mo', member: 'Un papier envoyé n\'apparaît pas tout de suite ici : une personne du foyer doit d\'abord le classer. Inutile de le renvoyer.',
 } : {
   title: 'Add a paper', scan: 'Photograph a paper', pick: 'Choose a file', frame: 'Frame the page', focus: 'Focusing…', page: (n) => `${n} page${n > 1 ? 's' : ''}`, undo: 'Remove', cancel: 'Cancel', shared: 'Send these files to Paperless?', send: 'Send', shoot: 'Take the page', clean: 'Cleaning…', keep: 'Keep', again: 'Take again', edges: 'Adjust the edges', next: 'Confirm', drag: 'Put the four corners on those of the sheet.', lost: 'Sheet not found: place the four corners.', check: 'An edge is hard to see: check the four corners.', looks: { colour: 'Colour', grey: 'Black and white', photo: 'Photo' }, look: 'Look of the page',
-  sending: 'sending', pending: 'in progress', added: 'received, to be filed', received: 'received', duplicate: 'already sent', failed: 'refused', later: 'to check', big: 'too large (30 MB at most)', type: 'type refused', off: 'failed', many: 'too many files, wait', denied: 'The camera is refused or missing: allow it for this page, or choose a file.', scanned: 'Paper', kb: 'KB', mb: 'MB', member: 'A paper you send does not show here at once: someone of the household files it first. No need to send it again.',
+  sending: 'Sending to the box…', pending: 'Arrived. The box is reading it…', added: 'Received. It is still to be filed.', received: 'Received.', duplicate: 'Already on the box: nothing to do.', failed: 'The box cannot read it. Take the photo again, or choose a PDF.', later: 'Sent. The box is still reading it: look in Papers later.', big: 'Too large: 30 MB at most. Send it in several parts.', type: 'This kind of file is not taken. Choose a PDF or a photo.', off: 'Not sent. Is this device on the home Wi-Fi?', many: 'Too many files at once. Wait a minute.', retry: 'Try again', glad: 'It has arrived', at: (h) => `Paper of ${h}`, denied: 'The camera is refused or missing: allow it for this page, or choose a file.', scanned: 'Paper', kb: 'KB', mb: 'MB', member: 'A paper you send does not show here at once: someone of the household files it first. No need to send it again.',
 };
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const button = (text, onclick, className = '') => { const b = el('button', { type: 'button', textContent: text, className }); b.addEventListener('click', onclick); return b; };
 const size = (n) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} ${T.kb}` : `${(n / 1048576).toFixed(1)} ${T.mb}`);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const asked = el('div', { className: 'shared', hidden: true });
-const list = el('ul', { className: 'sent', hidden: true }), problem = el('p', { className: 'soft', hidden: true, textContent: T.denied });
+const arrived = el('div', { className: 'arrived', hidden: true }), list = el('ul', { className: 'sent', hidden: true }), problem = el('p', { className: 'soft', hidden: true, textContent: T.denied });
+const lines = [];
 let queue = Promise.resolve();
 
-/** Sent one after the other; each line then says what became of the file. */
-export function send(files) {
+const GOOD = ['added', 'received', 'duplicate'], AGAIN = ['off', 'many'];
+/** Sent one after the other; each line then says what became of the file, and what to do when it did not work. `shown`: a name for people. */
+export function send(files, shown) {
   for (const f of files) {
-    const state = el('span', { className: 'when', textContent: T.sending });
-    list.hidden = false; list.prepend(el('li', {}, state, el('span', { textContent: f.name || T.scanned })));
-    if (f.size > 30 * 1048576) { state.textContent = T.big; continue; }
-    queue = queue.then(() => one(f, state)).catch(() => { state.textContent = T.off; });
+    const said = el('span', { className: 'why', role: 'status' }), line = el('li', {}, el('span', { className: 'mark' }), el('span', { className: 'what' }, el('span', { className: 'name', textContent: shown || f.name || T.scanned }), said));
+    const say = (state) => {
+      line.className = GOOD.includes(state) ? 'good' : ['sending', 'pending', 'later'].includes(state) ? 'busy' : 'wrong';
+      said.textContent = T[state] || T.off;
+      if (AGAIN.includes(state) || !T[state]) { const again = button(T.retry, () => { again.remove(); go(); }, 'second'); line.append(again); }
+      arrived.hidden = lines.some((l) => l.className !== 'good');
+      if (!arrived.hidden) arrived.replaceChildren(corner('mail', new Date(), 'letters cooking'), el('p', { textContent: T.glad }));
+    };
+    const go = () => { say('sending'); queue = queue.then(() => one(f, say)).catch(() => say('off')); };
+    list.hidden = false; list.prepend(line); lines.push(line);
+    if (f.size > 30 * 1048576) say('big'); else go();
   }
 }
-async function one(f, state) {
+async function one(f, say) {
   const r = await fetch('deposit', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent((f.name || '').slice(0, 150)) }, body: f });
-  if (!r.ok) { state.textContent = { 413: T.big, 415: T.type, 429: T.many }[r.status] || T.off; return; }
-  state.textContent = T.pending;
-  follow((await r.json()).task, state); // without holding the next file back
+  if (!r.ok) return say({ 413: 'big', 415: 'type', 429: 'many' }[r.status] || 'off');
+  say('pending');
+  follow((await r.json()).task, say); // without holding the next file back
 }
-async function follow(task, state) {
+async function follow(task, say) {
   for (let i = 0; i < 60; i++) {
     await wait(i < 10 ? 2000 : 6000);
     const s = await fetch('deposit?task=' + task).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    if (s && s.state !== 'pending') { state.textContent = T[s.state]; return; }
+    if (s && s.state !== 'pending') return say(s.state);
   }
-  state.textContent = T.later;
+  say('later');
 }
 
 /** What « Share » of Android gave to the service worker: taken once and deleted at once. Another
@@ -143,7 +153,7 @@ async function camera() {
   const go = button(T.send, () => {
     const now = new Date(), z = (n) => String(n).padStart(2, '0');
     const file = new File([toPdf(pages)], `${T.scanned} ${now.getFullYear()}-${z(now.getMonth() + 1)}-${z(now.getDate())} ${z(now.getHours())}h${z(now.getMinutes())}.pdf`);
-    close(); send([file]);
+    close(); send([file], T.at(now.toLocaleTimeString(document.documentElement.lang, { hour: '2-digit', minute: '2-digit' })));
   });
   refresh(); label.textContent = T.focus; shoot.disabled = true;
   view.append(button(T.cancel, close, 'quiet'), video, label, strip, el('div', { className: 'bar' }, undo, shoot, go));
@@ -161,5 +171,5 @@ export function depositSection(who, { icon, shared: found } = {}) {
   input.addEventListener('change', () => { send([...input.files]); input.value = ''; });
   shared(found).catch(() => {});
   const big = (name, label, onclick) => { const b = button('', onclick, 'choice'); b.append(...(icon ? [icon(name)] : []), el('span', { textContent: label })); return b; };
-  return [el('h2', { textContent: T.title }), asked, el('div', { className: 'choices' }, big('camera', T.scan, camera), big('paper', T.pick, () => input.click())), input, problem, list, ...(who === 'member' ? [el('p', { className: 'soft', textContent: T.member })] : [])];
+  return [el('h2', { textContent: T.title }), asked, el('div', { className: 'choices' }, big('camera', T.scan, camera), big('paper', T.pick, () => input.click())), input, problem, arrived, list, ...(who === 'member' ? [el('p', { className: 'soft', textContent: T.member })] : [])];
 }

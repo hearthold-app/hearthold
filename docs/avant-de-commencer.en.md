@@ -99,7 +99,7 @@ The installer checks the machine, then asks whether it may install Docker, the p
 
 At the end, the installation shows the address of the home page of the box, such as `https://192.168.1.23`. Type **all of it, with `https://`**, in the address bar of a browser, on a computer or a phone connected to the Wi-Fi at home. The browser says that the connection is not private: this is normal the first time. Choose "Advanced" or "Show details", then the link that continues to the site.
 
-Then follow **"To begin"**, at the top of that page, in order: the certificate, the passwords, a first paper, your phone, the address to reserve, the backup. The `box …` commands are typed in the window of step 4; if one asks for a password, it is the one of step 3.
+Then follow **the steps**, at the top of that page, one at a time: the certificate, your phone, the passwords, a first paper, the address to reserve, the backup. The commands are under "The command, for the technical ones". They are typed in the window of step 4; if one asks for a password, it is the one of step 3.
 
 Do not skip the address to reserve, in the settings of your router: if it changes, nothing answers any more. These settings open in a browser, often at `http://192.168.1.1` or `http://192.168.0.1`; the address and the password are usually on the label of the router. Look for "DHCP", "static lease" or "address reservation".
 

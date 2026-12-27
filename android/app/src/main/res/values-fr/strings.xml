@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="app">Hearthold</string>
+    <string name="share_to">Envoyer à Hearthold</string>
+    <string name="pair_again">Relier de nouveau</string>
+    <string name="pair_title">Reliez ce téléphone à votre maison</string>
+    <string name="pair_how">Sur la box, tapez cette commande, puis scannez le code affiché.</string>
+    <string name="scan">Scanner le code</string>
+    <string name="scan_new">Scanner un nouveau code</string>
+    <string name="by_hand">Saisir l’adresse à la main</string>
+    <string name="write_title">L’adresse de la box</string>
+    <string name="write_how">Recopiez toute l’adresse affichée sous le code, avec ce qui suit le #.</string>
+    <string name="address">Adresse affichée sous le code</string>
+    <string name="aim">Placez le code dans le cadre</string>
+    <string name="step_search">Je cherche votre box…</string>
+    <string name="step_check">Je vérifie que c’est bien votre box…</string>
+    <string name="step_done">Relié</string>
+    <string name="done_what">Ce téléphone ouvre maintenant votre maison.</string>
+    <string name="go_on">Continuer</string>
+    <string name="allow">Autoriser</string>
+    <string name="settings">Ouvrir les paramètres</string>
+    <string name="home_network_ask">Pour parler à votre box</string>
+    <string name="home_network_what">Votre box est un appareil de votre maison. Android va vous demander si Hearthold peut accéder aux appareils à proximité : autorisez-le, sinon la box reste injoignable.</string>
+    <string name="home_network_title">La box est injoignable</string>
+    <string name="home_network_refused">Android empêche Hearthold de joindre les appareils de votre maison. Autorisez l’accès aux appareils à proximité pour continuer.</string>
+    <string name="home_network_settings">Android empêche Hearthold de joindre les appareils de votre maison. Dans les paramètres : Autorisations, Appareils à proximité, Autoriser.</string>
+    <string name="silenced">Le message du jour ne peut plus arriver : Android empêche Hearthold de joindre votre box. Ouvrez Hearthold pour l’autoriser.</string>
+    <string name="unreachable_title">La box ne répond pas</string>
+    <string name="unreachable_what">Vérifiez que ce téléphone est sur le Wi-Fi de la maison et que la box est allumée. Le code sert pendant 5 minutes.</string>
+    <string name="not_the_box_title">Ce n’est pas votre box</string>
+    <string name="not_the_box_what">Ce qui répond à cette adresse n’est pas la box du code. Le code ne lui a pas été envoyé. Vérifiez que vous êtes bien sur le Wi-Fi de votre maison.</string>
+    <string name="code_title">Ce code ne marche plus</string>
+    <string name="code_what">Il ne sert qu’une fois, pendant 5 minutes. Sur la box, retapez : sudo box devices add</string>
+    <string name="bad_link_title">Ce n’est pas un code de Hearthold</string>
+    <string name="bad_link_what">Prenez le code affiché sur la box par : sudo box devices add</string>
+    <string name="no_fingerprint_title">Il manque un morceau de l’adresse</string>
+    <string name="no_fingerprint_what">Sans la fin, ce téléphone ne peut pas reconnaître votre box. Recopiez toute l’adresse, ou mettez la box à jour.</string>
+    <string name="no_camera_title">Pas d’appareil photo</string>
+    <string name="no_camera_what">Hearthold en a besoin pour lire le code. Vous pouvez aussi saisir l’adresse.</string>
+    <string name="camera_settings">Hearthold en a besoin pour lire le code. Dans les paramètres : Autorisations, Appareil photo, Autoriser. Vous pouvez aussi saisir l’adresse.</string>
+    <string name="camera_broken_what">Il ne démarre pas. Fermez ce qui l’utilise peut-être, ou saisissez l’adresse.</string>
+    <string name="interrupted_title">La connexion a été interrompue</string>
+    <string name="interrupted_what">Android a arrêté Hearthold avant la fin. Scannez un nouveau code de la box.</string>
+    <string name="connect">Relier</string>
+    <string name="locked">Hearthold est verrouillé</string>
+    <string name="unlock">Déverrouiller</string>
+    <string name="retry">Réessayer</string>
+    <string name="cancel">Annuler</string>
+    <string name="close">Fermer</string>
+    <string name="unreachable">La box ne répond pas. Ce téléphone est-il sur le Wi-Fi de la maison ?</string>
+    <string name="page_stopped">La page s’est arrêtée.</string>
+    <string name="page_refused">Connexion refusée : le certificat n’est pas celui de votre box. Si la box a été réinstallée, reliez de nouveau ce téléphone (appui long sur l’icône de l’application).</string>
+    <string name="share_unpaired">Ce téléphone n’est pas encore relié à une box : ouvrez d’abord Hearthold.</string>
+    <string name="share_denied">Ce téléphone ne peut pas ajouter de papiers. Sur la box : sudo box devices add --deposit</string>
+    <string name="sent">envoyé</string>
+    <string name="too_big">trop gros (30 Mo au plus)</string>
+    <string name="type_refused">type refusé</string>
+    <string name="too_many">trop d’envois, attendez</string>
+    <string name="unreadable">ce fichier n’est plus accessible, partagez-le à nouveau</string>
+    <string name="failed">la box n’a pas pu le prendre, réessayez plus tard</string>
+    <string name="notices">Message du jour</string>
+    <string name="notices_on">La box vous préviendra des échéances, une fois par jour au plus.</string>
+    <string name="notices_failed">La box n’a pas accepté : réessayez à la maison.</string>
+    <string name="notices_refused">Les notifications sont refusées : autorisez-les dans les paramètres du téléphone.</string>
+    <string name="notices_keep">Garder</string>
+    <string name="notices_stop">Couper</string>
+    <string name="notices_off">Les notifications sont coupées.</string>
+    <string name="paper_opening">Ouverture…</string>
+    <string name="paper_failed">Ce papier ne peut pas être affiché ici. Ouvrez-le dans Paperless.</string>
+    <string name="share_most">20 fichiers au plus à la fois. Rien n’a été envoyé.</string>
+    <string name="paper_cut">La lecture s’est arrêtée : des pages peuvent manquer.</string>
+    <string name="paper_long">Les %1$d premières pages sur %2$d. Ouvrez-le dans Paperless pour voir la suite.</string>
+    <string name="share_where">Direction les papiers de votre maison.</string>
+    <string name="sent_what">La box est en train de le lire. Vous le retrouverez dans Papiers d’ici quelques minutes.</string>
+    <string name="send">Ranger</string>
+    <string name="engine_title">Une mise à jour d’abord</string>
+    <string name="engine_what">La partie du téléphone qui affiche les pages, Android System WebView, est trop ancienne pour Hearthold. Mettez-la à jour, puis revenez ici.</string>
+    <string name="engine_update">Mettre à jour</string>
+    <string name="engine_store">Pas de magasin d’applications ici. Mettez ce téléphone à jour dans ses réglages.</string>
+    <!-- never zero, and never a million: a share holds at least one paper -->
+    <plurals name="share_ask" tools:ignore="ImpliedQuantity,MissingQuantity">
+        <item quantity="one">Ranger ce papier ?</item>
+        <item quantity="other">Ranger ces %d papiers ?</item>
+    </plurals>
+    <plurals name="sending" tools:ignore="ImpliedQuantity,MissingQuantity">
+        <item quantity="one">Je le range…</item>
+        <item quantity="other">Je les range…</item>
+    </plurals>
+    <plurals name="sent" tools:ignore="ImpliedQuantity,MissingQuantity">
+        <item quantity="one">Papier rangé</item>
+        <item quantity="other">%d papiers rangés</item>
+    </plurals>
+    <plurals name="not_sent" tools:ignore="ImpliedQuantity,MissingQuantity">
+        <item quantity="one">Un papier n’a pas été rangé</item>
+        <item quantity="other">%d papiers n’ont pas été rangés</item>
+    </plurals>
+</resources>
