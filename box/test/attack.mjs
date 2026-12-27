@@ -169,7 +169,7 @@ const steps = {
     const refused = { 'a web page': '<html><script>1</script>', 'a program': 'MZ\x90\x00', 'a drawing with a script': '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>', 'an archive': zip([{ name: 'a.pdf', data: Buffer.from('%PDF-') }]), nothing: '', 'a PDF that starts later': Buffer.concat([Buffer.from('\n\n'), pdf('x')]) };
     for (const [what, b] of Object.entries(refused)) must(await send(b, 'facture.pdf'), [415], `deposit of ${what}`);
     const large = await send(Buffer.alloc((30 << 20) + 1, '%PDF-1.4\n'), 'large.pdf'); if (![413, 502, 0].includes(large.code)) bad(`deposit of 30 MB and one byte: ${large.code}`); // cut while sending: refused as well, and Caddy then says 502
-    if (large.code === 502) must(await home('camille', 'GET', 'data'), [200], 'right after a deposit of 30 MB and one byte'); // and not because Hearthold stopped
+    if (large.code === 502) must(await home('camille', 'GET', 'data'), [200], 'right after a deposit of 30 MB and one byte', ['Camille', 'Commun']); // and not because Hearthold stopped
     const name = encodeURIComponent, traps = {
       'only the first letters of a PDF': ['%PDF-1.7\n', 'a.pdf'], 'a PDF of noise': [Buffer.concat([Buffer.from('%PDF-1.7\n'), noise(20000)]), 'b.pdf'], 'a PDF cut in the middle': [pdf('cut').subarray(0, 300), 'c.pdf'],
       'pages that contain themselves': [pdf('loop', { kids: '2 0 R' }), 'd.pdf'], 'a thousand million pages': [pdf('count', { count: 1e9 }), 'e.pdf'],
