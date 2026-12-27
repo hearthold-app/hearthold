@@ -3,14 +3,16 @@
 const A4 = 297 / 210, LONG = 2339; // A4 at 200 dots per inch: enough to be read, light enough to be sent
 
 const luma = (d, i) => (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+/** How white: a light wood has as much light as paper in a shadow, not as much of its weakest colour. */
+const white = (d, i) => Math.min(d[i], d[i + 1], d[i + 2]);
 
 /** A small grey copy: each pixel is the mean of what it stands for. */
-function small({ data, width, height }, long) {
+function small({ data, width, height }, long, read = luma) {
   const k = Math.max(1, Math.max(width, height) / long), w = Math.max(1, Math.floor(width / k)), h = Math.max(1, Math.floor(height / k)), g = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     let s = 0, n = 0;
     const y1 = Math.min(height, Math.ceil((y + 1) * k)), x1 = Math.min(width, Math.ceil((x + 1) * k)), step = Math.max(1, k >> 2);
-    for (let v = Math.floor(y * k); v < y1; v += step) for (let u = Math.floor(x * k); u < x1; u += step) { s += luma(data, (v * width + u) * 4); n++; }
+    for (let v = Math.floor(y * k); v < y1; v += step) for (let u = Math.floor(x * k); u < x1; u += step) { s += read(data, (v * width + u) * 4); n++; }
     g[y * w + x] = s / n;
   }
   return { g, w, h, k };
@@ -32,8 +34,10 @@ function split(g) {
 const area = (q) => Math.abs(q.reduce((s, [x, y], i) => { const [u, v] = q[(i + 1) % 4]; return s + x * v - u * y; }, 0)) / 2;
 
 /** The four corners of the sheet, or null when it does not stand out: a white table, a sheet larger than the picture. */
-export function findSheet(image) {
-  const { g, w, h, k } = small(image, 320), { at, gap } = split(g);
+export const findSheet = (image) => sheet(image, white) || sheet(image, luma); // a coloured sheet is not white: its light is then what tells
+
+function sheet(image, read) {
+  const { g, w, h, k } = small(image, 320, read), { at, gap } = split(g);
   if (gap < 35) return null;
   // The largest bright area. Writing makes holes in it, which change nothing to its corners.
   const seen = new Uint8Array(w * h), stack = [];
@@ -70,15 +74,16 @@ const STEPS = 48, OUT = 0.1, DEEP = 0.1;
 /** How far the real edge of the paper is from the straight line between two corners, along each side: a creased sheet has no straight edge.
  * In parts of the page, positive towards the inside. A side that cannot be read well (white table, dark frame printed on the edge) stays straight. */
 function edges(image, [a, b, c, d, e, f, m, n]) {
-  const { g, w, h, k } = small(image, 1000), { at, gap } = split(g), none = () => new Float32Array(STEPS + 1);
-  if (gap < 35) return [none(), none(), none(), none()];
-  const bright = (u, v) => { const z = m * u + n * v + 1, x = Math.floor((a * u + b * v + c) / z / k), y = Math.floor((d * u + e * v + f) / z / k); return x < 0 || y < 0 || x >= w || y >= h ? null : g[y * w + x] > at; };
+  const { g, w, h, k } = small(image, 1000, white), none = () => new Float32Array(STEPS + 1);
+  const level = (u, v) => { const z = m * u + n * v + 1, x = Math.floor((a * u + b * v + c) / z / k), y = Math.floor((d * u + e * v + f) / z / k); return x < 0 || y < 0 || x >= w || y >= h ? null : g[y * w + x]; };
   return [(p, t) => [p, t], (p, t) => [t, 1 - p], (p, t) => [1 - p, t], (p, t) => [t, p]].map((place) => { // left, bottom, right, top: from outside to inside
-    const found = [];
+    const found = [], rank = (from, to, t, r) => { const l = []; for (let p = from; p < to; p += 0.005) { const v = level(...place(p, t)); if (v !== null) l.push(v); } return l.sort((x, y) => x - y)[Math.floor(l.length * r)]; };
+    const outside = Array.from({ length: STEPS + 1 }, (_, i) => rank(-OUT, -0.02, i / STEPS, 0.25)).filter((x) => x !== undefined).sort((x, y) => x - y), table = outside[outside.length >> 1];
+    if (table === undefined) return none();
     for (let i = 0; i <= STEPS; i++) {
-      const t = Math.min(0.995, Math.max(0.005, i / STEPS)); let run = 0, table = false, edge = null;
-      for (let p = -OUT; p < DEEP && edge === null; p += 0.001) { const on = bright(...place(p, t)); if (on === false) { table = true; run = 0; } else if (on && table && ++run > 12) edge = p - 0.012; }
-      found.push(edge);
+      const t = Math.min(0.995, Math.max(0.005, i / STEPS)), paper = rank(0.02, 0.25, t, 0.75), least = (paper + table) / 2; let run = 0, out = false, edge = null;
+      for (let p = -OUT; p < DEEP && edge === null; p += 0.001) { const v = level(...place(p, t)); if (v !== null && v <= least) { out = true; run = 0; } else if (v !== null && out && ++run > 12) edge = p - 0.012; }
+      found.push(paper - table < 30 ? null : edge);
     }
     if (found.filter((x) => x === null).length > STEPS / 6) return none();
     const near = (l, i, r) => l.slice(Math.max(0, i - r), i + r + 1).filter((x) => x !== null).sort((x, y) => x - y), middle = found.map((_, i) => { const l = near(found, i, 2); return l.length ? l[l.length >> 1] : 0; });

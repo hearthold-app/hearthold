@@ -52,6 +52,10 @@ test('scan: a creased sheet is followed along its edges, and a frame printed on 
   const creased = make(L, R, T, B), q = findSheet(creased); assert.ok(q);
   const page = straighten(creased, q); let dark = 0; for (let i = 0; i < page.data.length; i += 4) dark += page.data[i] < 130;
   assert.ok(dark / (page.width * page.height) < 0.001, `table left on the page: ${(dark / page.width / page.height * 100).toFixed(2)} %`);
+  const wood = { ...creased, data: creased.data.slice() }; // black on one side, a light wood on the other: as bright as paper in a shadow
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = (y * w + x) * 4; if (creased.data[o] < 100) wood.data.set(x < w / 2 ? [20, 20, 20] : [165, 122, 70], o); else for (let l = 0; l < 3; l++) wood.data[o + l] *= 1 - 0.25 * x / w; }
+  const found = findSheet(wood); assert.ok(found, 'found beside a light wood'); const clean = straighten(wood, found); let brown = 0; for (let i = 0; i < clean.data.length; i += 4) brown += clean.data[i + 2] < 100;
+  assert.ok(brown / (clean.width * clean.height) < 0.001, `wood left on the page: ${(brown / clean.width / clean.height * 100).toFixed(2)} %`);
   const box = make(() => 100, () => 800, () => 100, () => 1090, (x, y) => (x > 300 && x < 600 && y >= 100 && y < 140 ? 40 : null)), kept = straighten(box, [[100, 100], [800, 100], [800, 1090], [100, 1090]]);
   const mid = kept.width >> 1; let tall = 0; while (kept.data[(tall * kept.width + mid) * 4] < 130) tall++; assert.ok(tall / kept.height > 0.034, `frame cut: ${tall}`);
 });
