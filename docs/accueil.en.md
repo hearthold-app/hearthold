@@ -4,6 +4,8 @@
 
 One page for the phone, at `/home/` of Hearthold: the appointments of the next 7 days, the tasks, the deadlines of the next 30 days and links to your apps. There is no AI in it unless you turn the assistant on. Off by default.
 
+**At first, the house is empty**: the first screen offers to start from nothing (a first paper, an appointment, a subscription) or to bring your data from Google, Apple or elsewhere. Nothing forces you to import, and you can do it later, from House. Both choices go away with the first paper filed or the first appointment that comes near.
+
 ## On the box
 
 Everything is ready: `box devices add` shows a QR code to scan ([box.en.md](box.en.md#the-week-on-your-phone)). `sudo box devices add --deposit` also lets that phone add papers.
@@ -41,6 +43,7 @@ The code works **once, for 5 minutes**; five wrong tries cancel it. To keep Hear
 3. Pair the phone with `--deposit`: `hearthold home pair --household --deposit --config …`. A phone already paired does not gain this right: pair it again.
 
 - **The AI stays read-only**: no MCP tool receives this token or can add a paper.
+- **A clean scan**: the sheet you photograph is found, made straight, set to A4 and whitened, shadows included. You see the page before you keep it, in colour, in black and white or as a photo, and you can move the four corners with a finger. All of it happens on the phone. A white sheet on a light table is not found: place the corners then, or lay it on something dark.
 - PDF, JPEG, PNG, WebP and TIFF, 30 MB at most, 60 per hour and per phone. Hearthold keeps no copy on its disk.
 - Nothing leaves from "Share" until you press "Send".
 - In Paperless, a paper added through the API belongs to the account that sends it, so the reading account does not see it. Create a Paperless workflow (trigger: consumption started) that removes this owner. **A paper without an owner is visible to every Paperless account that may view documents**, until you give it one.
@@ -76,6 +79,16 @@ The key, if any, goes in `HEARTHOLD_LLM_KEY`. The model must be able to call too
 - **No surprise bill**: the limit of the day covers the whole household and survives a restart. On top of it, 30 questions an hour for each phone.
 - Under each answer: the papers shown to the AI. The conversation is kept neither on the phone nor on the box; the audit log records the tools called, with their search words.
 - An AI can be wrong: open the paper before paying or signing.
+
+### Explain a letter
+
+With the assistant and the papers on (`"papers": true`), a paper opened on the phone has an "Explain this letter" button: who writes and why, what you are asked to do, before when. Nothing is sent before you tap it.
+
+- **Same rules as for questions**: a confidential paper is not shown to the AI, long numbers are masked, the daily limit is shared.
+- **Checked against the paper**: a number or a date that the letter does not contain is not shown. A link, a phone number, an e-mail address or a bank account never is, even when the letter has it: that is what a fraud would have you follow. When a part is held back, the screen says so.
+- **Signs of a fraud**: a code or a password asked for, a gift card to buy, a "safe account", a courier who comes for the card, an address made to look like a public service or the French post, a relative with a "new number" who wants money. The screen then warns, and lists nothing the paper asks for. A new bank account to pay to is told apart. **Without a warning, a paper may still be false**: these signs are few, so that a true letter is not accused.
+- This check does not see everything, for example a false sentence without any number.
+- The AI can still be wrong: check on the paper before paying or replying. It never says that a letter is genuine.
 
 ## The photos
 

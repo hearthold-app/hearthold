@@ -9,7 +9,7 @@ import { addDays, isDate, today as todayUtc } from './dates.mjs';
 import { estimateTokens, LlmRefused } from './llm.mjs';
 import { parseSchedule } from './triage-schedule.mjs';
 
-export const TRIAGE_DEFAULTS = {
+const TRIAGE_DEFAULTS = {
   enabled: false,
   write: false, // hearthold triage --apply/--undo: also needs HEARTHOLD_PAPERLESS_WRITE_TOKEN
   untyped: 'deny', // documents without a type are not sent unless set to 'send' (a local model is recommended)

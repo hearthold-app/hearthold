@@ -13,6 +13,7 @@ jobs:
       packages: write
     outputs:
       digest: ${{ steps.build.outputs.digest }}
+      version: ${{ steps.meta.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -105,3 +106,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$GITHUB_REF_NAME" dist/*.tar.gz dist/*.sigstore.json
+
+  # What was just published, installed as a family does. Too late to stop it, soon enough to know.
+  try:
+    needs: [release, box]
+    uses: ./.github/workflows/get.yml # zizmor: ignore[self-repository] the usual way, which actionlint knows too
+    with:
+      version: ${{ needs.release.outputs.version }}

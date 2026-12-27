@@ -1,0 +1,112 @@
+// A photo of a sheet made into a clean page, on the phone itself: nothing is sent, nothing is fetched.
+// Pictures are { data: RGBA bytes, width, height }, as a canvas gives them; corners are [x, y] from the top left, clockwise.
+const A4 = 297 / 210, LONG = 2339; // A4 at 200 dots per inch: enough to be read, light enough to be sent
+
+const luma = (d, i) => (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+
+/** A small grey copy: each pixel is the mean of what it stands for. */
+function small({ data, width, height }, long) {
+  const k = Math.max(1, Math.max(width, height) / long), w = Math.max(1, Math.floor(width / k)), h = Math.max(1, Math.floor(height / k)), g = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let s = 0, n = 0;
+    const y1 = Math.min(height, Math.ceil((y + 1) * k)), x1 = Math.min(width, Math.ceil((x + 1) * k)), step = Math.max(1, k >> 2);
+    for (let v = Math.floor(y * k); v < y1; v += step) for (let u = Math.floor(x * k); u < x1; u += step) { s += luma(data, (v * width + u) * 4); n++; }
+    g[y * w + x] = s / n;
+  }
+  return { g, w, h, k };
+}
+
+/** The grey level that best splits the picture in two (Otsu), and how far apart the two halves are. */
+function split(g) {
+  const count = new Array(256).fill(0); for (const v of g) count[v]++;
+  let sum = 0; for (let i = 0; i < 256; i++) sum += i * count[i];
+  let best = 0, at = 0, gap = 0, below = 0, low = 0;
+  for (let i = 0; i < 255; i++) {
+    below += count[i]; low += i * count[i]; const above = g.length - below; if (!below || !above) continue;
+    const a = low / below, b = (sum - low) / above, v = below * above * (b - a) ** 2;
+    if (v > best) { best = v; at = i; gap = b - a; }
+  }
+  return { at, gap };
+}
+
+const area = (q) => Math.abs(q.reduce((s, [x, y], i) => { const [u, v] = q[(i + 1) % 4]; return s + x * v - u * y; }, 0)) / 2;
+
+/** The four corners of the sheet, or null when it does not stand out: a white table, a sheet larger than the picture. */
+export function findSheet(image) {
+  const { g, w, h, k } = small(image, 320), { at, gap } = split(g);
+  if (gap < 35) return null;
+  // The largest bright area. Writing makes holes in it, which change nothing to its corners.
+  const seen = new Uint8Array(w * h), stack = [];
+  let best = null;
+  for (let s = 0; s < g.length; s++) {
+    if (seen[s] || g[s] <= at) continue;
+    const c = [[Infinity], [-Infinity], [-Infinity], [Infinity]]; // least x+y, most x−y, most x+y, least x−y
+    let n = 0; seen[s] = 1; stack.push(s);
+    while (stack.length) {
+      const p = stack.pop(), x = p % w, y = (p - x) / w, a = x + y, b = x - y; n++;
+      if (a < c[0][0]) c[0] = [a, x, y]; if (b > c[1][0]) c[1] = [b, x, y]; if (a > c[2][0]) c[2] = [a, x, y]; if (b < c[3][0]) c[3] = [b, x, y];
+      for (const q of [x && p - 1, x < w - 1 && p + 1, y && p - w, y < h - 1 && p + w]) if (q !== false && q !== 0 && !seen[q] && g[q] > at) { seen[q] = 1; stack.push(q); }
+    }
+    if (!best || n > best.n) best = { n, c };
+  }
+  if (!best) return null;
+  const q = best.c.map(([, x, y]) => [x, y]), size = area(q);
+  if (size < w * h * 0.15 || size > w * h * 0.97 || best.n < size * 0.6 || best.n > size * 1.15) return null; // not a sheet with four corners
+  const cx = q.reduce((t, [x]) => t + x, 0) / 4, cy = q.reduce((t, [, y]) => t + y, 0) / 4, IN = 0.992; // a hair inside: no line of the table along the page
+  return q.map(([x, y]) => [Math.min(image.width - 1, (cx + (x + 0.5 - cx) * IN) * k), Math.min(image.height - 1, (cy + (y + 0.5 - cy) * IN) * k)]);
+}
+
+/** Four corners in order, none folded inside: what can be straightened. */
+export const convex = (q) => q.every(([x, y], i) => { const [a, b] = q[(i + 1) % 4], [c, d] = q[(i + 2) % 4]; return (a - x) * (d - b) - (b - y) * (c - a) > 0; });
+
+/** The numbers that send the unit square on four corners. */
+function onto([[x0, y0], [x1, y1], [x2, y2], [x3, y3]]) {
+  const dx1 = x1 - x2, dx2 = x3 - x2, sx = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, sy = y0 - y1 + y2 - y3, det = dx1 * dy2 - dx2 * dy1;
+  const g = (sx * dy2 - dx2 * sy) / det, h = (dx1 * sy - sx * dy1) / det;
+  return [x1 - x0 + g * x1, x3 - x0 + h * x3, x0, y1 - y0 + g * y1, y3 - y0 + h * y3, y0, g, h];
+}
+
+/** The sheet seen from the front. Close to A4, it is made A4. */
+export function straighten({ data, width, height }, corners) {
+  const side = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), [p, q, r, s] = corners;
+  let w = Math.max(side(p, q), side(s, r)), h = Math.max(side(p, s), side(q, r));
+  const wide = w > h, ratio = wide ? w / h : h / w;
+  if (Math.abs(ratio / A4 - 1) < 0.15) { if (wide) h = w / A4; else w = h / A4; }
+  const k = Math.min(1, LONG / Math.max(w, h)); w = Math.max(1, Math.round(w * k)); h = Math.max(1, Math.round(h * k));
+  const out = new Uint8ClampedArray(w * h * 4), [a, b, c, d, e, f, m, n] = onto(corners);
+  for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o += 4) {
+    const u = (x + 0.5) / w, v = (y + 0.5) / h, z = m * u + n * v + 1;
+    const X = Math.max(0, Math.min(width - 1.001, (a * u + b * v + c) / z)), Y = Math.max(0, Math.min(height - 1.001, (d * u + e * v + f) / z));
+    const i = X | 0, j = Y | 0, s1 = X - i, t = Y - j, at = (j * width + i) * 4, under = height > 1 ? width * 4 : 0;
+    for (let l = 0; l < 3; l++) out[o + l] = (data[at + l] * (1 - s1) + data[at + 4 + l] * s1) * (1 - t) + (data[at + under + l] * (1 - s1) + data[at + under + 4 + l] * s1) * t;
+    out[o + 3] = 255;
+  }
+  return { data: out, width: w, height: h };
+}
+
+/** White paper and dark ink: the light that falls on the sheet is measured square by square, then taken away. Changes the picture. */
+export function whiten(image, { grey = false } = {}) {
+  const { data, width, height } = image, S = Math.max(16, Math.round(Math.max(width, height) / 48)), W = Math.ceil(width / S), H = Math.ceil(height / S);
+  let light = [0, 1, 2].map(() => new Float32Array(W * H));
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (let l = 0; l < 3; l++) { // the paper is what is brightest in a square, a little under its top
+    const c = new Uint16Array(256); let n = 0;
+    for (let v = y * S; v < Math.min(height, (y + 1) * S); v += 2) for (let u = x * S; u < Math.min(width, (x + 1) * S); u += 2) { c[data[(v * width + u) * 4 + l]]++; n++; }
+    let i = 255, left = n * 0.15; while (i > 0 && (left -= c[i]) > 0) i--;
+    light[l][y * W + x] = i;
+  }
+  // A shadow takes up to half of the light, and as much of each colour. What is darker or tinted is a photo or a filled box: it takes the light of the paper around it.
+  const R = 10, paper = light.map((L) => { const out = new Float32Array(L.length); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const near = []; for (let v = Math.max(0, y - R); v <= Math.min(H - 1, y + R); v++) for (let u = Math.max(0, x - R); u <= Math.min(W - 1, x + R); u++) near.push(L[v * W + u]); out[y * W + x] = Math.max(40, near.sort((a, b) => a - b)[Math.floor(near.length * 0.8)]); } return out; });
+  const shade = Uint8Array.from(light[0], (_, i) => { const part = light.map((L, l) => L[i] / paper[l][i]), least = Math.min(...part); return least >= 0.5 && Math.max(...part) - least < 0.15; });
+  light = light.map((L, l) => L.map((v, i) => Math.max(40, shade[i] ? v : paper[l][i])));
+  light = light.map((L) => { const out = new Float32Array(L.length); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let s = 0, n = 0; for (let v = Math.max(0, y - 1); v <= Math.min(H - 1, y + 1); v++) for (let u = Math.max(0, x - 1); u <= Math.min(W - 1, x + 1); u++) { s += L[v * W + u]; n++; } out[y * W + x] = s / n; } return out; });
+  const LOW = 0.12, HIGH = 0.88;
+  for (let y = 0, o = 0; y < height; y++) {
+    const Y = Math.max(0, Math.min(H - 1.001, (y + 0.5) / S - 0.5)), j = Y | 0, t = Y - j, down = j + 1 < H ? W : 0;
+    for (let x = 0; x < width; x++, o += 4) {
+      const X = Math.max(0, Math.min(W - 1.001, (x + 0.5) / S - 0.5)), i = X | 0, s = X - i, at = j * W + i, side = i + 1 < W ? 1 : 0;
+      for (let l = 0; l < 3; l++) { const L = light[l], b = (L[at] * (1 - s) + L[at + side] * s) * (1 - t) + (L[at + down] * (1 - s) + L[at + down + side] * s) * t; data[o + l] = 255 * (data[o + l] / b - LOW) / (HIGH - LOW); }
+      if (grey) data[o] = data[o + 1] = data[o + 2] = luma(data, o);
+    }
+  }
+  return image;
+}

@@ -36,7 +36,7 @@ const BUILTIN_REDACTIONS = {
 };
 const REDACTION_ORDER = ['iban', 'fr_nir', 'card', 'email', 'phone', 'long_numbers'];
 
-export const DEFAULT_POLICY = {
+const DEFAULT_POLICY = {
   documents: {
     allowed_types: [],
     untyped: 'allow',

@@ -110,7 +110,7 @@ export class Devices {
   }
 }
 
-const FILES = { '': ['index.html', 'text/html; charset=utf-8'], 'app.mjs': ['app.mjs', 'text/javascript; charset=utf-8'], 'deposit.mjs': ['deposit.mjs', 'text/javascript; charset=utf-8'], 'sw.mjs': ['sw.mjs', 'text/javascript; charset=utf-8'], 'ask.mjs': ['ask.mjs', 'text/javascript; charset=utf-8'], 'push.mjs': ['push.mjs', 'text/javascript; charset=utf-8'], 'moving.mjs': ['moving.mjs', 'text/javascript; charset=utf-8'], 'health.mjs': ['health.mjs', 'text/javascript; charset=utf-8'], 'photos.mjs': ['photos.mjs', 'text/javascript; charset=utf-8'], 'papers.mjs': ['papers.mjs', 'text/javascript; charset=utf-8'], 'privacy.mjs': ['privacy.mjs', 'text/javascript; charset=utf-8'], 'house.mjs': ['house.mjs', 'text/javascript; charset=utf-8'], 'nunito.woff2': ['nunito.woff2', 'font/woff2'], 'ui.mjs': ['ui.mjs', 'text/javascript; charset=utf-8'],
+const FILES = { '': ['index.html', 'text/html; charset=utf-8'], 'app.mjs': ['app.mjs', 'text/javascript; charset=utf-8'], 'deposit.mjs': ['deposit.mjs', 'text/javascript; charset=utf-8'], 'start.mjs': ['start.mjs', 'text/javascript; charset=utf-8'], 'scan.mjs': ['scan.mjs', 'text/javascript; charset=utf-8'], 'sw.mjs': ['sw.mjs', 'text/javascript; charset=utf-8'], 'ask.mjs': ['ask.mjs', 'text/javascript; charset=utf-8'], 'push.mjs': ['push.mjs', 'text/javascript; charset=utf-8'], 'moving.mjs': ['moving.mjs', 'text/javascript; charset=utf-8'], 'health.mjs': ['health.mjs', 'text/javascript; charset=utf-8'], 'photos.mjs': ['photos.mjs', 'text/javascript; charset=utf-8'], 'papers.mjs': ['papers.mjs', 'text/javascript; charset=utf-8'], 'privacy.mjs': ['privacy.mjs', 'text/javascript; charset=utf-8'], 'house.mjs': ['house.mjs', 'text/javascript; charset=utf-8'], 'nunito.woff2': ['nunito.woff2', 'font/woff2'], 'ui.mjs': ['ui.mjs', 'text/javascript; charset=utf-8'],
   'style.css': ['style.css', 'text/css; charset=utf-8'], 'manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'], 'icon-180.png': ['icon-180.png', 'image/png'], 'icon-512.png': ['icon-512.png', 'image/png'] };
 const HEADERS = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY',
   'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'" };
@@ -156,8 +156,10 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
       sources.documents || sources.subscriptions ? part(async () => (await collectDeadlines({ ...sources, policy }, addDays(today(), -7), addDays(today(), HORIZON)))
         .filter((e) => e.date <= addDays(today(), 30) || (e.reminder != null && addDays(e.date, -e.reminder) <= today()))) : undefined,
       spending ? part(() => spending.run({ months: 1 })) : undefined]);
+    // Nothing anywhere yet: the first steps are offered. A source that does not answer is not an empty house.
+    const none = ![week && week.events, week && week.tasks, due].some((l) => l === null || l?.length), fresh = none && !!sources.documents?.recent && (await part(() => sources.documents.recent(1)))?.length === 0;
     if (due) seen.record({ tool: 'home_deadlines', args: {}, shown: due.filter((e) => e.document_id).map((e) => e.document_id) });
-    return { today: today(), events: week && week.events, tasks: week && week.tasks,
+    return { today: today(), fresh: fresh || undefined, events: week && week.events, tasks: week && week.tasks,
       deadlines: due && due.map((e) => ({ date: e.date, title: e.source === 'documents (confidential)' ? null : e.title, ...parts(e), link: (!demo && e.link) || undefined, paper: (papers && e.file && e.document_id) || undefined })),
       budget: money && month(money), links: home.links, papers: papers && who.sources.documents ? true : undefined,
       box: who.id !== null ? undefined : demo ? demoHealth() : home.health_file ? boxHealth(home.health_file) : undefined, // the whole household only, never the phone of one member
@@ -178,6 +180,19 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
     if (r.error === 'gone') return send(401, { error: 'not paired' }, { 'Set-Cookie': cookie('', 0) });
     if (r.papers) r.papers = r.papers.map((p) => ({ title: p.title, link: demo ? undefined : p.link }));
     return send(r.error ? { limit: 429, busy: 409 }[r.error] || 502 : 200, r);
+  }
+
+  /** One letter in plain words: read as the AI may read it, with the rules and the limits of the member. */
+  async function explain(req, send, who, device, still) {
+    if (!assistant || !papers || !who.sources.documents) return send(403, { error: 'the assistant is off' }, { Connection: 'close' });
+    let text = '', b;
+    try { for await (const c of req) { text += c; if (text.length > 1024) return send(413, { error: 'too large' }, { Connection: 'close' }); } } catch { return; }
+    try { b = JSON.parse(text); } catch { /* refused below */ }
+    if (!Number.isInteger(b?.id) || b.id < 1) return send(400, { error: 'refused' });
+    const tool = buildTools({ documents: who.sources.documents, englishOnly, policy, audit: audit.forClient(`ask:${who.id || 'household'}`) }).find((t) => t.name === 'read_document');
+    const r = await assistant.explain({ device, read: () => tool.run({ id: b.id }), lang: b.lang === 'en' ? 'en' : 'fr', still });
+    if (r.error === 'gone') return send(401, { error: 'not paired' }, { 'Set-Cookie': cookie('', 0) });
+    return send(r.error ? { limit: 429, busy: 409, private: 403, empty: 422 }[r.error] || 502 : 200, r);
   }
 
   /** The papers: a list, one of them, its first page, its file. The rules and the limits of the member are applied each time. */
@@ -226,7 +241,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
     // Shared before the service worker was ready: nothing is taken, the page opens.
     if (name === 'share') { req.resume(); return send(303, '', { Location: '/home/' }); }
     const adding = (name === 'deposit' || name === 'moving') && req.method === 'POST', act = /^moving\/(resume|undo|drop)$/.exec(name)?.[1];
-    if (name === 'pair' || name === 'leave' || name === 'ask' || name === 'push' || adding || act) {
+    if (name === 'pair' || name === 'leave' || name === 'ask' || name === 'explain' || name === 'push' || adding || act) {
       if (req.method !== 'POST') return send(405, { error: 'POST only' }, { Allow: 'POST' }); // opening a link never uses the code
       let origin = null;
       try { origin = new URL(req.headers.origin).host; } catch { /* missing or « null » */ }
@@ -244,9 +259,10 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
       return send(200, { ok: true }, { 'Set-Cookie': cookie(d.cookie, KEEP_DAYS) });
     }
     const reading = name === 'papers' || name === 'paper' || name === 'paper-thumb' || name === 'paper-file';
-    if (reading || name === 'data' || name === 'privacy' || name === 'photos' || name === 'photo' || name === 'leave' || name === 'deposit' || name === 'ask' || name === 'push' || name === 'moving' || act) {
+    if (reading || name === 'data' || name === 'privacy' || name === 'photos' || name === 'photo' || name === 'leave' || name === 'deposit' || name === 'ask' || name === 'explain' || name === 'push' || name === 'moving' || act) {
       const given = String(req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1);
       if (demo && name === 'ask') return ask(req, send, principals[0], 'demo');
+      if (demo && name === 'explain') return explain(req, send, principals[0], 'demo');
       const picture = async (still) => { const r = await photos.handle(name, url, res, still); return r && !res.destroyed && send(r.code, r.body, r.type ? { 'Content-Type': r.type } : {}); };
       if (demo && photos && name.startsWith('photo')) return picture();
       if (demo && reading) return paper(name, send, principals[0], url.searchParams, req, res);
@@ -261,6 +277,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
       if (reading) return paper(name, send, who, url.searchParams, req, res);
       if (name === 'privacy') return privacy(send, who, d);
       if (name === 'ask') return ask(req, send, who, d.id, () => !!devices.find(given));
+      if (name === 'explain') return explain(req, send, who, d.id, () => !!devices.find(given));
       if (name === 'push') return notifications(req, send, d.id);
       if (name === 'moving' || act) {
         if (!moving || who.id !== null) return send(403, { error: 'not on this phone' }, { Connection: 'close' });

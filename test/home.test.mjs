@@ -129,6 +129,20 @@ test('home: the budget only when asked for, hidden categories never named', asyn
   assert.throws(() => parseHome({ budget: 'yes' }), /home.budget/);
 });
 
+test('home: the first steps, only in a house where nothing is yet', async () => {
+  const get = async (sources) => {
+    const s = createHttpServer({ server: app.server, token: TOKEN, sources: app.sources, cfg: { http: {} }, home: createHome({ home: { ...parseHome({}), state_dir: dir }, principals: [{ id: null, sources }], policy: new Policy({}), audit: app.audit }) });
+    await new Promise((r) => s.listen(0, '127.0.0.1', r));
+    try { return (await (await fetch(`http://127.0.0.1:${s.address().port}/home/data`, { headers: { Cookie: await connect(null) } })).json()).fresh; } finally { s.close(); }
+  };
+  const documents = (docs) => ({ async recent(n) { if (docs === null) throw new Error('down'); return docs.slice(0, n); }, async withDeadlines() { return []; } });
+  assert.equal(await get({ documents: documents([]) }), true);
+  assert.equal(await get({ documents: documents([{ id: 1 }]) }), undefined, 'one paper is enough');
+  assert.equal(await get({ documents: documents(null) }), undefined, 'a source that does not answer is not an empty house');
+  assert.equal(await get({ documents: { ...documents([]), async withDeadlines() { throw new Error('down'); } } }), undefined);
+  assert.equal(await get({}), undefined, 'without papers, nobody knows');
+});
+
 test('home: the state of the box, for the phones of the whole household only', async () => {
   const file = path.join(dir, 'health.json'), at = Math.floor(Date.now() / 1000);
   fs.writeFileSync(file, JSON.stringify({ checked: at, problems: ['app-wallos'], backup: { set: true, waiting: false, last: at }, update: { auto: true, last: at }, disk: { total_mb: 2048, free_mb: 1024 } }));

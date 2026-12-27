@@ -30,6 +30,7 @@ const { papersView, paperView, forget: forgetPapers, title: papersTitle } = awai
 const { house } = await import('./house.mjs');
 const { forget: forgetMoving, movingView, title: movingTitle } = await import('./moving.mjs');
 const { privacyView, title: privacyTitle } = await import('./privacy.mjs');
+const { startHome, startView, title: startTitle } = await import('./start.mjs');
 const { healthSection } = await import('./health.mjs');
 const { forget: forgetPhotos, photosAgain, photosHome, photosView, title: photosTitle } = await import('./photos.mjs');
 const { depositSection, dropShared } = await import('./deposit.mjs'); // after the language is known
@@ -80,7 +81,7 @@ const SCREENS = {
     const next = all.find((e) => e.days > 7 || !paper(e)), pays = near.filter((e) => !paper(e));
     const scene = house({ waiting: things.length + (d.box && !d.box.ok ? 1 : 0), unknown: d.deadlines === null || d.events === null, letters: near.some(paper), events: now.length, soon: near.length, car: near.some(vehicle), ill: d.box && !d.box.ok },
       { attic: d.photos ? '#/photos' : '', kitchen: '#/week', study: '#/due', car: '#/due', door: d.assistant ? '#/ask' : '#/more', post: d.papers ? '#/papers' : '#/due' });
-    const under = el('div', { className: 'under' }, d.box && !d.box.ok ? thing('due', T.boxIll, T.see, '#/more', true) : null, ...things.slice(0, 4), things.length > 4 ? el('a', { href: '#/due', className: 'more' }, T.others(things.length - 4)) : null,
+    const under = el('div', { className: 'under' }, d.box && !d.box.ok ? thing('due', T.boxIll, T.see, '#/more', true) : null, d.fresh ? startHome(d) : null, ...things.slice(0, 4), things.length > 4 ? el('a', { href: '#/due', className: 'more' }, T.others(things.length - 4)) : null,
       ...now.slice(0, 3).map((e) => thing('calendar', e.busy ? T.busy : e.title, [T.today, e.time && e.date === d.today ? e.time : ''].filter(Boolean).join(' · '), '#/week')),
       ...pays.slice(0, 2).map((e) => thing('wallet', e.name, [T.when(e.days, e.date), cost(e)].filter(Boolean).join(' · '), '#/due')),
       !things.length && !pays.length && next ? thing(paper(next) ? 'paper' : 'wallet', next.name, [T.when(next.days, next.date), cost(next)].filter(Boolean).join(' · '), next.paper ? `#/paper/${next.paper}` : '#/due') : null,
@@ -92,6 +93,7 @@ const SCREENS = {
   paper: (d) => paperView(d, /^#\/paper\/(\d{1,10})$/.exec(location.hash)?.[1] || 0, load),
   photos: (d) => (d.photos === true ? photosView(d) : d.photos ? [photosAgain()] : []),
   privacy: (d) => (d.privacy ? privacyView(d) : []),
+  start: (d) => startView(d, { kindOf: linkIcon, add: () => sheet?.showModal() }),
   moving: (d) => (d.moving ? movingView() : []),
   week(d) {
     if (!d.events) return [empty(d.events === null ? T.down : T.nothing)];
@@ -159,8 +161,8 @@ function draw(moved) {
   const t = (tab() === 'ask' && !data.assistant) || (/^paper/.test(tab()) && !data.papers) || (tab() === 'privacy' && !data.privacy) ? 'home' : tab(), d = data, late = dues(d).filter(isLate).length;
   const paint = () => {
     main.className = `on-${t}`;
-    main.replaceChildren(...(t === 'home' ? [] : [el('header', {}, text('p', 'eyebrow', 'Hearthold'), text('h1', '', T.tabs[t] || ({ ask: askTitle, photos: photosTitle, privacy: privacyTitle, moving: movingTitle }[t] || papersTitle)))]), ...SCREENS[t](d).filter(Boolean));
-    const tabs = Object.keys(ICON).map((k) => { const a = el('a', { href: `#/${k}`, className: 'tab' }, el('span', { className: 'pill' }, icon(ICON[k]), k === 'due' && late ? text('i', 'badge', String(late)) : null), text('span', '', T.tabs[k])); if (k === t || (k === 'more' && /^(paper|photos|privacy|moving)/.test(t))) a.setAttribute('aria-current', 'page'); return a; });
+    main.replaceChildren(...(t === 'home' ? [] : [el('header', {}, text('p', 'eyebrow', 'Hearthold'), text('h1', '', T.tabs[t] || ({ ask: askTitle, photos: photosTitle, privacy: privacyTitle, moving: movingTitle, start: startTitle }[t] || papersTitle)))]), ...SCREENS[t](d).filter(Boolean));
+    const tabs = Object.keys(ICON).map((k) => { const a = el('a', { href: `#/${k}`, className: 'tab' }, el('span', { className: 'pill' }, icon(ICON[k]), k === 'due' && late ? text('i', 'badge', String(late)) : null), text('span', '', T.tabs[k])); if (k === t || (k === 'more' && /^(paper|photos|privacy|moving|start)/.test(t))) a.setAttribute('aria-current', 'page'); return a; });
     if (d.deposit) { const add = button('add', () => sheet.showModal(), icon('add')); add.setAttribute('aria-label', T.add); tabs.splice(2, 0, add); }
     nav.replaceChildren(...tabs); nav.hidden = false; nav.setAttribute('aria-label', T.nav);
   };

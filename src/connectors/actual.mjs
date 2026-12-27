@@ -118,7 +118,7 @@ export class Actual {
 }
 
 /** Monthly totals per category (transfers between budget accounts left out), budgeted amounts, account balances. Cents. */
-export function aggregate(db) {
+function aggregate(db) {
   const has = (t) => !!db.prepare("select 1 from sqlite_master where type = 'table' and name = ?").get(t);
   const now = new Date();
   const first = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - HISTORY_MONTHS + 1, 1));
