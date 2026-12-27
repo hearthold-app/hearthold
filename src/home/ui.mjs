@@ -4,6 +4,8 @@ export const fr = (navigator.language || 'fr').toLowerCase().startsWith('fr');
 /** Shown by the Hearthold application, which catches a few addresses (app/…). */
 export const inApp = / HeartholdApp\//.test(navigator.userAgent);
 export const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.flat().filter((k) => k != null)); return e; };
+export const post = (name, body = {}) => fetch(name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+export const button = (className, onclick, ...kids) => { const b = el('button', { type: 'button', className }, ...kids); b.addEventListener('click', onclick); return b; };
 export const text = (tag, className, textContent) => el(tag, { className, textContent });
 
 const ICONS = {

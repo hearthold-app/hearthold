@@ -213,8 +213,22 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
   /** What the AI was shown and which devices are connected: for the whole household only, never the phone of one member. */
   function privacy(send, who, device) {
     if (who.id !== null) return send(403, { error: 'for the whole household only' });
-    if (demo) return send(200, { ai: demoWhoSaw(), devices: [{ name: 'Android', used: today(), me: true }, { name: 'iPhone', used: today(), member: 'Camille' }] });
-    try { return send(200, { ai: whoSaw(audit.file), devices: devices.list().map((d) => ({ name: d.name, used: d.last_used, member: d.member || undefined, me: d.id === device.id || undefined })) }); } catch (e) { log(`home: ${e.message}`); return send(502, { error: 'not available' }); }
+    if (demo) return send(200, { ai: demoWhoSaw(), devices: [{ name: 'Android', used: today(), since: today(), me: true }, { name: 'iPhone', used: today(), since: addDays(today(), -40), member: 'Camille' }] });
+    try { return send(200, { ai: whoSaw(audit.file), devices: devices.list().map((d) => ({ id: d.id === device.id ? undefined : d.id, name: d.name, used: d.last_used, since: d.paired, member: d.member || undefined, me: d.id === device.id || undefined })) }); } catch (e) { log(`home: ${e.message}`); return send(502, { error: 'not available' }); }
+  }
+
+  /** Another device opens nothing any more, at once: a lost phone, or one nobody knows. From a phone of the whole household only, and never itself (« leave » does that). */
+  async function unpair(req, send, who, device, still) {
+    if (who.id !== null) return send(403, { error: 'for the whole household only' }, { Connection: 'close' });
+    let text = '', id;
+    try { for await (const c of req) { text += c; if (text.length > 256) return send(413, { error: 'too large' }, { Connection: 'close' }); } } catch { return; }
+    try { id = JSON.parse(text).id; } catch { /* refused below */ }
+    if (typeof id !== 'string' || !/^[0-9a-f]{8}$/.test(id) || id === device.id) return send(400, { error: 'refused' });
+    if (!still()) return send(401, { error: 'not paired' }); // removed itself while this was arriving
+    const gone = devices.remove(id);
+    push?.forget(id);
+    if (gone) audit.record({ tool: 'home_unpair', args: { device: id, by: device.id } });
+    return send(200, { ok: true });
   }
 
   /** This phone takes notifications, stops, or asks for a test. */
@@ -241,7 +255,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
     // Shared before the service worker was ready: nothing is taken, the page opens.
     if (name === 'share') { req.resume(); return send(303, '', { Location: '/home/' }); }
     const adding = (name === 'deposit' || name === 'moving') && req.method === 'POST', act = /^moving\/(resume|undo|drop)$/.exec(name)?.[1];
-    if (name === 'pair' || name === 'leave' || name === 'ask' || name === 'explain' || name === 'push' || adding || act) {
+    if (name === 'pair' || name === 'leave' || name === 'unpair' || name === 'ask' || name === 'explain' || name === 'push' || adding || act) {
       if (req.method !== 'POST') return send(405, { error: 'POST only' }, { Allow: 'POST' }); // opening a link never uses the code
       let origin = null;
       try { origin = new URL(req.headers.origin).host; } catch { /* missing or « null » */ }
@@ -259,7 +273,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
       return send(200, { ok: true }, { 'Set-Cookie': cookie(d.cookie, KEEP_DAYS) });
     }
     const reading = name === 'papers' || name === 'paper' || name === 'paper-thumb' || name === 'paper-file';
-    if (reading || name === 'data' || name === 'privacy' || name === 'photos' || name === 'photo' || name === 'leave' || name === 'deposit' || name === 'ask' || name === 'explain' || name === 'push' || name === 'moving' || act) {
+    if (reading || name === 'data' || name === 'privacy' || name === 'photos' || name === 'photo' || name === 'leave' || name === 'unpair' || name === 'deposit' || name === 'ask' || name === 'explain' || name === 'push' || name === 'moving' || act) {
       const given = String(req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1);
       if (demo && name === 'ask') return ask(req, send, principals[0], 'demo');
       if (demo && name === 'explain') return explain(req, send, principals[0], 'demo');
@@ -276,6 +290,7 @@ export function createHome({ home, principals, policy, audit, demo = false, depo
       if (!who) return send(401, { error: 'not paired' }, given ? { 'Set-Cookie': cookie('', 0) } : {});
       if (reading) return paper(name, send, who, url.searchParams, req, res);
       if (name === 'privacy') return privacy(send, who, d);
+      if (name === 'unpair') return unpair(req, send, who, d, () => !!devices.find(given));
       if (name === 'ask') return ask(req, send, who, d.id, () => !!devices.find(given));
       if (name === 'explain') return explain(req, send, who, d.id, () => !!devices.find(given));
       if (name === 'push') return notifications(req, send, d.id);

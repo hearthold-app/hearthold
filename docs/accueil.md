@@ -74,9 +74,11 @@ Avec l'assistant et les papiers allumés (`"papers": true`), un papier ouvert su
 - Un membre ne voit que les papiers qui lui reviennent.
 - Le fichier passe par la box sans y être copié. S'il est ouvert ou enregistré sur le téléphone, il suit les réglages du téléphone.
 
-## Vie privée : ce que l'IA a vu
+## Vigie : la maison est-elle bien gardée ?
 
-Sur les téléphones de tout le foyer, la page « Vie privée » compte, sur 7 jours, les papiers montrés à une IA et ceux qui lui ont été cachés, dit où tourne l'IA de l'appli et liste les appareils reliés. Elle lit le journal d'audit (`audit.file`) : sans journal, elle le dit au lieu d'afficher zéro. Ni titre ni question n'y figurent.
+Sur les téléphones de tout le foyer, la page « Vigie » dit ce qu'il y a à faire, ou que tout va bien : l'état de la box, et les appareils qui ne servent plus depuis 60 jours. « Couper l'accès » ferme la maison à un appareil perdu ou inconnu, tout de suite, en deux touches. Le téléphone d'un seul membre n'a pas cette page.
+
+Elle compte aussi, sur 7 jours, les papiers montrés à une IA et ceux qui lui ont été cachés, dit où tourne l'IA de l'appli et liste les appareils reliés. Elle lit le journal d'audit (`audit.file`) : sans journal, elle le dit au lieu d'afficher zéro. Ni titre ni question n'y figurent.
 
 ## Les photos
 

@@ -215,7 +215,7 @@ section>.again{color:var(--ink);margin-bottom:.6rem}
 .under .photos{display:grid;gap:.7rem}.under .photos>*{margin:0}.shot.memory{width:100%;height:11.5rem;aspect-ratio:auto;border-radius:var(--r);box-shadow:var(--lift)}.memory .when{position:absolute;left:.8rem;bottom:.8rem;padding:.4rem .9rem;border-radius:2rem;background:#fff;color:#43233f;font-size:.9rem;font-weight:800}
 .house.corner{margin:0 0 1.1rem;border-radius:var(--r)}.corner .scene{height:8rem}.corner .scene .flake{display:none}
 .empty.calm{display:grid;justify-items:center;gap:.6rem;padding:1.6rem 1.15rem;text-align:center;font-weight:700}.calm .scene{width:5.5rem;height:6.9rem}.calm .zz path:last-child{stroke:var(--soft)}
-.room:last-child:nth-child(odd){grid-column:1/-1;min-height:0}
+.room:last-child:nth-child(odd){grid-column:1/-1;flex-direction:row;align-items:center;min-height:0}
 .device{margin-top:1.4rem}.device summary{min-height:2.75rem;padding:.6rem .25rem;font-weight:800;cursor:pointer}
 .search+div>.empty{margin-top:1rem}
 
@@ -242,3 +242,6 @@ textarea::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .facts{grid-template-columns:minmax(0,1fr);gap:.1rem}.facts dd{margin-bottom:.5rem}.steps{padding-left:1.7rem}.hero,.total,.panel,.empty{padding-inline:.7rem}
  .sheet{padding-inline:.7rem}.sent li,.shared li{flex-wrap:wrap;gap:0 .5rem}
 }
+.guard{display:grid;gap:.7rem}.guard>*{margin:0}.todo{border-left:5px solid var(--ember)}.todo .why{margin-top:.25rem}.todo .second{margin-top:.8rem;width:100%}
+.guard .todo .why{color:var(--soft);font-weight:500}.face.warn{background:var(--ember-wash);color:var(--ember)}.guard summary .icon,.devices summary .icon{width:1.15rem;height:1.15rem;color:var(--soft);transform:rotate(90deg)}.guard [open]>summary .icon,.devices [open]>summary .icon{transform:rotate(-90deg)}
+.devices details{padding:0 1.15rem}.devices details[open]{padding-bottom:1rem}.devices summary{justify-content:space-between;list-style:none;padding:.2rem 0;min-height:2.75rem;display:flex;align-items:center;font-size:.9rem;font-weight:700;color:var(--soft);cursor:pointer}.devices .second{width:100%}.why.new{display:block;margin-top:.3rem;color:var(--ember);font-weight:700}

@@ -57,9 +57,11 @@ The code works **once, for 5 minutes**; five wrong tries cancel it. To keep Hear
 - A member sees only the papers that are theirs.
 - The file goes through the box without being copied there. Opened or saved on the phone, it follows the settings of the phone.
 
-## Privacy: what the AI saw
+## Watch: is the house well kept?
 
-On the phones of the whole household, the "Privacy" page counts, over 7 days, the papers shown to an AI and those kept from it, says where the AI of the app runs and lists the connected devices. It reads the audit log (`audit.file`): without a log, it says so instead of showing zero. No title and no question appear there.
+On the phones of the whole household, the "Watch" page says what there is to do, or that all is well: the state of the box, and the devices not opened for 60 days. "Cut its access" closes the house to a lost or unknown device, at once, in two taps. The phone of a single member does not have this page.
+
+It also counts, over 7 days, the papers shown to an AI and those kept from it, says where the AI of the app runs and lists the connected devices. It reads the audit log (`audit.file`): without a log, it says so instead of showing zero. No title and no question appear there.
 
 ## Asking the house a question (assistant)
 
