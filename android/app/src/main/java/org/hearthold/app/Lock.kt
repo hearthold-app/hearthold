@@ -13,6 +13,7 @@ import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeProvider
 import android.webkit.WebView
 import android.widget.FrameLayout
@@ -51,7 +52,10 @@ abstract class LockedActivity : Activity() {
         // The list of the last applications shows a picture of the screen.
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)   // see draw()
-        frame = FrameLayout(this)
+        frame = object : FrameLayout(this) {
+            /** What a page announces by itself: not under the cover. */
+            override fun requestSendAccessibilityEvent(child: View, event: AccessibilityEvent) = !closed() && super.requestSendAccessibilityEvent(child, event)
+        }
         cover = FrameLayout(this).apply { setBackgroundColor(getColor(R.color.page)); isClickable = true }   // opaque, and no touch goes through
         bars = Bars(this).apply { addView(frame); addView(cover) }
         setContentView(bars)
@@ -111,6 +115,10 @@ abstract class LockedActivity : Activity() {
 
 /** A page of the household. Hidden from accessibility, a view still answers the services that ask for hidden views too: under the
  *  cover, this one has nothing to say to any of them. Or whoever holds the phone would have the page read aloud, without its code. */
-class Page(private val screen: LockedActivity) : WebView(screen) {
-    override fun getAccessibilityNodeProvider(): AccessibilityNodeProvider? = if (screen.closed()) null else super.getAccessibilityNodeProvider()
+class Page(on: LockedActivity) : WebView(on) {
+    private val screen: LockedActivity? = on   // null as long as the WebView itself is being made: closed
+    private fun closed() = screen?.closed() != false
+
+    override fun getAccessibilityNodeProvider(): AccessibilityNodeProvider? = if (closed()) null else super.getAccessibilityNodeProvider()
+    override fun performAccessibilityAction(action: Int, arguments: Bundle?) = !closed() && super.performAccessibilityAction(action, arguments)
 }

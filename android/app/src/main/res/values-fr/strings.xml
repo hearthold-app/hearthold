@@ -56,6 +56,7 @@
     <string name="too_big">trop gros (30 Mo au plus)</string>
     <string name="type_refused">type refusé</string>
     <string name="too_many">trop d’envois, attendez</string>
+    <string name="unreadable">ce fichier n’est plus accessible, partagez-le à nouveau</string>
     <string name="failed">la box n’a pas pu le prendre, réessayez plus tard</string>
     <string name="notices">Message du jour</string>
     <string name="notices_on">La box vous préviendra des échéances, une fois par jour au plus.</string>

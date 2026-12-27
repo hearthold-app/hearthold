@@ -78,20 +78,20 @@ class ShareActivity : Activity() {
         thread {
             when (try { mayDeposit(box) } catch (_: Exception) { null }) {
                 null -> runOnUiThread {
-                    if (!HomeNetwork.refused(this)) say(R.string.unreachable)
+                    if (!HomeNetwork.refused(this)) fill(text(getString(R.string.unreachable), 20f, 750), button(R.string.retry) { send(box, files, names) }, quiet(R.string.close) { finish() })
                     else { again = { send(box, files, names) }; blocked() }
                 }
                 false -> runOnUiThread { say(R.string.share_denied) }
                 true -> {
                     val ends = files.mapIndexed { i, u -> try { upload(box, u, names[i]) } catch (_: Exception) { R.string.failed } }
-                    runOnUiThread { if (!isDestroyed) ended(names, ends) }
+                    runOnUiThread { if (!isDestroyed) ended(box, files, names, ends) }
                 }
             }
         }
     }
 
-    /** All of them put away, or which ones were not, and why. */
-    private fun ended(names: List<String>, ends: List<Int>) {
+    /** All of them put away, or which ones were not, why, and once more for those that may still go. */
+    private fun ended(box: Box, files: List<Uri>, names: List<String>, ends: List<Int>) {
         val lost = names.zip(ends).filter { it.second != R.string.sent }
         val kept = ends.size - lost.size
         if (lost.isEmpty()) {
@@ -100,9 +100,12 @@ class ShareActivity : Activity() {
                 .run { house.lights = 1f; light(2f) }
             return
         }
+        val again = ends.indices.filter { ends[it] == R.string.failed || ends[it] == R.string.too_many }
         val why = lost.joinToString("\n") { (name, end) -> "$name : ${getString(end)}" }
         fill(trouble(resources.getQuantityString(R.plurals.not_sent, lost.size, lost.size), why),
-            *listOfNotNull(if (kept > 0) text(resources.getQuantityString(R.plurals.sent, kept, kept)) else null).toTypedArray(), button(R.string.close) { finish() })
+            *listOfNotNull(if (kept > 0) text(resources.getQuantityString(R.plurals.sent, kept, kept)) else null).toTypedArray(),
+            *(if (again.isEmpty()) listOf(button(R.string.close) { finish() })
+            else listOf(button(R.string.retry) { send(box, again.map(files::get), again.map(names::get)) }, quiet(R.string.close) { finish() })).toTypedArray())
     }
 
     private var again: (() -> Unit)? = null
@@ -129,7 +132,7 @@ class ShareActivity : Activity() {
 
     private fun upload(box: Box, u: Uri, name: String): Int {
         val out = ByteArrayOutputStream()
-        (contentResolver.openInputStream(u) ?: return R.string.failed).use { s ->
+        try { (contentResolver.openInputStream(u) ?: return R.string.unreadable).use { s ->
             val part = ByteArray(64 shl 10)
             while (true) {
                 val n = s.read(part)
@@ -137,7 +140,7 @@ class ShareActivity : Activity() {
                 out.write(part, 0, n)
                 if (out.size() > MAX) return R.string.too_big
             }
-        }
+        } } catch (_: Exception) { return R.string.unreadable }   // the other application lends it no more
         return box.tls.open("/home/deposit").run {
             requestMethod = "POST"
             doOutput = true

@@ -56,6 +56,7 @@
     <string name="too_big">too large (30 MB at most)</string>
     <string name="type_refused">type refused</string>
     <string name="too_many">too many files, wait</string>
+    <string name="unreadable">this file can no longer be read, share it again</string>
     <string name="failed">the box could not take it, try again later</string>
     <string name="notices">Daily message</string>
     <string name="notices_on">The box will tell you about deadlines, once a day at most.</string>
