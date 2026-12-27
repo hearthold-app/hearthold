@@ -15,6 +15,7 @@ import android.os.Bundle
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -158,6 +159,9 @@ class MainActivity : Activity() {
                 }
             }
         }
+
+        /** What draws the page is gone, taken down by a paper perhaps: it is the same one for both screens. Back on this screen, the page is loaded again. */
+        override fun onRenderProcessGone(view: WebView, d: RenderProcessGoneDetail): Boolean { message(view, R.string.page_stopped); return true }
 
         override fun onPageFinished(view: WebView, url: String) = CookieManager.getInstance().flush()
 

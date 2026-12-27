@@ -19,6 +19,7 @@
     <string name="unreachable">The box does not answer. Is this phone on the home Wi-Fi?</string>
     <string name="not_the_box">REFUSED: what answers at this address is not the box of the code. The code was not sent to it.</string>
     <string name="code_refused">Code refused: it works once, for 5 minutes. Ask the box for a new one.</string>
+    <string name="page_stopped">The page stopped.</string>
     <string name="page_refused">Connection refused: the certificate is not the one of your box. If the box was installed again, connect this phone again (long press on the icon of the application).</string>
     <string name="share_ask">Send to Paperless?</string>
     <string name="share_unpaired">This phone is not connected to a box yet: open Hearthold first.</string>

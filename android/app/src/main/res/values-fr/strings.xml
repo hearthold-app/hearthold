@@ -19,6 +19,7 @@
     <string name="unreachable">La box ne répond pas. Ce téléphone est-il sur le Wi-Fi de la maison ?</string>
     <string name="not_the_box">REFUSÉ : ce qui répond à cette adresse n’est pas la box du code. Le code ne lui a pas été envoyé.</string>
     <string name="code_refused">Code refusé : il ne sert qu’une fois, pendant 5 minutes. Demandez-en un nouveau à la box.</string>
+    <string name="page_stopped">La page s’est arrêtée.</string>
     <string name="page_refused">Connexion refusée : le certificat n’est pas celui de votre box. Si la box a été réinstallée, reliez de nouveau ce téléphone (appui long sur l’icône de l’application).</string>
     <string name="share_ask">Envoyer à Paperless ?</string>
     <string name="share_unpaired">Ce téléphone n’est pas encore relié à une box : ouvrez d’abord Hearthold.</string>

@@ -961,7 +961,7 @@ wire() {
     local crt="$DATA_DIR/caddy/caddy/pki/authorities/local/root.crt"
     for _ in $(seq 1 30); do [ -s "$crt" ] && break; sleep 1; done
     if [ -s "$crt" ]; then install -m 644 "$crt" "$INSTALL_DIR/home/hearthold-box-root.crt"; else warn "Caddy's root certificate not found yet: re-run install.sh"; fi
-  fi
+  else rm -f -- "$INSTALL_DIR/home/hearthold-box-root.crt"; fi   # from before the domain: no longer the one of this box
   claude_desktop
   compose run --rm --no-deps -T -e BOX_MESSAGES="$MSG_LANG" hearthold check --config /config/hearthold.json \
     | sed -nE '1{s/ — .*//;p};/^(privacy|confidentialité)/p;/WARNING|ATTENTION/p;/^Budget/p'

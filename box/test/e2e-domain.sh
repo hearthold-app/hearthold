@@ -56,6 +56,11 @@ for n in $NAMES; do
   web "$n" / -o /dev/null || fail "$n: no valid certificate"
 done
 ok "certificates obtained through port 80 for every name"
+# The code of a phone: with the print of the box's own authority in it, the application would refuse the certificate of the domain.
+box devices add --json >"$T/pair" 2>"$T/pair.err" </dev/null || fail "box devices add with a domain"
+grep -qE "\"link\":\"https://[^\"#]*$DOMAIN/home/#[^.\"]+\"" "$T/pair" || fail "the code of a phone still names the former authority"
+if [ -e "$BOX/home/hearthold-box-root.crt" ] || grep -q certificate "$T/pair.err"; then fail "the former certificate is still offered"; fi
+ok "a phone is connected with the domain, without the former certificate"
 
 data_there() {
   [ "$(web "paperless.$DOMAIN" '/api/documents/?title__icontains=e2e-domain' -u "admin:$ADMIN" | count)" = 1 ] || fail "$1: the paper is lost"

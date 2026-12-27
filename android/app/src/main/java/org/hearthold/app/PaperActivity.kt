@@ -12,6 +12,7 @@ import android.os.Parcel
 import android.os.ParcelFileDescriptor
 import android.view.Gravity
 import android.view.ViewGroup
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -66,12 +67,12 @@ class PaperActivity : Activity() {
         worker.execute {
             try {
                 when (val got = fetch(box, id)) {
-                    is Image -> runOnUiThread { show(1, listOf(null), got.type) { got.bytes } }
+                    is Image -> runOnUiThread { show(1, listOf(null), got.type, { open(box, id) }) { got.bytes } }
                     is Pdf -> runOnUiThread {
                         if (isDestroyed) got.fd.close()
                         else {
                             val r = Reader(got.fd, { r -> runOnUiThread { if (r === reader) lost { open(box, id) } } }) { r, count, sizes ->
-                                runOnUiThread { if (r === reader) show(count, sizes, "image/jpeg", r::page) }
+                                runOnUiThread { if (r === reader) show(count, sizes, "image/jpeg", { open(box, id) }, r::page) }
                             }
                             reader = r
                             if (!r.bound) failed(R.string.paper_failed)
@@ -177,7 +178,7 @@ class PaperActivity : Activity() {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private fun show(count: Int, sizes: List<Pair<Int, Int>?>, type: String, page: (Int) -> ByteArray?) {
+    private fun show(count: Int, sizes: List<Pair<Int, Int>?>, type: String, again: () -> Unit, page: (Int) -> ByteArray?) {
         if (isDestroyed) return
         val view = WebView(this)
         view.settings.run {
@@ -190,6 +191,11 @@ class PaperActivity : Activity() {
         }
         view.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, r: WebResourceRequest) = true
+            /** An image too large, or made to break what draws it. Without this, Android closes the whole application. */
+            override fun onRenderProcessGone(view: WebView, d: RenderProcessGoneDetail): Boolean {
+                frame.post { if (view === web && !isDestroyed) { stop(); frame.addView(messageView(R.string.paper_failed, R.string.retry, again)) } }
+                return true
+            }
             override fun shouldInterceptRequest(view: WebView, r: WebResourceRequest): WebResourceResponse {
                 val n = r.url.lastPathSegment?.toIntOrNull()
                 val image = if (r.url.host == HOST && n != null && n in sizes.indices) page(n) else null

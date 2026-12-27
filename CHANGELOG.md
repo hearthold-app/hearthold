@@ -4,6 +4,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ## [Unreleased]
 
+### Ajouté
+
+- **Application Android**, à l'essai : elle ouvre l'écran du foyer **sans certificat à installer**, car le QR code de `box devices add` porte maintenant l'empreinte de la box. « Partager » vers Paperless, et le message du jour demandé à la box par le téléphone lui-même, sans Google ni relais. Android 10 au minimum. Essayée sur un téléphone virtuel seulement, pas encore sur un vrai : [android/README.md](android/README.md).
+
+### Corrigé
+
+- `box devices add` sur une box passée à un nom de domaine : elle ne demande plus d'installer l'ancien certificat, qui ne sert plus.
+
 ## [0.14.0-alpha.1] - 2026-12-27
 
 ### Ajouté
@@ -13,7 +21,6 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 - **Emménager depuis le téléphone**, éteint par défaut (`sudo box import on`) : la page dit quoi demander à Google ou Apple, reçoit le fichier, range tout sans rien demander, puis nomme ce qui n'est pas arrivé. « Annuler » retire d'un coup ce qu'un fichier a apporté, pendant un mois, sauf ce qui a été modifié depuis. Coupé en route, le rangement reprend sans doublon.
 - Les papiers dans l'écran du foyer (`home.papers` : allumé par la mise à jour de la box, éteint par défaut ailleurs) : les derniers, une recherche, la première page et le fichier, sans ouvrir Paperless. Les papiers confidentiels, et ceux dont aucun texte n'a été lu, sont seulement comptés, et chaque membre ne voit que les siens.
 - Photos dans l'écran du foyer : « Il y a 3 ans » sur l'accueil, et une page par mois avec plein écran. Images réduites seulement, sans lieu, jamais montrées à l'IA, rien gardé sur le téléphone. Seulement pour les téléphones de tout le foyer : ceux déjà reliés doivent l'être de nouveau (`box devices add`), car on ne leur avait pas annoncé les photos.
-- **Application Android**, à l'essai : elle ouvre l'écran du foyer **sans certificat à installer**, car le QR code de `box devices add` porte maintenant l'empreinte de la box. « Partager » vers Paperless, et le message du jour demandé à la box par le téléphone lui-même, sans Google ni relais. Android 10 au minimum. Essayée sur un téléphone virtuel seulement, pas encore sur un vrai : [android/README.md](android/README.md).
 - « Ma box » dans l'onglet Maison de l'écran du foyer : tout va bien ou à regarder, puis la sauvegarde, les mises à jour, la place libre et les applications, sans mot technique. Seulement sur les téléphones reliés pour tout le foyer.
 - L'image Docker est signée, comme l'archive de la box. Pour la vérifier : [docs/installation.md](docs/installation.md).
 - La page de chaque version dit comment installer la box.
