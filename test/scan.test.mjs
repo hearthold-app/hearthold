@@ -46,6 +46,16 @@ test('scan: what is in the page keeps its place, a photo printed on it stays dar
   const g = whiten({ data: new Uint8ClampedArray([200, 100, 50, 255, 200, 200, 200, 255, 200, 200, 200, 255, 200, 200, 200, 255]), width: 2, height: 2 }, { grey: true }).data; assert.ok(g[0] === g[1] && g[1] === g[2]);
 });
 
+test('scan: a creased sheet is followed along its edges, and a frame printed on the edge is not taken for a crease', () => {
+  const w = 900, h = 1200, L = (y) => 110 + 22 * Math.sin(y / 170), R = (y) => 790 - 24 * Math.sin(y / 210), T = (x) => 90 + 14 * Math.sin(x / 120), B = (x) => 1100 - 12 * Math.sin(x / 150);
+  const make = (l, r, t, b, extra = () => null) => { const data = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = extra(x, y) ?? (x > l(y) && x < r(y) && y > t(x) && y < b(x) ? 205 : 55); data.set([v, v, v, 255], (y * w + x) * 4); } return { data, width: w, height: h }; };
+  const creased = make(L, R, T, B), q = findSheet(creased); assert.ok(q);
+  const page = straighten(creased, q); let dark = 0; for (let i = 0; i < page.data.length; i += 4) dark += page.data[i] < 130;
+  assert.ok(dark / (page.width * page.height) < 0.001, `table left on the page: ${(dark / page.width / page.height * 100).toFixed(2)} %`);
+  const box = make(() => 100, () => 800, () => 100, () => 1090, (x, y) => (x > 300 && x < 600 && y >= 100 && y < 140 ? 40 : null)), kept = straighten(box, [[100, 100], [800, 100], [800, 1090], [100, 1090]]);
+  const mid = kept.width >> 1; let tall = 0; while (kept.data[(tall * kept.width + mid) * 4] < 130) tall++; assert.ok(tall / kept.height > 0.034, `frame cut: ${tall}`);
+});
+
 test('scan: a photo of twelve million pixels takes seconds, not minutes', () => {
   const big = photo(SHEET.map(([x, y]) => [x * 3.33, y * 3.33]), { w: 3000, h: 4000 }), t = performance.now(), q = findSheet(big), page = whiten(straighten(big, q));
   assert.ok(Math.max(page.width, page.height) <= 2339); assert.ok(performance.now() - t < 8000, `${Math.round(performance.now() - t)} ms`); console.log(`scan: ${Math.round(performance.now() - t)} ms`);

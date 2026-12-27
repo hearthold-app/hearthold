@@ -66,16 +66,40 @@ function onto([[x0, y0], [x1, y1], [x2, y2], [x3, y3]]) {
   return [x1 - x0 + g * x1, x3 - x0 + h * x3, x0, y1 - y0 + g * y1, y3 - y0 + h * y3, y0, g, h];
 }
 
-/** The sheet seen from the front. Close to A4, it is made A4. */
-export function straighten({ data, width, height }, corners) {
+const STEPS = 48, OUT = 0.1, DEEP = 0.1;
+/** How far the real edge of the paper is from the straight line between two corners, along each side: a creased sheet has no straight edge.
+ * In parts of the page, positive towards the inside. A side that cannot be read well (white table, dark frame printed on the edge) stays straight. */
+function edges(image, [a, b, c, d, e, f, m, n]) {
+  const { g, w, h, k } = small(image, 1000), { at, gap } = split(g), none = () => new Float32Array(STEPS + 1);
+  if (gap < 35) return [none(), none(), none(), none()];
+  const bright = (u, v) => { const z = m * u + n * v + 1, x = Math.floor((a * u + b * v + c) / z / k), y = Math.floor((d * u + e * v + f) / z / k); return x < 0 || y < 0 || x >= w || y >= h ? null : g[y * w + x] > at; };
+  return [(p, t) => [p, t], (p, t) => [t, 1 - p], (p, t) => [1 - p, t], (p, t) => [t, p]].map((place) => { // left, bottom, right, top: from outside to inside
+    const found = [];
+    for (let i = 0; i <= STEPS; i++) {
+      const t = Math.min(0.995, Math.max(0.005, i / STEPS)); let run = 0, table = false, edge = null;
+      for (let p = -OUT; p < DEEP && edge === null; p += 0.001) { const on = bright(...place(p, t)); if (on === false) { table = true; run = 0; } else if (on && table && ++run > 12) edge = p - 0.012; }
+      found.push(edge);
+    }
+    if (found.filter((x) => x === null).length > STEPS / 6) return none();
+    const near = (l, i, r) => l.slice(Math.max(0, i - r), i + r + 1).filter((x) => x !== null).sort((x, y) => x - y), middle = found.map((_, i) => { const l = near(found, i, 2); return l.length ? l[l.length >> 1] : 0; });
+    if (middle.some((x, i) => i && Math.abs(x - middle[i - 1]) > 0.012)) return none(); // paper bends, it does not jump: this is something printed
+    return Float32Array.from(middle, (_, i) => { const l = near(middle, i, 1); return l.reduce((s, x) => s + x, 0) / l.length + 0.004; });
+  });
+}
+
+/** The sheet seen from the front, its creased edges made straight. Close to A4, it is made A4. */
+export function straighten(image, corners) {
+  const { data, width, height } = image;
   const side = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), [p, q, r, s] = corners;
   let w = Math.max(side(p, q), side(s, r)), h = Math.max(side(p, s), side(q, r));
   const wide = w > h, ratio = wide ? w / h : h / w;
   if (Math.abs(ratio / A4 - 1) < 0.15) { if (wide) h = w / A4; else w = h / A4; }
   const k = Math.min(1, LONG / Math.max(w, h)); w = Math.max(1, Math.round(w * k)); h = Math.max(1, Math.round(h * k));
-  const out = new Uint8ClampedArray(w * h * 4), [a, b, c, d, e, f, m, n] = onto(corners);
+  const out = new Uint8ClampedArray(w * h * 4), flat = onto(corners), [a, b, c, d, e, f, m, n] = flat;
+  const along = (side, size) => Float32Array.from({ length: size }, (_, i) => { const p = (i + 0.5) / size * STEPS, j = Math.min(STEPS - 1, p | 0); return side[j] + (side[j + 1] - side[j]) * (p - j); });
+  const [left, bottom, right, top] = edges(image, flat).map((side, i) => along(side, i % 2 ? w : h));
   for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o += 4) {
-    const u = (x + 0.5) / w, v = (y + 0.5) / h, z = m * u + n * v + 1;
+    const s0 = (x + 0.5) / w, t0 = (y + 0.5) / h, u = s0 + left[y] * (1 - s0) - right[y] * s0, v = t0 + top[x] * (1 - t0) - bottom[x] * t0, z = m * u + n * v + 1;
     const X = Math.max(0, Math.min(width - 1.001, (a * u + b * v + c) / z)), Y = Math.max(0, Math.min(height - 1.001, (d * u + e * v + f) / z));
     const i = X | 0, j = Y | 0, s1 = X - i, t = Y - j, at = (j * width + i) * 4, under = height > 1 ? width * 4 : 0;
     for (let l = 0; l < 3; l++) out[o + l] = (data[at + l] * (1 - s1) + data[at + 4 + l] * s1) * (1 - t) + (data[at + under + l] * (1 - s1) + data[at + under + 4 + l] * s1) * t;
