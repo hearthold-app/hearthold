@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.os.IBinder
 import android.os.Parcel
 import android.os.ParcelFileDescriptor
+import android.view.Gravity
 import android.view.ViewGroup
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -21,6 +22,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.io.InterruptedIOException
 import java.util.UUID
 import java.util.concurrent.Executors
 
@@ -34,6 +36,7 @@ internal fun InputStream.upTo(most: Int): ByteArray? {
     while (true) {
         val n = read(part)
         if (n < 0) return all.toByteArray()
+        if (Thread.interrupted()) throw InterruptedIOException()   // the screen was closed
         if (all.size() + n > most) return null
         all.write(part, 0, n)
     }
@@ -66,11 +69,27 @@ class PaperActivity : Activity() {
                     is Image -> runOnUiThread { show(1, listOf(null), got.type) { got.bytes } }
                     is Pdf -> runOnUiThread {
                         if (isDestroyed) got.fd.close()
-                        else reader = Reader(got.fd, { failed(R.string.paper_failed) }) { r, count, sizes -> runOnUiThread { if (r === reader) show(count, sizes, "image/jpeg", r::page) } }
+                        else {
+                            val r = Reader(got.fd, { r -> runOnUiThread { if (r === reader) lost { open(box, id) } } }) { r, count, sizes ->
+                                runOnUiThread { if (r === reader) show(count, sizes, "image/jpeg", r::page) }
+                            }
+                            reader = r
+                            if (!r.bound) failed(R.string.paper_failed)
+                        }
                     }
                 }
             } catch (_: IOException) { failed(R.string.unreachable) } catch (_: Exception) { failed(R.string.paper_failed) }
         }
+    }
+
+    /** The process that reads is gone: before the first page, nothing to show; after it, the pages already there stay. */
+    private fun lost(again: () -> Unit) {
+        if (isDestroyed) return
+        if (web == null) { stop(); frame.addView(messageView(R.string.paper_failed, R.string.retry, again)); return }
+        reader?.close()
+        reader = null
+        frame.addView(column(text(getString(R.string.paper_cut)), button(R.string.retry, again)).apply { setBackgroundColor(getColor(android.R.color.background_light)) },
+            FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
     }
 
     private sealed interface Got
@@ -96,6 +115,7 @@ class PaperActivity : Activity() {
                             while (true) {
                                 val n = from.read(part)
                                 if (n < 0) break
+                                if (Thread.interrupted()) throw InterruptedIOException()   // the screen was closed
                                 size += n
                                 check(size <= PDF)
                                 to.write(part, 0, n)
@@ -109,17 +129,15 @@ class PaperActivity : Activity() {
     }
 
     /** The isolated process that reads one PDF. It ends with [close], even in the middle of a page. What it says is not trusted. */
-    private inner class Reader(private val fd: ParcelFileDescriptor, private val failed: () -> Unit, private val ready: (Reader, Int, List<Pair<Int, Int>>) -> Unit) : ServiceConnection {
+    private inner class Reader(private val fd: ParcelFileDescriptor, private val failed: (Reader) -> Unit, private val ready: (Reader, Int, List<Pair<Int, Int>>) -> Unit) : ServiceConnection {
         @Volatile private var door: IBinder? = null
         private val calls = Executors.newSingleThreadExecutor()
         private var closed = false   // main thread only
 
-        init {
-            if (!bindIsolatedService(Intent(this@PaperActivity, PdfService::class.java), Context.BIND_AUTO_CREATE, "p" + UUID.randomUUID().toString().replace("-", ""), calls, this)) failed()
-        }
+        val bound = bindIsolatedService(Intent(this@PaperActivity, PdfService::class.java), Context.BIND_AUTO_CREATE, "p" + UUID.randomUUID().toString().replace("-", ""), calls, this)
 
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
-            if (door != null) return failed()   // it stopped and came back, without the paper
+            if (door != null) return failed(this)   // it stopped and came back, without the paper
             door = binder
             val data = Parcel.obtain()
             val reply = Parcel.obtain()
@@ -129,11 +147,11 @@ class PaperActivity : Activity() {
                 val count = reply.readInt()
                 val s = reply.createIntArray() ?: IntArray(0)
                 val sizes = s.toList().chunked(2).filter { it.size == 2 }.take(PdfService.MOST).map { it[0] to it[1] }
-                if (sizes.isEmpty()) failed() else ready(this, count, sizes)
-            } catch (_: Exception) { failed() } finally { data.recycle(); reply.recycle(); fd.close() }
+                if (sizes.isEmpty()) failed(this) else ready(this, count, sizes)
+            } catch (_: Exception) { failed(this) } finally { data.recycle(); reply.recycle(); fd.close() }
         }
 
-        override fun onServiceDisconnected(name: ComponentName) = failed()
+        override fun onServiceDisconnected(name: ComponentName) = failed(this)
 
         /** Called by the WebView, on threads of its own: nothing may be thrown there. */
         fun page(n: Int): ByteArray? = try {

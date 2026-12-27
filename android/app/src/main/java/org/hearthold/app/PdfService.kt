@@ -52,7 +52,12 @@ class PdfService : Service() {
         val r = PdfRenderer(from)
         pdf = r
         return IntArray(min(r.pageCount, MOST) * 2).also { all ->
-            for (i in 0 until all.size / 2) r.openPage(i).use { val (w, h) = pageSize(it.width, it.height); all[2 * i] = w; all[2 * i + 1] = h }
+            for (i in 0 until all.size / 2) {
+                // One damaged page must not hide the others: the room of an A4 page, left empty.
+                val (w, h) = try { r.openPage(i).use { pageSize(it.width, it.height) } } catch (_: Exception) { pageSize(595, 842) }
+                all[2 * i] = w
+                all[2 * i + 1] = h
+            }
         }
     }
 

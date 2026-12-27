@@ -39,5 +39,6 @@
     <string name="paper_opening">Ouverture…</string>
     <string name="paper_failed">Ce papier ne peut pas être affiché ici. Ouvrez-le dans Paperless.</string>
     <string name="share_most">20 fichiers au plus à la fois. Rien n’a été envoyé.</string>
+    <string name="paper_cut">La lecture s’est arrêtée : des pages peuvent manquer.</string>
     <string name="paper_long">Les %1$d premières pages sur %2$d. Ouvrez-le dans Paperless pour voir la suite.</string>
 </resources>
