@@ -1,0 +1,57 @@
+name: Scans
+# Nothing leaves GitHub: every tool runs here, pinned by digest, without an account.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '41 4 * * 2'
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  # The pipelines themselves: too many rights, injected values, actions that are not pinned.
+  workflows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker run --rm --network none -v "$PWD:/repo:ro" ghcr.io/zizmorcore/zizmor@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516 --offline --no-progress --min-severity low /repo/.github
+      - run: docker run --rm --network none -v "$PWD:/repo:ro" -w /repo rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
+
+  # The applications of the box come from others: every image of versions.lock, each week and when one changes.
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      images: ${{ steps.list.outputs.images }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: list
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          images='[]'
+          if [ -z "$BASE" ] || ! git diff --quiet "$BASE" HEAD -- box/versions.lock .github/workflows/scans.yml; then
+            images=$(awk '/^[A-Z]/ {print $1, $2}' box/versions.lock | jq -Rnc '[inputs | split(" ") | {name: .[0], image: .[1]}]')
+          fi
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+
+  box-image:
+    needs: list
+    if: needs.list.outputs.images != '[]'
+    name: image ${{ matrix.app.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.list.outputs.images) }}
+    steps:
+      - name: Trivy (critical, with a fix available)
+        env:
+          IMAGE: ${{ matrix.app.image }}
+        run: docker run --rm aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 image --scanners vuln --severity CRITICAL --ignore-unfixed --no-progress --timeout 15m --exit-code 1 "$IMAGE"
