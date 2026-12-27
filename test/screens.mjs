@@ -96,7 +96,7 @@ export async function open({ camera, box } = {}) {
   const ws = new WebSocket(tab.webSocketDebuggerUrl), asked = new Map();
   let n = 0;
   await new Promise((r) => { ws.onopen = r; });
-  ws.onmessage = (m) => { const d = JSON.parse(m.data); asked.get(d.id)?.(d.result ?? d); asked.delete(d.id); };
+  ws.onmessage = (m) => { const d = JSON.parse(m.data), take = asked.get(d.id); asked.delete(d.id); if (typeof take === 'function') take(d.result ?? d); };
   const c = (method, params = {}) => new Promise((r) => { asked.set(++n, r); ws.send(JSON.stringify({ id: n, method, params })); });
   const js = async (expression) => (await c('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result?.value;
   await c('Page.enable');
@@ -146,7 +146,7 @@ export const outside = (width) => `(() => {
 
 if (argv[1] === import.meta.filename) {
   const [folder, looks = 'light,dark,large', only = ''] = argv.slice(2), box = boxPage(), b = await open({ camera: env.CAMERA, box });
-  for (const look of looks.split(',')) for (const scene of [...SCENES, ...(box ? BOX_SCENES : [])].filter(([name]) => new RegExp(only).test(name))) {
+  for (const look of looks.split(',')) for (const scene of [...SCENES, ...(box ? BOX_SCENES : [])].filter(([name]) => only.split(',').some((part) => name.includes(part)))) {
     await b.size(390, 844); await b.look({ dark: look === 'dark', percent: look === 'large' ? 144 : 100 }); await b.show(scene, 1000);
     const whole = await b.js("document.querySelector('dialog[open], .camera') ? 0 : document.documentElement.scrollHeight");
     if (whole > 844) { await b.size(390, Math.min(whole, 2400)); await wait(300); }
