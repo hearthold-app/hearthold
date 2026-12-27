@@ -19,6 +19,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ### Sécurité du projet
 
+- Après chaque publication, la commande d'installation de la page de la version est lancée sur des machines neuves, Intel/AMD et ARM, jusqu'à `box check`.
 - Une box jetable est installée puis attaquée chaque semaine : ports, téléphones retirés, papiers des autres membres, fichiers piégés, demandes au hasard.
 
 ## [0.14.1-alpha.1] - 2026-12-27
