@@ -114,8 +114,8 @@ done
 rm -f "$L"; docker unpause hearthold-box-hearthold-1 >/dev/null; ok "a list made a pipe, a link or endless: nobody, and the service goes on"; back ph1 120 "a good list again"
 # A tool that fails must never make « removed » be said.
 broken() { printf '#!/bin/sh\nexit 1\n' > "/usr/local/sbin/$1"; chmod 755 "/usr/local/sbin/$1"; }
-for w in wg docker ip; do
-  kill -STOP "$(main)"; broken $w; hash -r; r=0; bash "$BOX/lib/tunnel.sh" check >/dev/null 2>&1 || r=$?; rm -f "/usr/local/sbin/$w"; hash -r; kill -CONT "$(main)" 2>/dev/null || true
+for w in wg docker 'wg ip'; do   # « ip » alone: wg still tells who has a key, so the answer is known
+  kill -STOP "$(main)"; for x in $w; do broken "$x"; done; hash -r; r=0; bash "$BOX/lib/tunnel.sh" check >/dev/null 2>&1 || r=$?; for x in $w; do rm -f "/usr/local/sbin/$x"; done; hash -r; kill -CONT "$(main)" 2>/dev/null || true
   [ "$r" != 0 ] || fail "$w fails, and the command says the phone is out"
   back ph1 120 "$w failed, the command said so, and works again"
 done
