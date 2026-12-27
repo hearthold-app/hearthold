@@ -7,8 +7,6 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.view.View
-import android.widget.FrameLayout
-import android.widget.ScrollView
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.URLEncoder
@@ -29,22 +27,23 @@ internal fun shortName(given: String?): String = given.orEmpty().replace(Regex("
 
 /** « Share » of Android → Paperless, with the right of this phone. Nothing is sent before a tap on « Send ». */
 class ShareActivity : Activity() {
-    private lateinit var frame: FrameLayout
+    private lateinit var frame: Bars
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        frame = FrameLayout(this).apply { respectSystemBars() }
+        frame = Bars(this).apply { sky = getColor(R.color.sky1) }
         setContentView(frame)
         val box = Box.load(this)
         if (box?.cookie() == null) { say(R.string.share_unpaired); return }
         val files = shared()
         if (files.isEmpty()) { finish(); return }
         if (files.size > MOST) { say(R.string.share_most); return }   // never a part of them without saying so
-        fill(text(getString(R.string.share_ask), 24f, 900), quiet(R.string.cancel) { finish() })
+        val ask = resources.getQuantityString(R.plurals.share_ask, files.size, files.size)
+        fill(title(ask), quiet(R.string.cancel) { finish() })
         thread {   // the other application may take its time to answer
             val names = files.map { name(it) }
             runOnUiThread {
-                if (!isFinishing) fill(text(getString(R.string.share_ask), 24f, 900), *names.map { text(it) }.toTypedArray(),
+                if (!isFinishing) fill(title(ask), *names.map { text(it, 17f, 700) }.toTypedArray(), text(getString(R.string.share_where), color = R.color.soft),
                     button(R.string.send) { send(box, files, names) }.apply { filterTouchesWhenObscured = true },   // not through a window laid over it
                     quiet(R.string.cancel) { finish() })
             }
@@ -65,16 +64,17 @@ class ShareActivity : Activity() {
         contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
     } catch (_: Exception) { null })
 
-    private fun fill(vararg views: View) {
+    private fun fill(vararg views: View): HouseLayout {
         frame.removeAllViews()
-        frame.addView(ScrollView(this).apply { isFillViewport = true; addView(column(*views)) })
+        return houseWith(*views).also { frame.addView(it) }
     }
 
-    private fun say(what: Int) = fill(text(getString(what)), button(R.string.close) { finish() })
+    private fun say(what: Int) = fill(text(getString(what), 20f, 750), button(R.string.close) { finish() })
 
     private fun send(box: Box, files: List<Uri>, names: List<String>) {
-        val lines = names.map { text("$it : ${getString(R.string.sending)}") }
-        fill(*lines.toTypedArray(), quiet(R.string.close) { finish() })
+        val page = fill(title(resources.getQuantityString(R.plurals.sending, files.size)).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE },
+            waiting(), *names.map { text(it, color = R.color.soft) }.toTypedArray())
+        page.light(1f)
         thread {
             when (try { mayDeposit(box) } catch (_: Exception) { null }) {
                 null -> runOnUiThread {
@@ -82,12 +82,27 @@ class ShareActivity : Activity() {
                     else { again = { send(box, files, names) }; blocked() }
                 }
                 false -> runOnUiThread { say(R.string.share_denied) }
-                true -> files.forEachIndexed { i, u ->
-                    val state = try { upload(box, u, names[i]) } catch (_: Exception) { R.string.failed }
-                    runOnUiThread { lines[i].text = "${names[i]} : ${getString(state)}" }
+                true -> {
+                    val ends = files.mapIndexed { i, u -> try { upload(box, u, names[i]) } catch (_: Exception) { R.string.failed } }
+                    runOnUiThread { if (!isDestroyed) ended(names, ends) }
                 }
             }
         }
+    }
+
+    /** All of them put away, or which ones were not, and why. */
+    private fun ended(names: List<String>, ends: List<Int>) {
+        val lost = names.zip(ends).filter { it.second != R.string.sent }
+        val kept = ends.size - lost.size
+        if (lost.isEmpty()) {
+            val done = title(resources.getQuantityString(R.plurals.sent, kept, kept)).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+            fill(done, *names.map { text(it, 17f, 700) }.toTypedArray(), text(getString(R.string.sent_what), color = R.color.soft), button(R.string.close) { finish() })
+                .run { house.lights = 1f; light(2f) }
+            return
+        }
+        val why = lost.joinToString("\n") { (name, end) -> "$name : ${getString(end)}" }
+        fill(trouble(resources.getQuantityString(R.plurals.not_sent, lost.size, lost.size), why),
+            *listOfNotNull(if (kept > 0) text(resources.getQuantityString(R.plurals.sent, kept, kept)) else null).toTypedArray(), button(R.string.close) { finish() })
     }
 
     private var again: (() -> Unit)? = null

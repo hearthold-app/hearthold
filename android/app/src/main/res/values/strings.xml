@@ -46,20 +46,17 @@
     <string name="unlock">Unlock</string>
     <string name="retry">Try again</string>
     <string name="cancel">Cancel</string>
-    <string name="send">Send</string>
     <string name="close">Close</string>
     <string name="unreachable">The box does not answer. Is this phone on the home Wi-Fi?</string>
     <string name="page_stopped">The page stopped.</string>
     <string name="page_refused">Connection refused: the certificate is not the one of your box. If the box was installed again, connect this phone again (long press on the icon of the application).</string>
-    <string name="share_ask">Send to Paperless?</string>
     <string name="share_unpaired">This phone is not connected to a box yet: open Hearthold first.</string>
     <string name="share_denied">This phone may not add papers. On the box: sudo box devices add --deposit</string>
-    <string name="sending">sending…</string>
     <string name="sent">sent</string>
     <string name="too_big">too large (30 MB at most)</string>
     <string name="type_refused">type refused</string>
     <string name="too_many">too many files, wait</string>
-    <string name="failed">failed</string>
+    <string name="failed">the box could not take it, try again later</string>
     <string name="notices">Daily message</string>
     <string name="notices_on">The box will tell you about deadlines, once a day at most.</string>
     <string name="notices_failed">The box did not accept: try again at home.</string>
@@ -72,4 +69,27 @@
     <string name="share_most">20 files at most at a time. Nothing was sent.</string>
     <string name="paper_cut">Reading stopped: some pages may be missing.</string>
     <string name="paper_long">The first %1$d pages of %2$d. Open it in Paperless to see the rest.</string>
+    <string name="share_where">It goes to the papers of your home.</string>
+    <string name="sent_what">The box reads it now. It will appear in Papers in a few minutes.</string>
+    <string name="send">Put away</string>
+    <string name="engine_title">One update first</string>
+    <string name="engine_what">The part of this phone that shows the pages, Android System WebView, is too old for Hearthold. Update it, then come back here.</string>
+    <string name="engine_update">Update</string>
+    <string name="engine_store">No store here. Update this phone in its settings.</string>
+    <plurals name="share_ask">
+        <item quantity="one">Put this paper away?</item>
+        <item quantity="other">Put these %d papers away?</item>
+    </plurals>
+    <plurals name="sending">
+        <item quantity="one">Putting it away…</item>
+        <item quantity="other">Putting them away…</item>
+    </plurals>
+    <plurals name="sent">
+        <item quantity="one">Paper put away</item>
+        <item quantity="other">%d papers put away</item>
+    </plurals>
+    <plurals name="not_sent">
+        <item quantity="one">One paper was not put away</item>
+        <item quantity="other">%d papers were not put away</item>
+    </plurals>
 </resources>

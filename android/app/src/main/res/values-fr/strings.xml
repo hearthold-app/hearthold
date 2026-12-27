@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app">Hearthold</string>
     <string name="share_to">Envoyer à Hearthold</string>
     <string name="pair_again">Relier de nouveau</string>
@@ -46,20 +46,17 @@
     <string name="unlock">Déverrouiller</string>
     <string name="retry">Réessayer</string>
     <string name="cancel">Annuler</string>
-    <string name="send">Envoyer</string>
     <string name="close">Fermer</string>
     <string name="unreachable">La box ne répond pas. Ce téléphone est-il sur le Wi-Fi de la maison ?</string>
     <string name="page_stopped">La page s’est arrêtée.</string>
     <string name="page_refused">Connexion refusée : le certificat n’est pas celui de votre box. Si la box a été réinstallée, reliez de nouveau ce téléphone (appui long sur l’icône de l’application).</string>
-    <string name="share_ask">Envoyer à Paperless ?</string>
     <string name="share_unpaired">Ce téléphone n’est pas encore relié à une box : ouvrez d’abord Hearthold.</string>
     <string name="share_denied">Ce téléphone ne peut pas ajouter de papiers. Sur la box : sudo box devices add --deposit</string>
-    <string name="sending">envoi…</string>
     <string name="sent">envoyé</string>
     <string name="too_big">trop gros (30 Mo au plus)</string>
     <string name="type_refused">type refusé</string>
     <string name="too_many">trop d’envois, attendez</string>
-    <string name="failed">échec</string>
+    <string name="failed">la box n’a pas pu le prendre, réessayez plus tard</string>
     <string name="notices">Message du jour</string>
     <string name="notices_on">La box vous préviendra des échéances, une fois par jour au plus.</string>
     <string name="notices_failed">La box n’a pas accepté : réessayez à la maison.</string>
@@ -72,4 +69,28 @@
     <string name="share_most">20 fichiers au plus à la fois. Rien n’a été envoyé.</string>
     <string name="paper_cut">La lecture s’est arrêtée : des pages peuvent manquer.</string>
     <string name="paper_long">Les %1$d premières pages sur %2$d. Ouvrez-le dans Paperless pour voir la suite.</string>
+    <string name="share_where">Direction les papiers de votre maison.</string>
+    <string name="sent_what">La box est en train de le lire. Vous le retrouverez dans Papiers d’ici quelques minutes.</string>
+    <string name="send">Ranger</string>
+    <string name="engine_title">Une mise à jour d’abord</string>
+    <string name="engine_what">La partie du téléphone qui affiche les pages, Android System WebView, est trop ancienne pour Hearthold. Mettez-la à jour, puis revenez ici.</string>
+    <string name="engine_update">Mettre à jour</string>
+    <string name="engine_store">Pas de magasin d’applications ici. Mettez ce téléphone à jour dans ses réglages.</string>
+    <!-- never zero, and never a million: a share holds at least one paper -->
+    <plurals name="share_ask" tools:ignore="ImpliedQuantity,MissingQuantity">
+        <item quantity="one">Ranger ce papier ?</item>
+        <item quantity="other">Ranger ces %d papiers ?</item>
+    </plurals>
+    <plurals name="sending" tools:ignore="ImpliedQuantity,MissingQuantity">
+        <item quantity="one">Je le range…</item>
+        <item quantity="other">Je les range…</item>
+    </plurals>
+    <plurals name="sent" tools:ignore="ImpliedQuantity,MissingQuantity">
+        <item quantity="one">Papier rangé</item>
+        <item quantity="other">%d papiers rangés</item>
+    </plurals>
+    <plurals name="not_sent" tools:ignore="ImpliedQuantity,MissingQuantity">
+        <item quantity="one">Un papier n’a pas été rangé</item>
+        <item quantity="other">%d papiers n’ont pas été rangés</item>
+    </plurals>
 </resources>

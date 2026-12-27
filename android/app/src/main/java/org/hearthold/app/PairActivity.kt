@@ -1,31 +1,25 @@
 package org.hearthold.app
 
 import android.Manifest
-import android.animation.ObjectAnimator
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
-import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
-import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ProgressBar
-import android.widget.ScrollView
+import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
@@ -40,11 +34,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 /** Connects this phone to a box: the QR code of « box devices add », or the address under it. */
 class PairActivity : ComponentActivity() {
     private lateinit var frame: FrameLayout
-    private lateinit var house: HouseView
-    private lateinit var words: LinearLayout
+    private lateinit var page: HouseLayout
     private val reader = Executors.newSingleThreadExecutor()
     private var provider: ProcessCameraProvider? = null
     private var scanning = false
+    private var aiming = false    // this screen was drawn again while the camera was open
     private var writing = false
     private var forGood = false   // refused for good: the button leads to the settings
     private var typed = ""
@@ -65,6 +59,8 @@ class PairActivity : ComponentActivity() {
         typed = state?.getString(TYPED).orEmpty()
         writing = state?.getBoolean(WRITING) == true
         forGood = state?.getBoolean(FOR_GOOD) == true
+        aiming = state?.getBoolean(AIMING) == true
+        if (state == null) Pairing.stale()
         if (state?.getBoolean(BUSY) == true && Pairing.step == Pairing.Step.NONE) Pairing.fail(Problem.INTERRUPTED)   // Android stopped the application meanwhile
         onBackPressedDispatcher.addCallback(this) {
             when {
@@ -82,8 +78,9 @@ class PairActivity : ComponentActivity() {
         // Back from the settings, where it was allowed.
         val failed = Pairing.problem.takeIf { Pairing.step == Pairing.Step.FAILED }
         if (failed == Problem.HOME_NETWORK && !HomeNetwork.refused(this)) Pairing.go(this)
-        else if (failed == Problem.CAMERA && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) scan()
+        else if ((aiming || failed == Problem.CAMERA) && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) scan()
         else if (!scanning) draw()
+        aiming = false
     }
 
     override fun onStop() { if (Pairing.changed == ::draw) Pairing.changed = null; super.onStop() }
@@ -92,6 +89,7 @@ class PairActivity : ComponentActivity() {
         super.onSaveInstanceState(out)
         out.putString(TYPED, typed.substringBefore('#'))   // never the code
         out.putBoolean(WRITING, writing)
+        out.putBoolean(AIMING, scanning)
         out.putBoolean(FOR_GOOD, forGood)
         out.putBoolean(BUSY, Pairing.step == Pairing.Step.SEARCH || Pairing.step == Pairing.Step.CHECK)
     }
@@ -102,7 +100,7 @@ class PairActivity : ComponentActivity() {
         scene()
         when (Pairing.step) {
             Pairing.Step.NONE -> if (writing) write() else welcome()
-            Pairing.Step.ASK_NETWORK -> say(title(R.string.home_network_ask), text(getString(R.string.home_network_what)),
+            Pairing.Step.ASK_NETWORK -> page.say(title(R.string.home_network_ask), text(getString(R.string.home_network_what)),
                 button(R.string.go_on) { network.launch(HomeNetwork.PERMISSION) }, quiet(R.string.cancel) { Pairing.forget() })
             Pairing.Step.SEARCH -> step(R.string.step_search, 0f)
             Pairing.Step.CHECK -> step(R.string.step_check, 1f)
@@ -115,12 +113,13 @@ class PairActivity : ComponentActivity() {
     }
 
     private fun enter() {
-        Pairing.forget()
         startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.PAIRED, true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+        @Suppress("DEPRECATION") overridePendingTransition(0, 0)   // the same picture on both sides: it stays where it is
         finish()
+        Pairing.forget()   // last: a screen that ends draws nothing more
     }
 
-    private fun welcome() = say(title(R.string.pair_title), text(getString(R.string.pair_how)), command(),
+    private fun welcome() = page.say(title(R.string.pair_title), text(getString(R.string.pair_how)), command(),
         button(R.string.scan) { camera.launch(Manifest.permission.CAMERA) }, quiet(R.string.by_hand) { writing = true; draw() })
 
     /** What is typed on the box, letter for letter. */
@@ -149,38 +148,26 @@ class PairActivity : ComponentActivity() {
                 override fun afterTextChanged(s: android.text.Editable) { typed = s.toString() }
             })
         }
-        say(title(R.string.write_title), text(getString(R.string.write_how)), input,
+        page.say(title(R.string.write_title), text(getString(R.string.write_how)), input,
             button(R.string.connect) { Pairing.begin(this, typed) }, quiet(R.string.scan) { writing = false; camera.launch(Manifest.permission.CAMERA) })
         input.setSelection(input.length())
         input.post { if (input.requestFocus()) getSystemService(InputMethodManager::class.java).showSoftInput(input, 0) }
     }
 
     private fun step(what: Int, lights: Float) {
-        val said = title(what).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        val words = page.words
         if (words.tag != STEPS) {
-            say(said, ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-                isIndeterminate = true
-                indeterminateTintList = ColorStateList.valueOf(getColor(R.color.brand))
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            })
+            page.say(title(what).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }, waiting())
             words.tag = STEPS
-        } else (words.getChildAt(0) as android.widget.TextView).setText(what)
+        } else (words.getChildAt(0) as TextView).setText(what)
         if (lights == 2f) { words.removeViewAt(1); words.addView(text(getString(R.string.done_what)), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }) }
-        ObjectAnimator.ofFloat(house, "lights", house.lights, lights).setDuration(450).start()   // at once when the phone wants no motion
+        page.light(lights)
     }
 
     private fun failed(p: Problem) {
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = shape(R.color.ember_wash, 20)
-            setPadding(dp(18), dp(16), dp(18), dp(18))
-            addView(text(getString(p.title), 21f, 850, R.color.ember).apply { isAccessibilityHeading = true })
-            addView(text(getString(if (p == Problem.HOME_NETWORK && forGood) R.string.home_network_settings else if (p == Problem.CAMERA && forGood) R.string.camera_settings else p.what)),
-                LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_ASSERTIVE
-        }
+        val panel = trouble(getString(p.title), getString(if (p == Problem.HOME_NETWORK && forGood) R.string.home_network_settings else if (p == Problem.CAMERA && forGood) R.string.camera_settings else p.what))
         val settings = forGood && (p == Problem.HOME_NETWORK || p == Problem.CAMERA)
-        say(panel, button(if (settings) R.string.settings else p.action) {
+        page.say(panel, button(if (settings) R.string.settings else p.action) {
             when {
                 settings -> HomeNetwork.settings(this)
                 p == Problem.HOME_NETWORK -> network.launch(HomeNetwork.PERMISSION)
@@ -190,46 +177,13 @@ class PairActivity : ComponentActivity() {
         }, if (p == Problem.HOME_NETWORK) quiet(R.string.cancel) { Pairing.forget() } else quiet(R.string.by_hand) { writing = true; Pairing.forget() })
     }
 
-    /** The house above, the words below; side by side on a screen that lies down. */
     private fun scene() {
-        if (!scanning && this::words.isInitialized && words.isAttachedToWindow) return
+        if (!scanning && this::page.isInitialized && page.isAttachedToWindow) return
         fill()
-        val wide = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        house = HouseView(this)
-        words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = if (wide) Gravity.CENTER_VERTICAL else Gravity.TOP }
-        if (!wide) words.minimumHeight = (resources.displayMetrics.heightPixels * 0.4f).toInt()   // the house stays in its place from one step to the next
-        val all = LinearLayout(this).apply {
-            orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-            if (!wide) { addView(house, LinearLayout.LayoutParams(-1, 0, 1f)); addView(words, LinearLayout.LayoutParams(-1, -2).apply { topMargin = -dp(30) }) }
-        }
-        val scroll = ScrollView(this).apply { isFillViewport = true }
-        if (wide) {
-            scroll.addView(words)
-            all.addView(house, LinearLayout.LayoutParams(0, -1, 1f))
-            all.addView(scroll, LinearLayout.LayoutParams(0, -1, 1.2f))
-        } else { house.minimumHeight = dp(180); scroll.addView(all) }
-        // The words lie on the picture like the page of the household does: a sheet with round corners.
-        words.background = GradientDrawable().apply { setColor(getColor(R.color.page)); if (!wide) { val r = dp(32).toFloat(); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) } }
-        val root = if (wide) all else scroll
-        root.setOnApplyWindowInsetsListener { _, given ->
-            val side = if (wide) 28 else 24
-            if (Build.VERSION.SDK_INT >= 30) {
-                val i = given.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
-                words.setPadding(dp(side) + if (wide) 0 else i.left, if (wide) i.top + dp(16) else dp(26), dp(side) + i.right, dp(16) + if (wide) i.bottom else 0)
-                scroll.setPadding(0, 0, 0, if (wide) 0 else i.bottom)
-                WindowInsets.CONSUMED
-            } else { words.setPadding(dp(side), dp(if (wide) 16 else 26), dp(side), dp(16)); given }
-        }
-        frame.addView(root, FrameLayout.LayoutParams(-1, -1))
-        root.requestApplyInsets()
+        page = HouseLayout(this, true)
+        frame.addView(page, FrameLayout.LayoutParams(-1, -1))
+        page.requestApplyInsets()
         bars(light = resources.getBoolean(R.bool.light))
-    }
-
-    private fun say(vararg what: View) {
-        words.tag = null
-        words.removeAllViews()
-        house.lights = 0f
-        what.forEachIndexed { i, v -> words.addView(v, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(if (i == 0) 0 else 12) }) }
     }
 
     private fun fill() {
@@ -315,6 +269,7 @@ class PairActivity : ComponentActivity() {
         const val COMMAND = "sudo box devices add"
         const val TYPED = "typed"
         const val WRITING = "writing"
+        const val AIMING = "aiming"
         const val FOR_GOOD = "for good"
         const val BUSY = "busy"
         const val STEPS = "steps"

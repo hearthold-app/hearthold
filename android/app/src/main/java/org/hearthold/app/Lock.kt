@@ -13,6 +13,8 @@ import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityNodeProvider
+import android.webkit.WebView
 import android.widget.FrameLayout
 
 /** Open or locked, for all the screens together. Main thread only; [now] never goes back, whatever the clock of the phone says. */
@@ -37,6 +39,10 @@ internal fun hasScreenLock(c: Context) = c.getSystemService(KeyguardManager::cla
 abstract class LockedActivity : Activity() {
     protected lateinit var frame: FrameLayout   // what the screen shows; put away as long as it is locked
     private lateinit var cover: FrameLayout
+    private lateinit var bars: Bars
+    /** The colour of the top of what is in [frame]. */
+    protected var sky = 0
+        set(v) { field = v; if (!closed()) bars.sky = v }
     private var asking: CancellationSignal? = null
     private var refused = false   // asked, and not recognised: from now on after a tap only
 
@@ -47,7 +53,9 @@ abstract class LockedActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)   // see draw()
         frame = FrameLayout(this)
         cover = FrameLayout(this).apply { setBackgroundColor(getColor(R.color.page)); isClickable = true }   // opaque, and no touch goes through
-        setContentView(FrameLayout(this).apply { respectSystemBars(); addView(frame); addView(cover) })
+        bars = Bars(this).apply { addView(frame); addView(cover) }
+        setContentView(bars)
+        sky = getColor(R.color.page)
     }
 
     override fun onStart() { super.onStart(); door.enter(); draw() }
@@ -65,7 +73,7 @@ abstract class LockedActivity : Activity() {
     /** The screen has just been covered: a window of its own above it is to be closed. */
     protected open fun locked() = Unit
 
-    private fun closed() = !door.open && hasScreenLock(this)
+    internal fun closed() = !door.open && hasScreenLock(this)
 
     private fun draw() {
         val closed = closed()
@@ -80,6 +88,7 @@ abstract class LockedActivity : Activity() {
         if (closed) { frame.clearFocus(); locked() }
         cover.visibility = if (closed) View.VISIBLE else View.GONE
         cover.removeAllViews()
+        bars.sky = if (closed) getColor(R.color.sky1) else sky
         if (closed) cover.addView(messageView(R.string.locked, R.string.unlock, ::ask))
     }
 
@@ -98,4 +107,10 @@ abstract class LockedActivity : Activity() {
     }
 
     private companion object { val door = Door(SystemClock::elapsedRealtime) }
+}
+
+/** A page of the household. Hidden from accessibility, a view still answers the services that ask for hidden views too: under the
+ *  cover, this one has nothing to say to any of them. Or whoever holds the phone would have the page read aloud, without its code. */
+class Page(private val screen: LockedActivity) : WebView(screen) {
+    override fun getAccessibilityNodeProvider(): AccessibilityNodeProvider? = if (screen.closed()) null else super.getAccessibilityNodeProvider()
 }

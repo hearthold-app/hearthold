@@ -68,10 +68,10 @@ object Notices {
         box.post("push", JSONObject().put("seen", notice.optJSONArray("keys") ?: JSONArray()))
     }
 
-    /** The right on the network of the home was taken back: the messages would stop without a word. Said once. */
+    /** Not on the main thread. The right on the network of the home was taken back: the messages would stop without a word. Said once. */
     fun silenced(c: Context) {
         val box = Box.load(c) ?: return
-        if (wanted(c).getBoolean("told", false) || !HomeNetwork.blocked(c, box.tls.host)) return
+        if (wanted(c).getBoolean("told", false) || !HomeNetwork.closed(c, box.tls.host)) return
         wanted(c).edit().putBoolean("told", true).apply()
         show(c, SILENCED, c.getString(R.string.home_network_title), c.getString(R.string.silenced))
     }

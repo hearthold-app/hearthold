@@ -7,10 +7,13 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
@@ -36,6 +39,10 @@ class MainActivity : LockedActivity() {
     private var files: ValueCallback<Array<Uri>>? = null
     private var camera: PermissionRequest? = null
     private var asked: AlertDialog? = null
+    private var cover: HouseLayout? = null   // what is shown until the page is drawn
+    private var drawn = false
+    private var opened = 0L
+    private var looking: Runnable? = null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -50,7 +57,8 @@ class MainActivity : LockedActivity() {
         val now = Box.load(this)
         if (now == null) { pair(); finish(); return }
         Notices.again(this)
-        if (web == null || intent.getBooleanExtra(PAIRED, false)) { intent.removeExtra(PAIRED); show(now) }
+        if (web == null || intent.getBooleanExtra(PAIRED, false)) { val arrived = intent.getBooleanExtra(PAIRED, false); intent.removeExtra(PAIRED); show(now, arrived) }
+        else look()
     }
 
     /** Never two of these screens, one hiding the other. */
@@ -58,15 +66,20 @@ class MainActivity : LockedActivity() {
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent) }
 
+    private fun show(b: Box) = show(b, false)
+
+    /** [arrived]: just connected. The page is told so, once; the house of the screen before stays until the page is drawn. */
     @SuppressLint("SetJavaScriptEnabled")   // the page is the one of the box, and only it
-    private fun show(b: Box) {
+    private fun show(b: Box, arrived: Boolean) {
         frame.removeAllViews()
         web?.destroy()
         box = b
         verified = null
         web = null
         if (HomeNetwork.blocked(this, b.tls.host)) { blocked(); return }   // the page would look for the box a long time before giving up
-        val view = WebView(this)
+        val engine = WebView.getCurrentWebViewPackage()
+        if ((engine?.versionName?.substringBefore('.')?.toIntOrNull() ?: ENGINE) < ENGINE) { old(engine!!.packageName); return }
+        val view = Page(this)
         view.setBackgroundColor(getColor(R.color.page))   // not a black hole until the page comes
         view.settings.run {
             javaScriptEnabled = true
@@ -82,12 +95,55 @@ class MainActivity : LockedActivity() {
         view.webChromeClient = Chrome(b)
         web = view
         frame.addView(view, ViewGroup.LayoutParams(-1, -1))
-        view.loadUrl(b.home)
+        drawn = false
+        opened = SystemClock.elapsedRealtime()
+        cover = null
+        sky = getColor(R.color.page)
+        if (arrived) cover(title(R.string.step_done), text(getString(R.string.done_what)))?.house?.lights = 2f
+        view.loadUrl(b.home + if (arrived) "?arrived" else "")
+        look()
+    }
+
+    private fun cover(vararg words: View): HouseLayout? {
+        sky = getColor(R.color.sky1)
+        cover = houseWith(*words).also { frame.addView(it) }
+        return cover
+    }
+
+    /** Asks the page whether it is drawn, and the colour of its sky: the bar of the hour goes on with it. It draws a little after each
+     *  change of screen. Until it is there, the house waits in its place, and not forever: a connection that hangs says nothing by itself. */
+    private fun look(again: Int = 0) {
+        val view = web ?: return
+        looking?.let(frame::removeCallbacks)
+        looking = null
+        view.evaluateJavascript(SKY) { said ->
+            val m = Regex("\"([01]) (#[0-9a-fA-F]{6})?\"").matchEntire(said.orEmpty())
+            if (view !== web || m?.groupValues?.get(1) != "1") return@evaluateJavascript
+            val its = m.groupValues[2].takeIf { it.isNotEmpty() }?.let(Color::parseColor) ?: getColor(R.color.page)
+            if (drawn) { if (cover == null) sky = its; return@evaluateJavascript }
+            drawn = true
+            view.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
+                override fun onComplete(id: Long) { if (view === web) { frame.removeView(cover); cover = null; sky = its } }
+            })
+        }
+        val late = SystemClock.elapsedRealtime() - opened
+        if (!drawn && late > PATIENCE) { message(view, R.string.unreachable); return }
+        if (!drawn && cover == null && late > QUICK) cover(title(R.string.step_search), waiting())
+        if (!drawn || again < SOON) looking = Runnable { look(again + 1) }.also { frame.postDelayed(it, 250) }
+    }
+
+    /** What draws the pages is a part of Android that the store updates. Too old, it leaves the page empty without a word. */
+    private fun old(engine: String) {
+        sky = getColor(R.color.sky1)
+        frame.addView(houseWith(title(R.string.engine_title), text(getString(R.string.engine_what)), button(R.string.engine_update) {
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$engine"))) } catch (_: ActivityNotFoundException) { tell(R.string.engine_store) }
+        }, quiet(R.string.retry) { box?.let(::show) }))
     }
 
     private fun blocked(forGood: Boolean = false) {
         frame.removeAllViews()
-        frame.addView(column(title(R.string.home_network_title), text(getString(if (forGood) R.string.home_network_settings else R.string.home_network_what)),
+        sky = getColor(R.color.sky1)
+        frame.addView(houseWith(title(R.string.home_network_title), text(getString(if (forGood) R.string.home_network_settings else R.string.home_network_what)),
             button(if (forGood) R.string.settings else R.string.allow) { if (forGood) HomeNetwork.settings(this) else requestPermissions(arrayOf(HomeNetwork.PERMISSION), NETWORK) }))
     }
 
@@ -98,7 +154,7 @@ class MainActivity : LockedActivity() {
         view.destroy()
         web = null
         if (text == R.string.unreachable && HomeNetwork.refused(this)) blocked()
-        else frame.addView(messageView(text, R.string.retry) { box?.let(::show) })
+        else { sky = getColor(R.color.sky1); frame.addView(messageView(text, R.string.retry) { box?.let(::show) }) }
     }
 
     /** After a tap in the page. The permission first, then the box. */
@@ -174,7 +230,9 @@ class MainActivity : LockedActivity() {
         /** What draws the page is gone, taken down by a paper perhaps: it is the same one for both screens. Back on this screen, the page is loaded again. */
         override fun onRenderProcessGone(view: WebView, d: RenderProcessGoneDetail): Boolean { message(view, R.string.page_stopped); return true }
 
-        override fun onPageFinished(view: WebView, url: String) = CookieManager.getInstance().flush()
+        override fun onPageFinished(view: WebView, url: String) { CookieManager.getInstance().flush(); if (view === web) look() }
+
+        override fun doUpdateVisitedHistory(view: WebView, url: String, reload: Boolean) { if (view === web) look() }
 
         override fun onReceivedError(view: WebView, r: WebResourceRequest, e: WebResourceError) {
             if (r.isForMainFrame && e.errorCode != ERROR_FAILED_SSL_HANDSHAKE) message(view, R.string.unreachable)
@@ -229,6 +287,11 @@ class MainActivity : LockedActivity() {
 
     companion object {
         const val PAIRED = "paired"
+        private const val SOON = 12        // quarters of a second
+        private const val QUICK = 1_000L
+        private const val PATIENCE = 25_000L
+        private const val ENGINE = 93      // Object.hasOwn, the newest thing the page cannot do without
+        private const val SKY = "(()=>{const h=document.querySelector('.house');return((document.getElementById('main')||{}).childElementCount?1:0)+' '+(h?getComputedStyle(h).getPropertyValue('--s1').trim():'')})()"
         private const val FILES = 1
         private const val CAMERA = 2
         private const val NOTICES = 3

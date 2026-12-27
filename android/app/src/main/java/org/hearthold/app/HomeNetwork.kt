@@ -19,13 +19,17 @@ internal object HomeNetwork {
 
     fun refused(c: Context) = Build.VERSION.SDK_INT >= 37 && c.checkSelfPermission(PERMISSION) != PackageManager.PERMISSION_GRANTED
 
-    /** Is the box out of reach for that reason, as far as its address says it? Through a VPN, Android lets it through. */
-    fun blocked(c: Context, host: String) = refused(c) && Link.isLocal(host) && !c.getSystemService(ConnectivityManager::class.java).run {
-        getNetworkCapabilities(activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
-    }
+    /** Is the box out of reach for that reason, as far as its address says it? */
+    fun blocked(c: Context, host: String) = refused(c) && Link.isLocal(host) && !vpn(c)
 
-    /** Not on the main thread. A public name may lead to an address of the home. */
-    fun leadsHome(host: String) = Link.isLocal(host) || try { InetAddress.getAllByName(host).any(::isHome) } catch (_: UnknownHostException) { false }
+    /** The same, a public name being looked up too. Not on the main thread. */
+    fun closed(c: Context, host: String) = refused(c) && !vpn(c) && leadsHome(host)
+
+    /** Through a VPN, Android lets it through. */
+    private fun vpn(c: Context) = c.getSystemService(ConnectivityManager::class.java).run { getNetworkCapabilities(activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true }
+
+    /** A public name may lead to an address of the home. */
+    private fun leadsHome(host: String) = Link.isLocal(host) || try { InetAddress.getAllByName(host).any(::isHome) } catch (_: UnknownHostException) { false }
 
     fun isHome(a: InetAddress): Boolean {
         val b = a.address

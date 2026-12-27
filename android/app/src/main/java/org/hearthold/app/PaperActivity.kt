@@ -11,6 +11,7 @@ import android.os.Parcel
 import android.os.ParcelFileDescriptor
 import android.text.Html
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
@@ -57,10 +58,13 @@ class PaperActivity : LockedActivity() {
         open(box, id)
     }
 
+    private fun tell(what: View) { sky = getColor(R.color.sky1); frame.addView(what) }
+
     private fun open(box: Box, id: String) {
         stop()
-        frame.addView(column(text(getString(R.string.paper_opening)), quiet(R.string.cancel) { finish() }))
-        val failed = { why: Int -> runOnUiThread { if (!isDestroyed) { stop(); frame.addView(messageView(why, R.string.retry) { open(box, id) }) } } }
+        sky = getColor(R.color.page)
+        frame.addView(column(text(getString(R.string.paper_opening), 20f, 750), waiting(), quiet(R.string.cancel) { finish() }))
+        val failed = { why: Int -> runOnUiThread { if (!isDestroyed) { stop(); tell(messageView(why, R.string.retry) { open(box, id) }) } } }
         worker.execute {
             try {
                 when (val got = fetch(box, id)) {
@@ -83,7 +87,7 @@ class PaperActivity : LockedActivity() {
     /** The process that reads is gone: before the first page, nothing to show; after it, the pages already there stay. */
     private fun lost(again: () -> Unit) {
         if (isDestroyed) return
-        if (web == null) { stop(); frame.addView(messageView(R.string.paper_failed, R.string.retry, again)); return }
+        if (web == null) { stop(); tell(messageView(R.string.paper_failed, R.string.retry, again)); return }
         reader?.close()
         reader = null
         frame.addView(column(text(getString(R.string.paper_cut)), button(R.string.retry, again)).apply { setBackgroundColor(getColor(R.color.page)) },
@@ -177,7 +181,7 @@ class PaperActivity : LockedActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     private fun show(count: Int, sizes: List<Pair<Int, Int>?>, type: String, again: () -> Unit, page: (Int) -> ByteArray?) {
         if (isDestroyed) return
-        val view = WebView(this)
+        val view = Page(this)
         view.settings.run {
             javaScriptEnabled = true   // no script here, and none may run: without this, the pages are all drawn at once
             allowFileAccess = false
@@ -190,7 +194,7 @@ class PaperActivity : LockedActivity() {
             override fun shouldOverrideUrlLoading(view: WebView, r: WebResourceRequest) = true
             /** An image too large, or made to break what draws it. Without this, Android closes the whole application. */
             override fun onRenderProcessGone(view: WebView, d: RenderProcessGoneDetail): Boolean {
-                frame.post { if (view === web && !isDestroyed) { stop(); frame.addView(messageView(R.string.paper_failed, R.string.retry, again)) } }
+                frame.post { if (view === web && !isDestroyed) { stop(); tell(messageView(R.string.paper_failed, R.string.retry, again)) } }
                 return true
             }
             override fun shouldInterceptRequest(view: WebView, r: WebResourceRequest): WebResourceResponse? {

@@ -34,7 +34,12 @@ internal object Pairing {
     var changed: (() -> Unit)? = null
     private val main = Handler(Looper.getMainLooper())
 
-    private fun to(s: Step) { step = s; changed?.invoke() }
+    private var since = 0L
+
+    private fun to(s: Step) { step = s; since = SystemClock.elapsedRealtime(); changed?.invoke() }
+
+    /** This screen is opened to connect again: what ended before is not its business, unless it just failed unseen. */
+    fun stale() { if (step == Step.DONE || (step == Step.FAILED && SystemClock.elapsedRealtime() - since > FRESH)) forget() }
 
     fun forget() { link = null; to(Step.NONE) }
 
@@ -56,7 +61,7 @@ internal object Pairing {
         to(Step.SEARCH)
         thread {
             val end = try {
-                if (HomeNetwork.refused(app) && HomeNetwork.leadsHome(l.host)) Step.ASK_NETWORK
+                if (HomeNetwork.closed(app, l.host)) Step.ASK_NETWORK
                 else {
                     var since = SystemClock.elapsedRealtime()
                     fun seen() { Thread.sleep((READ - (SystemClock.elapsedRealtime() - since)).coerceAtLeast(0)); since = SystemClock.elapsedRealtime() }   // the time to read each step
@@ -75,4 +80,5 @@ internal object Pairing {
     }
 
     private const val READ = 700L
+    private const val FRESH = 5 * 60_000L   // as long as a code lives
 }
