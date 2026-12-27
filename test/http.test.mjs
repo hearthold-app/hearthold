@@ -1,5 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import { loadConfig } from '../src/config.mjs';
 import { buildApp } from '../src/app.mjs';
 import { createHttpServer } from '../src/http.mjs';
@@ -66,4 +67,10 @@ test('calendar feed needs its key and is valid iCalendar', async () => {
   assert.match(t, /BEGIN:VEVENT/);
   assert.match(t, /END:VCALENDAR\r\n$/);
   assert.doesNotMatch(t, /Bulletin de salaire/);
+});
+
+test('http: a path that names a machine is refused, a proxy that filters by path would see another one', async () => {
+  const ask = (p) => new Promise((ok, no) => { http.get({ host: '127.0.0.1', port: new URL(base).port, path: p }, (r) => { r.resume(); ok(r.statusCode); }).on('error', no); });
+  assert.equal(await ask('/health'), 200);
+  for (const p of ['//home/health', '//home/calendar.ics', '///health', '/\\home/health', 'http://home/health']) assert.equal(await ask(p), 400, p);
 });

@@ -40,6 +40,8 @@ export function createHttpServer({ server, token, calendarToken, sources, member
       res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...extra });
       res.end(typeof body === 'string' ? body : JSON.stringify(body));
     };
+    // « //home/x » is read as the machine « home » and the path « /x »: a proxy that filters by path sees another one.
+    if (!/^\/(?![/\\])/.test(req.url)) return send(400, { error: 'bad url' });
     let url;
     try { url = new URL(req.url, 'http://localhost'); } catch { return send(400, { error: 'bad url' }); }
 
