@@ -38,6 +38,7 @@ if [ "${2:-}" = after-reboot ]; then
   ! box update --yes --unsigned --archive "$A" > "$W/update1.log" 2>&1 || fail "a broken update passes for a good one"
   back ph1 240 "an update that fails, undone"; [ "$(same)" = "$before" ] || fail "an update undone: the tunnel or the phones changed"
   n=$((n + 1)); A=$(archive "90.0.0-alpha.$n")
+  for _ in $(seq 60); do [ "$(docker inspect -f '{{.State.Health.Status}}' hearthold-box-hearthold-1)" != healthy ] || break; sleep 1; done   # just put back: « box update » refuses a box that is still starting
   old=$(main)
   box update --yes --unsigned --archive "$A" > "$W/update2.log" 2>&1 || { tail -30 "$W/update2.log"; fail "box update"; }; touch "$W/done"
   ! grep -E '^200 (installing|restoring|restored)' "$W/during" >&2 || fail "box update: a phone comes in before the new version is checked"
