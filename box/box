@@ -552,7 +552,7 @@ no_timer() { # nightly backup, automatic updates and alerts; the backups themsel
   local units=/etc/systemd/system/hearthold-box
   [ -f "$units-backup.timer" ] || [ -f "$units-update.timer" ] || [ -f "$units-alerts.timer" ] || return 0
   systemctl disable --now hearthold-box-backup.timer hearthold-box-update.timer hearthold-box-update-repair.service hearthold-box-alerts.timer >/dev/null 2>&1 || true
-  rm -f "$units-backup.service" "$units-backup.timer" "$units-update.service" "$units-update-repair.service" "$units-update.timer" "$units-alerts.service" "$units-alerts.timer"
+  rm -f "$units-backup.service" "$units-backup.timer" "$units-update.service" "$units-update-repair.service" "$units-update.timer" "$units-alerts.service" "$units-alerts.timer" /var/lib/systemd/timers/stamp-hearthold-box-backup.timer
   systemctl daemon-reload || true
 }
 

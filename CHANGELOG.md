@@ -15,6 +15,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ### Corrigé
 
+- Sauvegarde : sur une machine qui avait déjà eu une box, `box backup setup` pouvait lancer une sauvegarde tout de suite au lieu d'attendre la nuit. Une box réinstallée, encore vide, devenait alors la dernière sauvegarde avant `box restore`. Celles des jours d'avant restaient dans la liste, mais une sauvegarde faite le même jour pouvait être remplacée.
 - Application Hearthold : activer de nouveau les notifications n'efface plus une alerte de la box pas encore lue.
 
 ## [0.13.2-alpha.1] - 2026-12-26
