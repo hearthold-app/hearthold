@@ -4,6 +4,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ## [Unreleased]
 
+### Corrigé
+
+- **Installation** : quand GitHub limite les demandes venant de la même adresse, `get.sh` trouve la version par le flux public au lieu de s'arrêter. La signature est vérifiée comme avant.
+
 ## [0.15.0-alpha.1] - 2026-12-27
 
 ### Ajouté

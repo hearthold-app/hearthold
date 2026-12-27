@@ -35,7 +35,8 @@ test('get.sh: checks the signature with the same cosign as « box update »', ()
 });
 
 // get.sh with a GitHub of its own: releases/ holds what can be downloaded, « curl » says what was asked for.
-function installer({ have, published = [], bad = [], cut = '' }) {
+const OFF = ['api.github.com', 'releases.atom'];
+function installer({ have, published = [], bad = [], cut = '', tags = [] }) {
   const T = fs.mkdtempSync(path.join(os.tmpdir(), 'get-')), opt = path.join(T, 'opt'), command = path.join(T, 'box'), data = path.join(T, 'data');
   const exe = (f, text) => fs.writeFileSync(path.join(T, 'bin', f), `#!/bin/bash\n${text}\n`, { mode: 0o755 });
   const lock = (pg) => `POSTGRES docker.io/library/postgres:${pg}-alpine@sha256:00\n`;
@@ -55,9 +56,10 @@ function installer({ have, published = [], bad = [], cut = '' }) {
   fs.writeFileSync(path.join(T, 'releases/cosign'), cosign);
   exe('id', 'echo 0');
   exe('curl', `out=; for a; do url=$a; done; while [ $# -gt 0 ]; do [ "$1" != -o ] || out=$2; shift; done
-echo "ASKED $url" >&2; case "$url" in *"${cut || 'nothing is cut'}"*) exit 6 ;; */releases\\?*) cat "${T}/list"; exit ;; */cosign-linux-*) cat "${T}/releases/cosign" > "$out"; exit ;; esac
+echo "ASKED $url" >&2; case "$url" in ${[cut || 'nothing is cut'].flat().map((c) => `*"${c}"*`).join('|')}) exit 6 ;; */releases\\?*) cat "${T}/list"; exit ;; */releases.atom) cat "${T}/atom"; exit ;; */cosign-linux-*) cat "${T}/releases/cosign" > "$out"; exit ;; esac
 cat "${T}/releases/\${url##*/}" > "$out"`);
   fs.writeFileSync(path.join(T, 'list'), published.flatMap(([v]) => ['', '.sigstore.json'].map((e) => `"browser_download_url": "https://github.com/hearthold-app/hearthold/releases/download/v${v}/hearthold-box-${v}.tar.gz${e}"`)).join('\n'));
+  fs.writeFileSync(path.join(T, 'atom'), [...published.map(([v]) => v), ...tags].map((v) => `<link rel="alternate" type="text/html" href="https://github.com/hearthold-app/hearthold/releases/tag/v${v}"/>\n<content>&lt;a href=&quot;https://github.com/hearthold-app/hearthold/releases/tag/v99.0.0&quot;</content>`).join('\n'));
   let src = fs.readFileSync(new URL('../box/get.sh', import.meta.url), 'utf8');
   const places = 'HAVE=/opt/hearthold-box BOX_COMMAND=/usr/local/bin/box'; assert.ok(src.includes(places));
   src = src.replace(places, `HAVE=${opt} BOX_COMMAND=${command}`).replace(/^(COSIGN_(?:AMD|ARM)64)=.*$/gm, `$1=${createHash('sha256').update(cosign).digest('hex')}`);
@@ -77,7 +79,7 @@ test('get.sh: a new machine gets the highest version, or the one asked for; a fi
   let r = t.get({ HEARTHOLD_VERSION: '../x' }); assert.equal(r.code, 1); assert.equal(r.asked, false);
   fs.writeFileSync(t.command, ''); r = t.get(); assert.equal(r.code, 1); assert.match(r.said, /already has a box/); assert.equal(r.asked, false);
   t.end();
-  const none = installer({ cut: 'api.github.com' }); r = none.get(); assert.equal(r.code, 1); assert.match(r.said, /cannot be reached/); assert.equal(r.ran, undefined); none.end();
+  const none = installer({ cut: OFF }); r = none.get(); assert.equal(r.code, 1); assert.match(r.said, /cannot be reached/); assert.equal(r.ran, undefined); none.end();
 });
 
 test('get.sh: an installation stopped half-way goes on with a newer version, never with an older one by itself', { skip }, () => {
@@ -91,11 +93,17 @@ test('get.sh: an installation stopped half-way goes on with a newer version, nev
 });
 
 test('get.sh: without GitHub the copy goes on, and says so; not when a version is asked for', { skip }, () => {
-  for (const cut of ['api.github.com', `${B}.tar.gz`, '.sigstore.json', 'cosign-linux']) {
+  for (const cut of [OFF, `${B}.tar.gz`, '.sigstore.json', 'cosign-linux']) {
     const t = installer({ have: A, published: [[A], [B]], cut }), r = t.get(); assert.equal(r.code, 0, r.said); assert.equal(r.ran, 'COPY', r.said); assert.match(r.said, /version already here/);
-    if (cut !== 'api.github.com') { const one = t.get({ HEARTHOLD_VERSION: B }); assert.equal(one.code, 1); assert.equal(one.ran, undefined); }
+    if (cut !== OFF) { const one = t.get({ HEARTHOLD_VERSION: B }); assert.equal(one.code, 1); assert.equal(one.ran, undefined); }
     t.end();
   }
+});
+
+test('get.sh: when GitHub limits its API, the public feed gives the version, never one without its files', { skip }, () => {
+  const t = installer({ published: [[A], [C], [B]], tags: ['0.13.0'], cut: 'api.github.com' }), r = t.get(); assert.equal(r.code, 0, r.said); assert.equal(r.ran, `RELEASE ${C}`, r.said); t.end();
+  const no = installer({ published: [[B]], bad: [B], cut: 'api.github.com' }), s = no.get(); assert.equal(s.code, 1); assert.match(s.said, /signature of this archive is not valid/); no.end();
+  const bare = installer({ tags: ['0.13.0'], cut: 'api.github.com' }), q = bare.get(); assert.equal(q.code, 1); assert.equal(q.ran, undefined); bare.end();
 });
 
 test('get.sh: a signature that is not valid stops everything, copy or not', { skip }, () => {
