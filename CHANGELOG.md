@@ -13,8 +13,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 - **Accueil plus calme** : une carte « La maison est tranquille » quand rien n'attend, un seul souvenir en photo au lieu de trois bandeaux, « Posez une question » juste après ce qui attend, et de petits dessins en couleur.
 - **Chaque pièce montre son coin de la maison**, éclairé comme dehors : l'agenda dans la cuisine, les échéances au bureau, les photos au grenier. Quand il n'y a rien, le chat dort. « Ne plus relier cet appareil » est rangé dans un volet.
 
+- **La barre du bas flotte**, arrondie.
+
 ### Corrigé
 
+- **Grande police ou petit téléphone : plus rien ne sort de l'écran.** L'onglet Maison, « Garder » du scan et l'envoi d'une question étaient coupés dès 120 à 145 %. Un essai mesure maintenant chaque écran dans un navigateur, de 320 à 390 points et jusqu'à 200 %.
 - Sans aucun papier, la page Papiers disait « Le texte de ce papier n'a pas pu être lu ».
 
 ## [0.15.1-alpha.1] - 2026-12-27
