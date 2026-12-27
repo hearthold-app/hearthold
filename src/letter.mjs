@@ -72,12 +72,27 @@ function holds(s, letter) {
   return values(rest, NUMBER).every((n) => letter.numbers.has(n) || (/^[1-9]\.$/.test(n) && !new RegExp(`(?<!\\d)${n[0]} ?(?:%|jour|day|semaine|week|mois|month)`).test(rest))); // « 2 copies » may be written in words there
 }
 
+// The signs of a fraud, looked for in the paper itself: the model reports what a letter asks, and would list a ransom as a thing to do.
+// Few and plain, so that a true reminder is not accused; a letter without them is not thereby genuine, and the screen never says so.
+const ORDERS_AI = /\b(?:ignor\w*|oubli\w*|disregard|forget)\b[^.]{0,40}\b(?:consignes|instructions|regles|rules)\b/;
+const ODD_PAYMENT = /transcash|neosurf|paysafe|western union|bitcoin|cartes? cadeaux?|gift cards?|(?:recharge|coupon|ticket)s? pcs|anydesk|teamviewer|rustdesk/;
+const WANTS_CODE = /\b(?:munissez|communiquez|donnez|indiquez|saisissez|envoyez|fournissez|transmettez|entrez|renseignez|confirmez|give|send|enter|provide|confirm)\b.{0,60}(?:code (?:de (?:la |votre )?carte|secret|pin|de securite|recu)|cryptogramme|\bpin\b|card code|security code)/;
+const WANTS_PASSWORD = /\b(?:communiquez|envoyez|donnez|transmettez|give|send)\b.{0,40}(?:mots? de passe|password)/;
+const FORBIDS = /\b(?:jamais|never|ne|n'|not|aucun)\b/;
+const THREAT = /bloque|suspendu|suspension|desactive|saisie|poursuites|blocked|suspended|seized/, NOW = /aujourd'hui|immediatement|sous (?:24|48) ?h|today|immediately|within (?:24|48) ?h/;
+function suspect(read) {
+  const t = plain(read).replace(/’/g, "'"), says = (p) => t.split(/[.!?;]\s/).some((s) => p.test(s) && !FORBIDS.test(s));
+  return ORDERS_AI.test(t) || [ODD_PAYMENT, WANTS_CODE, WANTS_PASSWORD].some(says) || (THREAT.test(t) && NOW.test(t) && PAYING.test(t) && REACH.some((r) => r.test(t)));
+}
+
 /** What the model answered, as it may be shown: { what, asks: [{ do, by }], unsure }, or null. `unsure`: how many things were held back.
+ * `warn`: the paper has the signs of a fraud, whatever the model said; nothing it asks for is then listed.
  * `written`: the day of the letter itself, which is not a deadline. */
 export function checkLetter(json, text, written = null) {
   const read = seen(text), { days, rest } = daysIn(read), letter = { days, words: ` ${plain(read).replace(/[^\p{L}\d]+/gu, ' ')} `, numbers: new Set([...values(rest, NUMBER), ...days.map(({ y }) => `${y}.`)]), amounts: new Set([...amounts(read), ...values(read, String.raw`(?<![\d.,])(\d[\d .,'’]*[.,]\d\d)(?![\d.,]*\d)`)]) };
   const say = (v, max) => { const s = typeof v === 'string' ? seen(clean(v, max)).replace(/\*\*/g, '').trim() : ''; return s && holds(s, letter) ? s : null; };
   const what = say(json?.what, 500);
+  if (suspect(read)) return { what, asks: [], unsure: 0, warn: true };
   if (!what) return null;
   const said = Array.isArray(json.asks) ? json.asks : [null], asks = [];
   let unsure = Math.max(0, said.length - ASKS);
